@@ -511,3 +511,6 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .bar i.mf-b { border-radius: 0 99px 99px 0 }
 .yz [data-act="sum-bonus"], .yzm[data-act="sum-bonus"] { cursor: pointer }
 .yzm-v.yzm-b { color: var(--move) }
+
+.dphoto-adds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.dphoto-adds .dphoto-add { padding: 14px 8px; font-size: .9rem }

@@ -887,8 +887,8 @@ function renderDishEd() {
       <div class="row"><label class="btn sm" for="dAiPhoto">📷 Photo</label><input type="file" id="dAiPhoto" accept="image/*" hidden><span class="note" id="dAiPhotoName" style="flex:1 1 80px"></span><button class="btn primary sm" data-act="dd-ai">${hasIngs ? "Appliquer" : "Créer la liste"}</button></div>
     </details>`;
   el.innerHTML = `
-    <div class="dphoto">${DD.photo ? `<img src="${DD.photo}" alt="Photo du plat"><div class="dphoto-b"><label class="btn sm" for="dPhoto">Changer</label><button class="btn sm" data-act="dd-photo-del">Retirer</button></div>`
-      : `<label class="dphoto-add" for="dPhoto">📷 Ajouter une photo</label>`}<input type="file" id="dPhoto" accept="image/*" hidden></div>
+    <div class="dphoto">${DD.photo ? `<img src="${DD.photo}" alt="Photo du plat"><div class="dphoto-b"><label class="btn sm" for="dPhotoCam">📷 Reprendre</label><label class="btn sm" for="dPhoto">🖼️ Galerie</label><button class="btn sm" data-act="dd-photo-del">Retirer</button></div>`
+      : `<div class="dphoto-adds"><label class="dphoto-add" for="dPhotoCam">📷 Prendre une photo</label><label class="dphoto-add" for="dPhoto">🖼️ Depuis la galerie</label></div>`}<input type="file" id="dPhoto" accept="image/*" hidden><input type="file" id="dPhotoCam" accept="image/*" capture="environment" hidden></div>
     <input type="text" id="dName" class="dname" value="${esc(DD.name)}" placeholder="Nom du plat" aria-label="Nom du plat">
     ${isProduct ? "" : `<details class="tsel" ${DD.typeOpen ? "open" : ""}><summary><span class="muted small">Type</span><span id="tselTxt">${typeSummary()}</span><span class="tsel-c" aria-hidden="true">▾</span></summary>
       <div class="tsel-list">${DISH_TYPES.map(([t, l, i]) => `<label class="tsel-o"><input type="checkbox" data-type="${t}" ${DD.types.includes(t) ? "checked" : ""}><span>${i} ${l}</span></label>`).join("")}</div></details>`}
@@ -933,7 +933,7 @@ function renderDishEd() {
     it.u = v.startsWith("u") ? it.units[num(v.slice(1))] : null; it.ml = v === "ml"; if (it.ml && !it.dens) it.dens = density(it.name);
     renderDishEd();
   });
-  $("#dPhoto").onchange = async e => {
+  $("#dPhoto").onchange = $("#dPhotoCam").onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
     try { DD.photo = await dishThumb(file); renderDishEd(); } catch { toast("Impossible de lire cette photo."); }
   };
