@@ -103,90 +103,106 @@ function renderHeader() {
   ["jour", "bouger", "semaine", "profil"].forEach(t2 => { $("#tab-" + t2).hidden = t2 !== S.tab; });
 }
 
-/* ---------- render: summary ---------- */
+/* ---------- render: summary (Yazio-style: eaten | remaining ring | activity, then 3 macro columns) ---------- */
 function renderSum() {
   const d = day(), t = totals(d), tg = targets(d);
   const pct = Math.min(1, t.kcal / tg.kcal), C = 2 * Math.PI * 62;
-  const over = t.kcal > tg.kcal * 1.08, left = tg.kcal - r0(t.kcal);
-  const bar = (k, v, target, color, goodWhenHigh) => {
-    const p = target ? Math.min(100, v / target * 100) : 0;
-    const flag = goodWhenHigh ? (v >= target * 0.9 ? `<span class="st ok">✓</span>` : "") : (v > target * 1.15 ? `<span class="st hi">au-dessus</span>` : "");
-    return `<div class="mrow"><div class="t"><span style="color:${color}">${k} ${flag}</span><span class="num">${r0(v)} / ${target} g</span></div><div class="bar"><i style="width:${p}%;background:${color}"></i></div></div>`;
-  };
-  const kP = t.p * 4, kG = t.g * 4, kL = t.l * 9, kT = kP + kG + kL || 1;
-  const tP = tg.p * 4, tL = tg.l * 9, tG = tg.g * 4, tT = tP + tL + tG;
+  const left = tg.kcal - r0(t.kcal), over = left < -tg.kcal * 0.08;
+  const col = (k, v, target, color) => `<div class="yzm"><span class="yzm-l">${k}</span><div class="bar mini"><i style="width:${target ? Math.min(100, v / target * 100) : 0}%;background:${color}"></i></div><span class="num yzm-v">${r0(v)} / ${target} g</span></div>`;
   $("#sum").innerHTML = `
-    <div class="sum">
-      <div class="ring" role="img" aria-label="${r0(t.kcal)} kcal sur ${tg.kcal}">
-        <svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="62" fill="none" stroke="var(--sunk)" stroke-width="13"/>
-        <circle cx="75" cy="75" r="62" fill="none" stroke="${over ? "var(--warn)" : "var(--accent)"}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}" transform="rotate(-90 75 75)"/></svg>
-        <div class="c"><span class="label">kcal</span><span class="big num">${r0(t.kcal)}</span><span class="muted small num">sur ${tg.kcal}</span></div>
+    <div class="yz">
+      <div class="yz-side"><b class="num">${r0(t.kcal)}</b><span>Mangé</span></div>
+      <div class="ring" role="img" aria-label="${r0(t.kcal)} kcal mangées sur ${tg.kcal}">
+        <svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="62" fill="none" stroke="var(--sunk)" stroke-width="11"/>
+        <circle cx="75" cy="75" r="62" fill="none" stroke="${over ? "var(--warn)" : "var(--accent)"}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}" transform="rotate(-90 75 75)"/></svg>
+        <div class="c"><span class="big num">${Math.abs(left)}</span><span class="muted small">${left >= 0 ? "restantes" : "en trop"}</span></div>
       </div>
-      <div class="macros">
-        ${bar("Protéines", t.p, tg.p, "var(--prot)", true)}
-        ${bar("Glucides", t.g, tg.g, "var(--carb)", false)}
-        ${bar("Lipides", t.l, tg.l, "var(--fat)", false)}
-        <div class="ratio">
-          <div class="ratio-row"><span>Ton assiette</span><div class="stack">${t.kcal ? `<i style="width:${kP / kT * 100}%;background:var(--prot)"></i><i style="width:${kG / kT * 100}%;background:var(--carb)"></i><i style="width:${kL / kT * 100}%;background:var(--fat)"></i>` : ""}</div></div>
-          <div class="ratio-row"><span>Cible</span><div class="stack"><i style="width:${tP / tT * 100}%;background:var(--prot)"></i><i style="width:${tG / tT * 100}%;background:var(--carb)"></i><i style="width:${tL / tT * 100}%;background:var(--fat)"></i></div></div>
-          <div class="legend num"><span><b style="background:var(--prot)"></b>P ${r0(kP / kT * 100)} % <span class="muted">(${r0(tP / tT * 100)})</span></span><span><b style="background:var(--carb)"></b>G ${r0(kG / kT * 100)} % <span class="muted">(${r0(tG / tT * 100)})</span></span><span><b style="background:var(--fat)"></b>L ${r0(kL / kT * 100)} % <span class="muted">(${r0(tL / tT * 100)})</span></span></div>
-        </div>
-      </div>
+      <div class="yz-side"><b class="num">${tg.act}</b><span>Activité</span></div>
     </div>
-    <div class="foot">
-      <span class="pill ${left < -120 ? "warn" : ""} num">${left >= 0 ? `Reste ${left} kcal` : `${-left} kcal au-dessus`}</span>
-      <span class="pill num">Activité +${tg.act} kcal</span>
-      <span class="water"><button data-act="water" data-d="-1" aria-label="Un verre de moins">−</button><span class="num">Eau ${d.water || 0}/${S.settings.waterGoal}</span><button data-act="water" data-d="1" aria-label="Un verre de plus">+</button></span>
+    <div class="yz-macros">
+      ${col("Protéines", t.p, tg.p, "var(--prot)")}
+      ${col("Glucides", t.g, tg.g, "var(--carb)")}
+      ${col("Lipides", t.l, tg.l, "var(--fat)")}
     </div>`;
+  renderWater();
+}
+function renderWater() {
+  const n = day().water || 0, goal = S.settings.waterGoal || 8, slots = Math.max(goal, n);
+  const glass = i => `<button class="glass ${i < n ? "on" : ""}" data-act="water-set" data-n="${i === n - 1 ? i : i + 1}" aria-label="${i + 1} verre${i ? "s" : ""}"><svg viewBox="0 0 24 24"><path class="w" d="M6.6 9h10.8l-1.2 12H7.8z"/><path d="M5 3h14l-2 18H7z"/></svg></button>`;
+  $("#water").innerHTML = `<div class="card-h"><h2>Eau</h2><span class="muted small num">${n} / ${goal} verres · ${String(r1(n * 0.25)).replace(".", ",")} L</span></div>
+    <div class="glasses">${Array.from({ length: slots }, (_, i) => glass(i)).join("")}${n >= goal ? `<button class="glass more" data-act="water" data-d="1" aria-label="Un verre de plus">+</button>` : ""}</div>`;
 }
 
-/* ---------- render: protein ideas ---------- */
+/* ---------- render: protein ideas (bottom of the page) ---------- */
 function renderIdeas() {
   const d = day(), t = totals(d), tg = targets(d), gap = r0(tg.p - t.p), card = $("#ideas");
-  if (gap <= 5) { card.innerHTML = `<div class="gap-note"><strong>Protéines atteintes</strong><span class="muted">${r0(t.p)} g aujourd'hui, c'est ce qu'il faut pour nourrir tes muscles.</span></div>`; return; }
+  if (gap <= 5) { card.innerHTML = `<h2>Idées protéinées</h2><p class="muted small">Protéines atteintes aujourd'hui (${r0(t.p)} g). Bravo !</p>`; return; }
   const eaten = new Set(d.entries.map(e => e.name)), target = Math.min(gap, 25);
   const list = IDEAS.map(([id, tip]) => ({ f: FOODS.find(x => x.id === id), tip })).filter(x => x.f && !eaten.has(x.f.name))
     .sort((a, b) => Math.abs(a.f.p - target) - Math.abs(b.f.p - target)).slice(0, 4);
   const meal = defaultMeal();
   card.innerHTML = `
-    <div class="gap-note"><span>Il te manque</span><strong class="num">${gap} g de protéines</strong><span class="muted">pour atteindre ${tg.p} g (tu en es à ${r0(t.p)} g). Un clic ajoute l'idée au ${esc(mealLabel(meal).toLowerCase())} :</span></div>
+    <div class="card-h"><h2>Idées protéinées</h2><span class="small num" style="color:var(--prot);font-weight:700">il manque ${gap} g</span></div>
+    <p class="muted small">Un clic ajoute l'idée au ${esc(mealLabel(meal).toLowerCase())}.</p>
     <div class="ideas">${list.map(x => `<button class="idea" data-act="idea" data-id="${x.f.id}" data-meal="${meal}"><span><b>${esc(x.f.name)}</b> <span class="muted small">${esc(x.f.portion)}</span></span><span class="p num">+${x.f.p} g protéines · ${x.f.kcal} kcal</span><span class="muted small">${esc(x.tip)}</span></button>`).join("")}</div>`;
 }
 
-/* ---------- render: meals ---------- */
+/* ---------- render: meals (compact rows; tap a row for details) ---------- */
+const MEAL_ICON = { pdj: "☕", dej: "🥗", gouter: "🍎", diner: "🍲" };
+const MEAL_SHARE = { pdj: 0.25, dej: 0.35, gouter: 0.10, diner: 0.30 };
+const mealSub = (d, m) => d.entries.filter(e => e.meal === m).reduce((a, e) => ({ k: a.k + e.kcal * e.qty, p: a.p + e.p * e.qty, g: a.g + e.g * e.qty, l: a.l + e.l * e.qty }), { k: 0, p: 0, g: 0, l: 0 });
+function renderMeals() {
+  const d = day(), tg = targets(d);
+  $("#meals").innerHTML = `<h2>Repas</h2>` + MEALS.map(([m, label]) => {
+    const es = d.entries.filter(e => e.meal === m), sub = mealSub(d, m);
+    const names = es.map(e => e.name).join(", ");
+    const quick = m === "pdj" && !es.length ? `<button class="linkbtn" data-act="quick" data-id="pdj" data-meal="pdj">+ Mon petit-déj habituel</button>` : "";
+    return `<div class="mrow2" data-act="open-meal" data-meal="${m}" role="button" tabindex="0" aria-label="Détail ${esc(label)}">
+      <span class="mic" aria-hidden="true">${MEAL_ICON[m]}</span>
+      <span class="mtx"><b>${label}</b>
+        <span class="muted small num">${r0(sub.k)} / ${r0(tg.kcal * MEAL_SHARE[m])} kcal</span>
+        ${names ? `<span class="muted small ell">${esc(names)}</span>` : quick}
+      </span>
+      <button class="plus" data-act="open-add" data-meal="${m}" aria-label="Ajouter au ${esc(label.toLowerCase())}">+</button>
+    </div>`;
+  }).join("");
+}
+
+/* ---------- meal detail sheet ---------- */
+let openMealId = null;
+function openMeal(m) {
+  openModal(sheet(mealLabel(m), `<div id="mealSheet"></div>`), () => { openMealId = null; });
+  openMealId = m;
+  renderMealSheet();
+}
+function renderMealSheet() {
+  const el = $("#mealSheet"); if (!el || !openMealId) return;
+  const m = openMealId, d = day(), tg = targets(d), es = d.entries.filter(e => e.meal === m), sub = mealSub(d, m);
+  const y = S.days[addDays(S.date, -1)], yHas = y && y.entries.some(e => e.meal === m);
+  const mac = (k, v, c) => `<div class="ms-m"><b class="num" style="color:${c}">${r0(v)} g</b><span class="muted small">${k}</span></div>`;
+  el.innerHTML = `
+    <div class="ms-top"><div class="ms-m"><b class="num">${r0(sub.k)}</b><span class="muted small">kcal / ${r0(tg.kcal * MEAL_SHARE[m])}</span></div>
+      ${mac("Protéines", sub.p, "var(--prot)")}${mac("Glucides", sub.g, "var(--carb)")}${mac("Lipides", sub.l, "var(--fat)")}</div>
+    ${macroStack(sub.p, sub.g, sub.l)}
+    <div class="ms-list">${es.length ? es.map(e => `<div class="ms-e">
+        <div class="ms-n"><b>${esc(e.name)}</b><span class="muted small">${esc(e.portion)}</span><span class="muted small num">P ${r0(e.p * e.qty)} · G ${r0(e.g * e.qty)} · L ${r0(e.l * e.qty)} g</span></div>
+        <b class="num ms-kc">${r0(e.kcal * e.qty)} kcal</b>
+        <div class="ms-ctl"><div class="qty"><button data-act="qty" data-id="${e.id}" data-d="-0.5" aria-label="Moins">−</button><span class="num">×${e.qty}</span><button data-act="qty" data-id="${e.id}" data-d="0.5" aria-label="Plus">+</button></div>
+          <button class="btn ghost sm danger" data-act="del-entry" data-id="${e.id}">Supprimer</button></div>
+      </div>`).join("") : `<p class="muted small">Rien pour l'instant.</p>`}</div>
+    <div class="actions">
+      <button class="btn primary sm" data-act="open-add" data-meal="${m}">+ Ajouter</button>
+      <button class="btn sm" data-act="scan" data-meal="${m}">Code-barre</button>
+      ${m === "pdj" ? `<button class="btn soft sm" data-act="quick" data-id="pdj" data-meal="pdj">Petit-déj habituel</button><button class="btn soft sm" data-act="quick" data-id="pdjw" data-meal="pdj">+ whey</button>` : ""}
+      ${yHas ? `<button class="btn ghost sm" data-act="copy-y" data-meal="${m}">Comme hier</button>` : ""}
+    </div>`;
+}
+
 function macroStack(p, g, l) {
   const kp = p * 4, kg = g * 4, kl = l * 9, kt = kp + kg + kl;
   if (!kt) return "";
   return `<div class="stack" role="img" aria-label="Protéines ${r1(p)} g, glucides ${r1(g)} g, lipides ${r1(l)} g"><i style="width:${kp / kt * 100}%;background:var(--prot)"></i><i style="width:${kg / kt * 100}%;background:var(--carb)"></i><i style="width:${kl / kt * 100}%;background:var(--fat)"></i></div>`;
 }
-function mealBars(sub, tg) {
-  const one = (lab, v, t, c) => `<div class="mb"><div class="mb-t"><span>${lab}</span><span class="num"><b>${r0(v)}</b>/${t} g</span></div><div class="bar mini"><i style="width:${t ? Math.min(100, v / t * 100) : 0}%;background:${c}"></i></div></div>`;
-  return `<div class="meal-bars">${one("Protéines", sub.p, tg.p, "var(--prot)")}${one("Glucides", sub.g, tg.g, "var(--carb)")}${one("Lipides", sub.l, tg.l, "var(--fat)")}</div>`;
-}
-function renderMeals() {
-  const d = day(), y = S.days[addDays(S.date, -1)], tg = targets(d);
-  $("#meals").innerHTML = `<div class="card-h"><h2>Repas</h2><span class="legend-inline"><span><b style="background:var(--prot)"></b>Protéines</span><span><b style="background:var(--carb)"></b>Glucides</span><span><b style="background:var(--fat)"></b>Lipides</span></span></div>` + MEALS.map(([m, label]) => {
-    const es = d.entries.filter(e => e.meal === m);
-    const sub = es.reduce((a, e) => ({ k: a.k + e.kcal * e.qty, p: a.p + e.p * e.qty, g: a.g + e.g * e.qty, l: a.l + e.l * e.qty }), { k: 0, p: 0, g: 0, l: 0 });
-    const yHas = y && y.entries.some(e => e.meal === m);
-    return `<div class="meal">
-      <div class="meal-h"><h3>${label}</h3><span class="meal-k num">${r0(sub.k)} kcal</span></div>
-      ${es.length ? mealBars(sub, tg) : ""}
-      ${es.map(e => `<div class="entry">
-        <div class="n"><div>${esc(e.name)}</div><div class="muted small">${esc(e.portion)}</div><div class="emac">${macroStack(e.p * e.qty, e.g * e.qty, e.l * e.qty)}<span class="muted num">P ${r0(e.p * e.qty)} · G ${r0(e.g * e.qty)} · L ${r0(e.l * e.qty)} g</span></div></div>
-        <div class="qty"><button data-act="qty" data-id="${e.id}" data-d="-0.5" aria-label="Moins">−</button><span class="num">×${e.qty}</span><button data-act="qty" data-id="${e.id}" data-d="0.5" aria-label="Plus">+</button></div>
-        <div class="v num"><b class="vk">${r0(e.kcal * e.qty)}</b><br><span class="muted">kcal</span></div>
-      </div>`).join("")}
-      <div class="actions">
-        <button class="btn sm" data-act="open-add" data-meal="${m}">+ Ajouter</button>
-        <button class="btn sm" data-act="scan" data-meal="${m}">Code-barre</button>
-        ${m === "pdj" && !es.length ? `<button class="btn soft sm" data-act="quick" data-id="pdj" data-meal="pdj">Petit-déj habituel</button><button class="btn soft sm" data-act="quick" data-id="pdjw" data-meal="pdj">+ whey</button>` : ""}
-        ${yHas && !es.length ? `<button class="btn ghost sm" data-act="copy-y" data-meal="${m}">Comme hier</button>` : ""}
-      </div>
-    </div>`;
-  }).join("");
-}
-
 /* ---------- render: move ---------- */
 let challengeIdx = Math.floor(Math.random() * SESSIONS.length);
 function weekKeys(k) { const d = dateOf(k); const dow = (d.getDay() + 6) % 7; const mon = addDays(k, -dow); return Array.from({ length: 7 }, (_, i) => addDays(mon, i)); }
@@ -307,7 +323,7 @@ function renderBanner() {
   b.hidden = !msg;
   b.innerHTML = msg ? `<p class="small">${msg}</p><div><button class="btn sm" data-act="goto-profil">Ouvrir le profil</button></div>` : "";
 }
-function renderAll() { renderHeader(); renderBanner(); renderSum(); renderIdeas(); renderMeals(); renderMove(); renderWeek(); renderProfile(); }
+function renderAll() { renderHeader(); renderBanner(); renderSum(); renderIdeas(); renderMeals(); renderMealSheet(); renderMove(); renderWeek(); renderProfile(); }
 
 /* ---------- modal plumbing ---------- */
 let onClose = null;
@@ -591,6 +607,9 @@ document.addEventListener("click", e => {
       if (en.qty <= 0) dd.entries = dd.entries.filter(x => x !== en);
       saveDay(); return renderAll();
     }
+    case "open-meal": return openMeal(b.dataset.meal);
+    case "del-entry": { const dd = ensureDay(); dd.entries = dd.entries.filter(x => x.id !== b.dataset.id); saveDay(); return renderAll(); }
+    case "water-set": { const dd = ensureDay(); dd.water = Math.max(0, num(b.dataset.n)); saveDay(); return renderWater(); }
     case "water": { const dd = ensureDay(); dd.water = Math.max(0, (dd.water || 0) + num(b.dataset.d)); saveDay(); return renderSum(); }
     case "log": { const ac = ACTS.find(x => x.id === b.dataset.id); logAct(ac.name, num(b.dataset.min), ac.met, ac.type); return toast(`${ac.name} ${b.dataset.min} min noté`); }
     case "del-act": { const dd = ensureDay(); dd.acts = dd.acts.filter(x => x.id !== b.dataset.id); saveDay(); return renderAll(); }

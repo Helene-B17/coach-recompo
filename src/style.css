@@ -196,3 +196,48 @@ th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color:
 .toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 99px; font-weight: 600; font-size: .9rem; z-index: 30; max-width: calc(100% - 32px); text-align: center }
 .banner { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); border-color: color-mix(in srgb, var(--warn) 35%, var(--line)) }
 @media (prefers-reduced-motion: no-preference) { .bar i, .stack i { transition: width .35s ease } }
+
+/* ---- Assiette, Yazio-style ---- */
+.yz { display: grid; grid-template-columns: 1fr 150px 1fr; align-items: center; gap: 8px; justify-items: center }
+.yz-side { display: grid; justify-items: center; gap: 2px }
+.yz-side b { font-family: var(--display); font-size: 1.35rem; font-weight: 800 }
+.yz-side span { font-size: .8rem; color: var(--muted); font-weight: 600 }
+.yz .ring .c { gap: 2px }
+.yz-macros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding-top: 4px }
+.yzm { display: grid; gap: 6px; justify-items: center; text-align: center; min-width: 0 }
+.yzm .bar { width: 100% }
+.yzm-l { font-size: .8rem; font-weight: 700 }
+.yzm-v { font-size: .8rem; color: var(--muted) }
+
+.meals { gap: 4px }
+.meals h2 { margin-bottom: 6px }
+.mrow2 { display: grid; grid-template-columns: 46px 1fr 40px; align-items: center; gap: 12px; padding: 10px 4px; border-radius: 12px; cursor: pointer }
+.mrow2 + .mrow2 { border-top: 1px solid var(--line); border-radius: 0 }
+.mrow2:active { background: var(--sunk) }
+.mic { width: 46px; height: 46px; border-radius: 99px; background: var(--accent-soft); display: grid; place-items: center; font-size: 1.35rem }
+.mtx { display: grid; gap: 1px; min-width: 0 }
+.mtx b { font-size: 1rem }
+.ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.plus { width: 38px; height: 38px; border-radius: 99px; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 1.5rem; line-height: 1; display: grid; place-items: center; padding: 0 0 2px }
+.linkbtn { border: 0; background: none; padding: 2px 0; color: var(--accent); font-weight: 600; font-size: .85rem; text-align: left; justify-self: start }
+
+.glasses { display: flex; flex-wrap: wrap; gap: 4px; justify-content: space-between }
+.glass { width: 34px; height: 42px; border: 0; background: none; padding: 0; color: var(--line); display: grid; place-items: center; font-size: 1.3rem; font-weight: 700 }
+.glass svg { width: 28px; height: 36px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round }
+.glass .w { fill: transparent; stroke: none }
+.glass.on { color: var(--accent) }
+.glass.on .w { fill: color-mix(in srgb, var(--accent) 35%, transparent) }
+.glass.more { color: var(--accent); border: 1px dashed var(--line); border-radius: 10px; width: 34px; height: 36px }
+
+.ms-top { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center }
+.ms-m { display: grid; gap: 0 }
+.ms-m b { font-family: var(--display); font-size: 1.2rem; font-weight: 800 }
+#mealSheet { display: grid; gap: 14px }
+#mealSheet > .stack { height: 8px }
+.ms-list { display: grid }
+.ms-e { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 12px 0; border-top: 1px solid var(--line) }
+.ms-n { display: grid; gap: 1px; min-width: 0 }
+.ms-n b { overflow-wrap: anywhere }
+.ms-kc { white-space: nowrap }
+.ms-ctl { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center }
+@media (max-width: 380px) { .yz { grid-template-columns: 1fr 128px 1fr } .yz .ring { width: 128px; height: 128px } }
