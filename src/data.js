@@ -106,7 +106,6 @@ export const ACTS = [
   { id: "marche", name: "Marche", icon: "🚶‍♀️", met: [2.8, 3.5, 4.5], renfo: false, min: 30 },
   { id: "velo", name: "Vélo d'appartement", icon: "🚴‍♀️", met: [3.5, 5.5, 7], renfo: false, min: 30 },
   { id: "pedalier", name: "Pédalier sous le bureau", icon: "🦶", met: [2, 2.5, 3.5], renfo: false, min: 30 },
-  { id: "aquatonic", name: "Aquatonic", icon: "🌊", met: [5, 6.5, 8], renfo: true, min: 30 },
   { id: "natation", name: "Natation", icon: "🏊‍♀️", met: [5, 6, 8], renfo: false, min: 30 },
   { id: "danse", name: "Danse", icon: "💃", met: [3.5, 5, 6.5], renfo: false, min: 10 },
   { id: "halteres", name: "Renforcement / haltères", icon: "🏋️‍♀️", met: [2.8, 3.5, 5], renfo: true, min: 10 },
@@ -114,6 +113,30 @@ export const ACTS = [
   { id: "menage", name: "Ménage actif", icon: "🧹", met: [2.8, 3.3, 4], renfo: false, min: 20 },
   { id: "autre", name: "Autre activité", icon: "✨", met: [3, 4, 6], renfo: false, min: 20 },
 ];
+// Aquatonic Rennes classes (aquatonic.fr/rennes/fitness). group "aqua" = shown under the Aquatonic tile.
+const AQ = (id, name, icon, sub, met, renfo, min, desc) => ({ id, name, icon, sub, met, renfo, min, desc, group: "aqua" });
+ACTS.push(
+  AQ("aquawork", "AquaWork", "🏋️‍♀️", "eau", [3.5, 4.5, 5.5], true, 30, "Renforcement musculaire dans l'eau avec tube de résistance et frite : abdos, dos, poitrine, fessiers."),
+  AQ("aquadynamic", "AquaDynamic", "⚡", "eau", [4, 5.5, 6.5], true, 30, "Aquagym énergique en musique : sauts, courses et renforcement avec la résistance de l'eau."),
+  AQ("aquatonus", "AquaTonus", "🌀", "eau", [4, 5, 6], true, 30, "Entre AquaDynamic et AquaWork : renforcement, séquences de cardio et temps de relaxation."),
+  AQ("aquagym", "Aquagym", "🌊", "eau", [2.5, 3.5, 4.5], false, 30, "Aquagym douce, tête hors de l'eau, qui sollicite tous les muscles en douceur."),
+  AQ("aquaboxing", "AquaBoxing", "🥊", "eau", [5, 6.5, 8], false, 30, "Boxe aquatique : mouvements d'arts martiaux sur un rythme intense. Surtout du cardio."),
+  AQ("aquabike", "AquaBodyBike", "🚲", "eau", [5, 6.5, 8.5], false, 45, "Vélo dans l'eau en musique : cardio, cuisses, fessiers, abdos. 30 ou 45 min."),
+  AQ("aquapilates", "AquaPilates", "🧘‍♀️", "eau", [2.5, 3, 3.5], true, 30, "Pilates dans l'eau : gainage, muscles profonds, équilibre, respiration."),
+  AQ("aquatonic", "Autre cours aquatique", "💧", "eau", [4, 5, 6.5], true, 30, "Un autre cours dans l'eau : précise lequel."),
+  AQ("bodypump", "BodyPump", "🏋️", "salle", [4, 5, 6], true, 45, "Renforcement avec barre et poids, en musique."),
+  AQ("specialrenfo", "Spécial Renfo", "💪", "salle", [3.5, 4.5, 5.5], true, 45, "Renforcement, gainage et parfois un peu de cardio."),
+  AQ("caf", "CAF", "🍑", "salle", [3.5, 4.5, 5.5], true, 30, "Cuisses, abdos, fessiers."),
+  AQ("shapes", "Les Mills Shapes", "✨", "salle", [3.5, 4.5, 5.5], true, 30, "Inspiré du Pilates et du body sculpt."),
+  AQ("crosstraining", "Cross training", "🔥", "salle", [5, 6.5, 8], true, 45, "Circuit qui fait travailler tous les muscles, avec du cardio."),
+  AQ("bodyattack", "BodyAttack", "🏃‍♀️", "salle", [6, 7.5, 9], false, 45, "Cardio sportif : courses, sauts, force et endurance."),
+  AQ("bodyjam", "Body Jam", "💃", "salle", [5, 6, 7.5], false, 45, "Cardio dansé, nouvelle chorégraphie à chaque séance."),
+  AQ("rpm", "RPM", "🚴‍♀️", "salle", [6, 7.5, 9], false, 50, "Vélo en salle (indoor cycling) d'environ 50 min."),
+  AQ("bodybalance", "BodyBalance", "☯️", "salle", [2.5, 3, 4], false, 45, "Inspiré du yoga, du tai-chi et du Pilates : posture et souplesse."),
+  AQ("pilatesaq", "Pilates", "🧘", "salle", [2.5, 3, 4], true, 45, "Méthode Pilates : gainage, posture et souplesse."),
+  AQ("hathayoga", "Hatha yoga", "🕉️", "salle", [2, 2.5, 3], false, 45, "Yoga traditionnel."),
+  AQ("stretching", "Stretching", "🤸‍♀️", "salle", [2, 2.3, 2.8], false, 30, "Étirements et relaxation."),
+);
 export const INTENSITY = [["Douce", "tu peux chanter"], ["Modérée", "tu peux parler"], ["Soutenue", "tu es essoufflée"]];
 
 // How to do each exercise: what the mini-sessions and the timer show.

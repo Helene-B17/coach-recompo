@@ -346,3 +346,7 @@ nav.tabs button { font-size: .7rem }
 .fvs.half { filter: none; opacity: .75; background: linear-gradient(90deg, color-mix(in srgb, var(--ok) 18%, transparent) 50%, var(--sunk) 50%) }
 .fvctl { align-items: center }
 .fvhelp { display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: var(--sunk) }
+
+.aqbox { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--accent-soft) }
+.aqbox .chip { background: var(--surface) }
+.aqbox .chip[aria-pressed="true"] { background: var(--ink) }
