@@ -39,8 +39,7 @@
       <div class="card" id="water"></div>
       <div class="card" id="fv"></div>
       <div class="card" id="claudeCard">
-        <div class="card-h"><h2>Raconte ton repas</h2><span class="label">Estimation par Claude</span></div>
-        <p class="muted small">Écris comme tu parlerais : « une grosse assiette de pâtes au pesto avec du parmesan et une pomme ». Tu peux joindre une photo de l'assiette.</p>
+        <div class="card-h"><h2>Raconte ton repas<button class="help-q" data-act="help" data-h="meal" aria-label="Explication">?</button></h2><span class="label">Estimation par Claude</span></div>
         <textarea id="mealText" placeholder="Ex. une part de quiche poireaux-saumon, salade verte, un yaourt"></textarea>
         <div class="row">
           <select id="mealSel" aria-label="Repas">
@@ -54,8 +53,7 @@
         <div id="estOut" class="est"></div>
       </div>
       <div class="card">
-        <div class="card-h"><h2>Que manger ensuite ?</h2><button class="btn soft sm" id="suggestBtn">Me proposer 3 idées</button></div>
-        <p class="muted small">Claude regarde ce qu'il te reste à manger aujourd'hui et propose des idées adaptées à tes goûts.</p>
+        <div class="card-h"><h2>Que manger ensuite ?<button class="help-q" data-act="help" data-h="suggest" aria-label="Explication">?</button></h2><button class="btn soft sm" id="suggestBtn">Me proposer 3 idées</button></div>
         <div id="suggestOut" class="est"></div>
       </div>
       <div class="card" id="ideas"></div>
@@ -67,8 +65,7 @@
       <div class="card challenge" id="challenge"></div>
       <div class="card" id="renfoWeek"></div>
       <div class="card">
-        <div class="card-h"><h2>Mini-séances</h2><span class="muted small">2 à 10 min, avec minuteur</span></div>
-        <p class="muted small">Touche une séance pour voir chaque exercice expliqué. Le minuteur affiche aussi la consigne pendant l'effort.</p>
+        <div class="card-h"><h2>Mini-séances<button class="help-q" data-act="help" data-h="sess" aria-label="Explication">?</button></h2><span class="muted small">2 à 10 min, avec minuteur</span></div>
         <div class="chips" id="sessFilter">
           <button class="chip" data-f="all" aria-pressed="true">Toutes</button>
           <button class="chip" data-f="muscle" aria-pressed="false">Renfo</button>
@@ -96,15 +93,13 @@
       <div class="seg two" id="platsView"><button data-pv="mine" aria-pressed="true"><b>Mes plats</b></button><button data-pv="base" aria-pressed="false"><b>Aliments de base</b></button><button data-pv="rec" aria-pressed="false"><b>Recettes</b></button></div>
       <div class="card" id="recCard" hidden></div>
       <div class="card" id="baseCard" hidden>
-        <div class="card-h"><h2>Aliments de base</h2><button class="btn primary sm" data-act="base-new">+ Ajouter un aliment</button></div>
-        <p class="muted small">Les aliments simples qu'on retrouve en ajoutant un repas, rangés par catégorie. Touche un aliment pour corriger ses valeurs ou le masquer.</p>
+        <div class="card-h"><h2>Aliments de base<button class="help-q" data-act="help" data-h="base" aria-label="Explication">?</button></h2><button class="btn primary sm" data-act="base-new">+ Ajouter un aliment</button></div>
         <div class="row"><input type="search" id="baseSearch" placeholder="Chercher un aliment…" autocomplete="off" style="flex:2 1 160px">
           <select id="baseCat" aria-label="Catégorie" style="flex:1 1 120px"></select></div>
         <div id="baseList" class="dlist"></div>
       </div>
       <div class="card" id="mineCard">
-        <div class="card-h"><h2>Mes plats</h2><button class="btn primary sm" id="newDish">+ Créer un plat</button></div>
-        <p class="muted small">Tes recettes : des assemblages d'aliments de base. Touche un plat pour le modifier, ou « + » pour l'ajouter à un repas.</p>
+        <div class="card-h"><h2>Mes plats<button class="help-q" data-act="help" data-h="dishes" aria-label="Explication">?</button></h2><button class="btn primary sm" id="newDish">+ Créer un plat</button></div>
         <div class="row"><input type="search" id="dishSearch" placeholder="Chercher un plat…" autocomplete="off" style="flex:2 1 160px">
           <select id="dishSort" aria-label="Trier" style="flex:1 1 120px"><option value="used">Plus utilisés</option><option value="az">A → Z</option><option value="prot">Protéinés</option></select></div>
         <div class="chips" id="dishFilter"></div>
@@ -146,9 +141,8 @@
         </div>
       </div>
       <div class="card">
-        <div class="card-h"><h2>Fruits et légumes</h2><label class="switch"><input type="checkbox" id="fvShow"><span>Afficher sur Assiette</span></label></div>
+        <div class="card-h"><h2>Fruits et légumes<button class="help-q" data-act="help" data-h="fvset" aria-label="Explication">?</button></h2><label class="switch"><input type="checkbox" id="fvShow"><span>Afficher sur Assiette</span></label></div>
         <div class="form-grid" id="fvOpts"><div class="field"><label for="fvGoal">Objectif (portions / jour)</label><input type="number" id="fvGoal" min="1" max="15" step="1" inputmode="numeric"></div></div>
-        <p class="muted small">Repère officiel français : au moins 5 portions de 80 à 100 g par jour. Les portions sont comptées toutes seules à partir de tes repas ; pour tes plats maison, indique le nombre de portions dans la fiche du plat (ou laisse Claude le calculer).</p>
       </div>
       <div class="card">
         <div class="card-h"><h2>Eau</h2><label class="switch"><input type="checkbox" id="wShow"><span>Afficher sur Assiette</span></label></div>
@@ -165,8 +159,7 @@
         <p class="muted small" id="wSum"></p>
       </div>
       <div class="card">
-        <h2>Réglages des besoins</h2>
-        <p class="muted small">Objectif calories = métabolisme de base × facteur d'activité − léger déficit, plus une part de l'activité notée dans la journée. Les protéines sont calculées par kilo de poids.</p>
+        <h2>Réglages des besoins<button class="help-q" data-act="help" data-h="needs" aria-label="Explication">?</button></h2>
         <div class="form-grid">
           <div class="field"><label for="sWeight">Poids (kg)</label><input type="number" id="sWeight" step="0.1" inputmode="decimal"></div>
           <div class="field"><label for="sBmr">Métabolisme de base (kcal)</label><input type="number" id="sBmr" step="1" inputmode="numeric"></div>
@@ -176,20 +169,17 @@
           <div class="field"><label for="sFat">Lipides (% des kcal)</label><input type="number" id="sFat" step="1" inputmode="numeric"></div>
           <div class="field" id="sActF"><label for="sAct">Activité comptée (%)</label><input type="number" id="sAct" step="5" inputmode="numeric"></div>
         </div>
-        <label class="switch"><input type="checkbox" id="sSport"><span>Mon sport augmente mes calories et macros du jour</span></label>
-        <p class="muted small" id="sSportHelp"></p>
+        <div class="row" style="flex-wrap:nowrap;gap:6px"><label class="switch"><input type="checkbox" id="sSport"><span>Mon sport augmente mes calories et macros du jour</span></label><button class="help-q" data-act="help" data-h="sport" aria-label="Explication">?</button></div>
         <div class="field"><label for="sPrefs">Mes goûts et contraintes (lus par Claude)</label><textarea id="sPrefs" placeholder="Peu de viande, pas de soja, œufs seulement brouillés bien cuits ou en quiche…"></textarea></div>
         <div><button class="btn primary sm" id="saveSettings">Enregistrer</button></div>
       </div>
       <div class="card">
-        <h2>Claude</h2>
-        <p class="muted small">Pour « Raconte ton repas », la lecture d'étiquettes et les idées de repas. Crée une clé sur console.anthropic.com (rubrique API Keys) et colle-la ici. Elle reste sur ce téléphone et n'est jamais incluse dans les sauvegardes.</p>
+        <h2>Claude<button class="help-q" data-act="help" data-h="key" aria-label="Explication">?</button></h2>
         <div class="row"><input type="password" id="sKey" placeholder="sk-ant-…" autocomplete="off" style="flex:3 1 220px"><button class="btn soft" id="testKey" style="flex:0 0 auto">Enregistrer et tester</button></div>
         <div class="note" id="keyStatus"></div>
       </div>
       <div class="card">
-        <h2>Sauvegarde</h2>
-        <p class="muted small">Tes données restent sur ce téléphone. Fais une sauvegarde de temps en temps : elle te permet de tout récupérer si tu changes de téléphone ou vides Chrome.</p>
+        <h2>Sauvegarde<button class="help-q" data-act="help" data-h="backup" aria-label="Explication">?</button></h2>
         <div class="actions">
           <button class="btn primary sm" id="exportBtn">Télécharger une sauvegarde</button>
           <label class="btn sm" for="importFile">Restaurer un fichier…</label>

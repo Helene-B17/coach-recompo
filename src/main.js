@@ -170,22 +170,65 @@ function renderWater() {
     <div class="glasses">${Array.from({ length: slots }, (_, i) => glass(i)).join("")}${n >= goal ? `<button class="glass more" data-act="water" data-d="1" aria-label="Un verre de plus">+</button>` : ""}</div>`;
 }
 
+/* ---------- "?" help bubbles ---------- */
+const helpQ = k => `<button class="help-q" data-act="help" data-h="${k}" aria-label="Explication">?</button>`;
+const HELP = {
+  meal: "Écris comme tu parlerais : « une grosse assiette de pâtes au pesto avec du parmesan et une pomme ». Tu peux joindre une photo de l'assiette. Claude estime les calories et les macros, tu vérifies avant d'ajouter.",
+  suggest: "Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.",
+  sess: "Touche une séance pour voir chaque exercice expliqué. Le minuteur affiche aussi la consigne pendant l'effort et bipe à chaque changement.",
+  base: "Les aliments simples qu'on retrouve en ajoutant un repas, rangés par catégorie. Touche un aliment pour corriger ses valeurs, sa portion ou la taille de son paquet, ou pour le masquer.",
+  dishes: "Tes recettes : des assemblages d'aliments de base. Touche un plat pour le modifier, ou « + » pour l'ajouter à un repas.",
+  fvset: "Repère officiel français : au moins 5 portions de 80 à 100 g par jour. Les portions sont comptées toutes seules à partir de tes repas ; pour tes plats maison, elles viennent des ingrédients.",
+  needs: "Objectif calories = métabolisme de base × facteur d'activité − léger déficit, plus une part de l'activité notée dans la journée (si l'option sport est cochée). Les protéines sont calculées par kilo de poids, les lipides en % des calories, les glucides complètent.",
+  sport: () => S.settings.sportOn !== false ? `Coché : les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif, et les glucides et lipides permis augmentent avec. Les protéines restent fixes.`
+    : "Décoché : ton objectif reste le même que tu bouges ou non. Le sport creuse ton déficit au lieu de t'autoriser à manger plus.",
+  key: "Sert à « Raconte ton repas », à la lecture d'étiquettes, aux recettes importées et aux idées de repas. Crée une clé sur console.anthropic.com (rubrique API Keys) et colle-la ici. Elle reste sur ce téléphone et n'est jamais incluse dans les sauvegardes.",
+  backup: "Tes données restent sur ce téléphone. Fais une sauvegarde de temps en temps : elle te permet de tout récupérer si tu changes de téléphone ou vides Chrome.",
+  ideas: () => `Des aliments riches en protéines pour combler ce qu'il te manque aujourd'hui. Un toucher ajoute l'idée au ${esc(mealLabel(defaultMeal()).toLowerCase())}.`,
+  renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>, même courts. Un jour se coche tout seul dès que tu enregistres une activité marquée « renfo » : une mini-séance « muscle », des haltères, du pilates, ou un cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). La marche et le vélo comptent dans tes minutes mais pas ici.`,
+  hist: "Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail.",
+  inbody: "Recopie ton dernier bilan InBody. Le poids et le métabolisme de base servent à calculer tes besoins.",
+  rec: "Ouvre un site, choisis une recette, puis <b>Partager → Recompo</b> (ou copie son lien ici). Claude lit la recette et prépare le plat avec ses ingrédients : tu vérifies, puis tu enregistres.",
+  baseai: "Écris l'aliment et la portion (« 1 pot de skyr Siggi's 140 g », « 100 g de pois chiches cuits »), Claude donne les valeurs.",
+  imp: "Claude garde ton repas mais propose 1 à 3 astuces pour ajouter des protéines « invisibles ».",
+  fv: `<p><b>1 portion = 80 à 100 g</b>, soit à peu près la taille d'un poing : une pomme, 2 clémentines, une poignée de fruits rouges, un bol de soupe (½ à 2 portions selon la taille), une assiette de crudités, une demi-assiette de légumes cuits.</p>
+    <p><b>Ça compte</b> : frais, surgelés ou en conserve, crus ou cuits, en soupe, en compote sans sucre ajouté. Un verre de jus 100 % pur jus compte pour une seule portion par jour au maximum.</p>
+    <p><b>Ça ne compte pas</b> : les pommes de terre (ce sont des féculents) et les légumes secs comme les lentilles ou les pois chiches (excellents pour les protéines, mais comptés à part).</p>
+    <p>Touche les fruits pour voir ce qui a été compté aujourd'hui. Repère du PNNS (mangerbouger.fr).</p>`,
+};
+let helpBtn = null;
+function closeHelp() { $("#helpPop")?.remove(); helpBtn = null; }
+function showHelp(btn) {
+  if (helpBtn === btn) return closeHelp();
+  closeHelp();
+  const h = HELP[btn.dataset.h]; if (!h) return;
+  const pop = document.createElement("div");
+  pop.id = "helpPop"; pop.className = "helppop"; pop.setAttribute("role", "dialog");
+  pop.innerHTML = typeof h === "function" ? h() : h;
+  document.body.appendChild(pop); helpBtn = btn;
+  const r = btn.getBoundingClientRect(), w = pop.offsetWidth, hh = pop.offsetHeight;
+  const left = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2));
+  const top = r.bottom + 8 + hh < innerHeight - 8 ? r.bottom + 8 : Math.max(8, r.top - 8 - hh);
+  pop.style.left = left + "px"; pop.style.top = top + "px";
+}
+document.addEventListener("pointerdown", e => { if (helpBtn && !e.target.closest("#helpPop") && e.target.closest("[data-act=help]") !== helpBtn) closeHelp(); }, true);
+addEventListener("scroll", () => { if (helpBtn) closeHelp(); }, true);
+addEventListener("keydown", e => { if (e.key === "Escape") closeHelp(); });
+
 const FV_ICONS = ["🍎", "🥕", "🥦", "🍓", "🍅", "🍐", "🥒", "🍊", "🫐", "🥬"];
-let fvHelp = false;
+let fvHelp = false, fvDetail = false;
 function renderFv() {
   const card = $("#fv"); card.hidden = S.settings.fvShow === false; if (card.hidden) return;
   const d = day(), n = totals(d).fv, goal = S.settings.fvGoal || 5, slots = Math.max(goal, Math.ceil(n));
   const fromMeals = r1(n - (d.fvAdj || 0));
-  card.innerHTML = `<div class="card-h"><h2>Fruits et légumes</h2><span class="muted small num">${String(r1(n)).replace(".", ",")} / ${goal} portions${n >= goal ? " ✓" : ""}</span></div>
-    <div class="fvrow">${Array.from({ length: slots }, (_, i) => { const f = Math.max(0, Math.min(1, n - i)); return `<span class="fvs ${f >= 1 ? "on" : f > 0 ? "half" : ""}" aria-hidden="true">${FV_ICONS[i % FV_ICONS.length]}</span>`; }).join("")}</div>
-    <div class="row fvctl"><span class="muted small" style="flex:1 1 160px">${fromMeals > 0 ? `${String(fromMeals).replace(".", ",")} comptée${fromMeals > 1 ? "s" : ""} depuis tes repas.` : "Compté automatiquement depuis tes repas."} Un fruit mangé sans le noter ?</span>
-      <span class="water"><button data-act="fv" data-d="-0.5" aria-label="Une demi-portion de moins">−</button><span class="num">½</span><button data-act="fv" data-d="0.5" aria-label="Une demi-portion de plus">+</button></span>
-      <button class="btn soft sm" data-act="fv" data-d="1">+1 portion</button></div>
-    <button class="linkbtn" data-act="fv-help">${fvHelp ? "Masquer" : "Qu'est-ce qui compte ?"}</button>
-    ${fvHelp ? `<div class="fvhelp small"><p><b>1 portion = 80 à 100 g</b>, soit à peu près la taille d'un poing : une pomme, 2 clémentines, une poignée de fruits rouges, un bol de soupe (½ à 2 portions selon la taille), une assiette de crudités, une demi-assiette de légumes cuits.</p>
-      <p><b>Ça compte</b> : frais, surgelés ou en conserve, crus ou cuits, en soupe, en compote sans sucre ajouté. Un verre de jus 100 % pur jus compte pour une seule portion par jour au maximum.</p>
-      <p><b>Ça ne compte pas</b> : les pommes de terre (ce sont des féculents) et les légumes secs comme les lentilles ou les pois chiches (excellents pour les protéines, mais comptés à part).</p>
-      <p class="muted">Repère du Programme national nutrition santé (mangerbouger.fr) : au moins 5 portions par jour, de préférence plus de légumes que de fruits.</p></div>` : ""}`;
+  const counted = d.entries.filter(e => (e.fv || 0) * num(e.qty, 1) > 0.04);
+  card.innerHTML = `<div class="card-h"><h2>Fruits et légumes${helpQ("fv")}</h2><span class="muted small num">${fr(r1(n))} / ${goal}${n >= goal ? " ✓" : ""} <button class="fv-chev" data-act="fv-detail" aria-label="Voir ce qui a été compté">${fvDetail ? "▴" : "▾"}</button></span></div>
+    <button class="fvrow" data-act="fv-detail" aria-expanded="${fvDetail}" aria-label="Voir ce qui a été compté">${Array.from({ length: slots }, (_, i) => { const f = Math.max(0, Math.min(1, n - i)); return `<span class="fvs ${f >= 1 ? "on" : f > 0 ? "half" : ""}" aria-hidden="true">${FV_ICONS[i % FV_ICONS.length]}</span>`; }).join("")}</button>
+    ${fvDetail ? `<div class="fvlist">${counted.length || d.fvAdj ? counted.map(e => `<div class="fvl"><span>${esc(e.name)} <span class="muted small">· ${esc(mealLabel(e.meal).toLowerCase())}</span></span><b class="num">${fr(r1(e.fv * num(e.qty, 1)))}</b></div>`).join("")
+        + (d.fvAdj ? `<div class="fvl"><span>Ajouté à la main</span><b class="num">${d.fvAdj > 0 ? "+" : ""}${fr(r1(d.fvAdj))}</b></div>` : "")
+      : `<p class="muted small">Rien de compté pour l'instant aujourd'hui.</p>`}</div>` : ""}
+    <div class="row fvctl"><span class="muted small" style="flex:1 1 140px">Un fruit ou légume pas noté ?</span>
+      <span class="water"><button data-act="fv" data-d="-0.5" aria-label="Une demi-portion de moins">−</button><span class="num">½</span><button data-act="fv" data-d="0.5" aria-label="Une demi-portion de plus">+</button></span></div>`;
 }
 
 /* ---------- render: protein ideas (bottom of the page) ---------- */
@@ -197,8 +240,7 @@ function renderIdeas() {
     .sort((a, b) => Math.abs(a.f.p - target) - Math.abs(b.f.p - target)).slice(0, 4);
   const meal = defaultMeal();
   card.innerHTML = `
-    <div class="card-h"><h2>Idées protéinées</h2><span class="small num" style="color:var(--prot);font-weight:700">il manque ${gap} g</span></div>
-    <p class="muted small">Un clic ajoute l'idée au ${esc(mealLabel(meal).toLowerCase())}.</p>
+    <div class="card-h"><h2>Idées protéinées${helpQ("ideas")}</h2><span class="small num" style="color:var(--prot);font-weight:700">il manque ${gap} g</span></div>
     <div class="ideas">${list.map(x => `<button class="idea" data-act="idea" data-id="${x.f.id}" data-meal="${meal}"><span><b>${esc(x.f.name)}</b> <span class="muted small">${esc(x.f.portion)}</span></span><span class="p num">+${x.f.p} g protéines · ${x.f.kcal} kcal</span><span class="muted small">${esc(x.tip)}</span></button>`).join("")}</div>`;
 }
 
@@ -257,14 +299,29 @@ function entryCtl(e) {
   if (!a) return `<div class="qty"><button data-act="qty" data-id="${e.id}" data-d="-0.5" aria-label="Moins">−</button><span class="num">×${e.qty}</span><button data-act="qty" data-id="${e.id}" data-d="0.5" aria-label="Plus">+</button></div>`;
   return `<span class="ms-amtw"><label class="ms-amt"><input type="number" class="num" data-eamt="${e.id}" value="${r0(a.g0 * e.qty)}" min="0" step="${a.ml ? 10 : 5}" inputmode="decimal" aria-label="Quantité de ${esc(e.name)}"></label><button class="unit-t" data-act="ms-unit" data-id="${e.id}" aria-label="Changer l'unité, actuellement ${a.ml ? "millilitres" : "grammes"}">${a.ml ? "ml" : "g"} ⇄</button></span>`;
 }
+const fmtSize = (v, ml) => v >= 1000 ? fr(r1(v / 1000)) + (ml ? " L" : " kg") : r0(v) + (ml ? " ml" : " g");
+// "part of the package": the package size as a button, then ¼ … 1 as one segmented row; picking the size is one tap on a usual size
+function packUI({ pre, id = "", pack, ml, amt, editing }) {
+  const word = ml ? "contenant" : "paquet", d = id ? ` data-id="${id}"` : "";
+  if (editing) return `<div class="pk pk-edit"><span class="pk-t">Taille du ${word} entier</span>
+    <div class="chips">${(ml ? [250, 330, 500, 750, 1000, 1500] : [100, 125, 200, 250, 400, 500, 1000]).map(v => `<button class="chip sm" data-act="${pre}-pack-set"${d} data-v="${v}" aria-pressed="${pack === v}">${fmtSize(v, ml)}</button>`).join("")}</div>
+    <div class="pk-own"><input type="number" id="${pre}PackV" class="num" min="0" inputmode="numeric" placeholder="autre" value=""><span class="muted small">${ml ? "ml" : "g"}</span><button class="btn soft sm" data-act="${pre}-pack-ok"${d}>OK</button>${pack ? `<button class="btn ghost sm" data-act="${pre}-pack"${d}>Annuler</button>` : ""}</div></div>`;
+  if (!pack) return `<button class="pk-add" data-act="${pre}-pack"${d}>＋ Compter en part du ${ml ? "contenant (brique, bouteille…)" : "paquet"}</button>`;
+  const cur = amt / pack;
+  return `<div class="pk"><div class="pk-h"><span class="pk-t">Part du ${word}</span><button class="pk-size" data-act="${pre}-pack"${d} aria-label="Changer la taille du ${word}">${fmtSize(pack, ml)} ✎</button></div>
+    <div class="pk-seg" role="group" aria-label="Part du ${word}">${FRACS.map(([f, l]) => `<button data-act="${pre}-frac"${d} data-f="${f}" aria-pressed="${Math.abs(cur - f) < 0.01}">${l === "tout" ? "1" : l}</button>`).join("")}</div></div>`;
+}
 function entryPack(e) {
   const a = entryAmount(e); if (!a) return "";
-  if (MS.packFor === e.id) return `<div class="ms-pack"><span class="muted small">Le ${a.ml ? "contenant" : "paquet"} entier fait</span><input type="number" id="msPackV" class="num" min="0" inputmode="numeric" placeholder="${a.ml ? 1000 : 400}" value="${e.pack || ""}"><span class="muted small">${a.ml ? "ml" : "g"}</span><button class="btn primary sm" data-act="ms-pack-ok" data-id="${e.id}">OK</button></div>`;
-  if (!e.pack) return `<button class="linkbtn small" data-act="ms-pack" data-id="${e.id}">Compter en part du ${a.ml ? "contenant (brique, bouteille…)" : "paquet"}</button>`;
-  const cur = a.g0 * e.qty / e.pack;
-  return `<div class="ms-fr"><span class="muted small">Part du ${a.ml ? "contenant" : "paquet"} (${fr(e.pack)} ${a.ml ? "ml" : "g"})</span>
-    <div class="chips">${FRACS.map(([f, l]) => `<button class="chip sm" data-act="ms-frac" data-id="${e.id}" data-f="${f}" aria-pressed="${Math.abs(cur - f) < 0.01}">${l}</button>`).join("")}
-    <button class="linkbtn small" data-act="ms-pack" data-id="${e.id}" aria-label="Changer la taille du contenant">✎</button></div></div>`;
+  return packUI({ pre: "ms", id: e.id, pack: e.pack || 0, ml: a.ml, amt: a.g0 * e.qty, editing: MS.packFor === e.id });
+}
+function setEntryPack(id, v) {
+  const e = ensureDay().entries.find(x => x.id === id); if (!e || !(v > 0)) return;
+  e.pack = r0(v); MS.packFor = null;
+  // remember it on the base food of the same name, for next time
+  const bf = baseFoods(true).find(f => f.name.toLowerCase() === e.name.toLowerCase());
+  if (bf) S.base[bf.id] = { ...(S.base[bf.id] || {}), pack: e.pack };
+  saveDay(); save(); renderAll();
 }
 function rememberUnit(name, ml) {
   const bf = baseFoods(true).find(x => x.name.toLowerCase() === String(name).toLowerCase()); if (!bf) return;
@@ -304,14 +361,13 @@ function renderMealSheet() {
       ${yHas ? `<button class="btn ghost sm" data-act="copy-y" data-meal="${m}">Comme hier</button>` : ""}
     </div>
     ${es.length ? `<div class="imp">
-      ${IMP.meal === m && IMP.k === S.date ? renderImp() : `<button class="btn soft wide" data-act="imp-meal">✨ Version améliorée par Claude</button>
-      <span class="muted small">Claude garde ton repas mais propose 1 à 3 astuces pour ajouter des protéines « invisibles ».</span>`}
+      ${IMP.meal === m && IMP.k === S.date ? renderImp() : `<div class="row" style="flex-wrap:nowrap;gap:8px"><button class="btn soft wide" data-act="imp-meal">✨ Version améliorée par Claude</button>${helpQ("imp")}</div>`}
     </div>` : ""}`;
   $$("#mealSheet [data-eamt]").forEach(inp => {
     inp.onchange = () => setEntryAmount(inp.dataset.eamt, num(inp.value));
     inp.onkeydown = ev => { if (ev.key === "Enter") inp.blur(); };
   });
-  const pv = $("#msPackV"); if (pv) { pv.focus(); pv.onkeydown = ev => { if (ev.key === "Enter") $("#mealSheet [data-act=ms-pack-ok]").click(); }; }
+  const pv = $("#msPackV"); if (pv) { pv.onkeydown = ev => { if (ev.key === "Enter") $("#mealSheet [data-act=ms-pack-ok]").click(); }; }
 }
 
 /* ---------- "improved version" of a meal ---------- */
@@ -425,9 +481,8 @@ function renderMove() {
 
   const wk = weekKeys(S.date), today = TODAY(), rDays = wk.map(k => (S.days[k]?.acts || []).filter(isRenfo)), n = rDays.filter(x => x.length).length;
   $("#renfoWeek").innerHTML = `
-    <div class="card-h"><h2>Renforcement cette semaine</h2><span class="pill ${n >= 3 ? "ok" : ""} num">${n} / 3 jours</span></div>
+    <div class="card-h"><h2>Renforcement cette semaine${helpQ("renfo")}</h2><span class="pill ${n >= 3 ? "ok" : ""} num">${n} / 3 jours</span></div>
     <div class="week7">${wk.map((k, i) => `<div class="wd ${rDays[i].length ? "on" : ""} ${k === today ? "today" : ""}" title="${esc(rDays[i].map(a => a.name).join(", "))}"><span class="wd-c">${rDays[i].length ? "💪" : ""}</span><span class="wd-l">${"LMMJVSD"[i]}</span></div>`).join("")}</div>
-    <p class="muted small">Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>, même courts. Un jour se coche tout seul dès que tu enregistres une activité marquée <span class="tag muscle">renfo</span> : une mini-séance « muscle », des haltères, du pilates, ou un cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). La marche et le vélo comptent dans tes minutes mais pas ici.</p>
     ${n < 3 && !rDays[wk.indexOf(today)]?.length && wk.includes(today) ? `<div><button class="btn soft sm" data-act="sess-open" data-id="dents">Cocher aujourd'hui en 2 min</button></div>` : ""}`;
 
   const f = S.sessFilter;
@@ -597,8 +652,7 @@ function renderWeek() {
     <div class="hnav"><button data-act="hist-prev" aria-label="Période précédente">‹</button><b>${esc(title)}</b><button data-act="hist-next" aria-label="Période suivante" ${canNext ? "" : "disabled"}>›</button></div>
     ${isWeek ? "" : `<div class="hgrid hhead">${"LMMJVSD".split("").map(c => `<span>${c}</span>`).join("")}</div>`}
     <div class="hgrid">${"<span></span>".repeat(lead)}${sts.map(cell).join("")}</div>
-    <div class="hlegend"><span><b style="background:var(--accent)"></b>Calories dans la cible</span><span><b style="background:var(--warn)"></b>Calories au-dessus</span><span><b style="background:var(--prot)"></b>Protéines</span><span><b style="background:var(--move)"></b>Bouger ${S.settings.moveGoal || 30} min</span><span><span class="star">★</span> tout atteint</span></div>
-    <p class="muted small">Un anneau plein = objectif atteint. Touche un jour pour voir le détail.</p>`;
+    <div class="hlegend">${helpQ("hist")}<span><b style="background:var(--accent)"></b>Calories dans la cible</span><span><b style="background:var(--warn)"></b>Calories au-dessus</span><span><b style="background:var(--prot)"></b>Protéines</span><span><b style="background:var(--move)"></b>Bouger ${S.settings.moveGoal || 30} min</span><span><span class="star">★</span> tout atteint</span></div>`;
 
   const n = past.length || 1;
   const wkN = isWeek ? 1 : Math.max(1, Math.ceil(past.length / 7));
@@ -654,8 +708,7 @@ function renderProfile() {
   const ib = S.settings.inbody, tg = targets(day());
   const card = $("#inbody");
   if (!ib || editingInbody) {
-    card.innerHTML = `<div class="card-h"><h2>Mon bilan corporel</h2>${ib ? `<button class="btn ghost sm" data-act="ib-cancel">Annuler</button>` : ""}</div>
-      <p class="muted small">Recopie ton dernier bilan InBody. Le poids et le métabolisme de base servent à calculer tes besoins.</p>
+    card.innerHTML = `<div class="card-h"><h2>Mon bilan corporel${helpQ("inbody")}</h2>${ib ? `<button class="btn ghost sm" data-act="ib-cancel">Annuler</button>` : ""}</div>
       <div class="form-grid">${IB_FIELDS.map(([k, lab, type]) => `<div class="field"><label for="ib_${k}">${lab}</label><input type="${type || "number"}" id="ib_${k}" ${type ? "" : 'step="0.1" inputmode="decimal"'} value="${esc(ib?.[k] ?? "")}"></div>`).join("")}</div>
       <div><button class="btn primary sm" data-act="ib-save">Enregistrer le bilan</button></div>`;
   } else {
@@ -774,8 +827,7 @@ const okUrl = u => /^https:\/\/[^\s]+\.[^\s]+/.test(u);
 function renderRecipes() {
   const mine = S.settings.recSites || [];
   const site = (n, u, d, i) => `<div class="rsite"><a href="${esc(u)}" target="_blank" rel="noopener"><b>${esc(n)}</b><span class="muted small">${esc(d || hostOf(u))}</span></a>${i != null ? `<button class="ing-x" data-act="rec-site-del" data-i="${i}" aria-label="Retirer ${esc(n)}">✕</button>` : `<span class="chev" aria-hidden="true">↗</span>`}</div>`;
-  $("#recCard").innerHTML = `<div class="card-h"><h2>Recettes</h2></div>
-    <p class="muted small">Ouvre un site, choisis une recette, puis <b>Partager → Recompo</b> (ou copie son lien ici). Claude lit la recette et prépare le plat avec ses ingrédients : tu vérifies, puis tu enregistres.</p>
+  $("#recCard").innerHTML = `<div class="card-h"><h2>Recettes${helpQ("rec")}</h2></div>
     <div class="row"><input type="text" id="recUrl" placeholder="Coller le lien d'une recette" value="${esc(REC.url)}" autocomplete="off" inputmode="url" style="flex:1 1 180px"><button class="btn primary sm" data-act="rec-import">Importer</button></div>
     ${S.settings.apiKey ? "" : `<p class="note">Ajoute ta clé API Claude dans Profil pour importer des recettes.</p>`}
     <div class="rsites">${RECIPE_SITES.map(([n, u, d]) => site(n, u, d)).join("")}${mine.map((x, i) => site(x.n, x.u, "", i)).join("")}</div>
@@ -842,8 +894,7 @@ function openBase(id) {
   const all = baseFoods(true), f = id ? all.find(x => x.id === id) : null, orig = id ? FOODS.find(x => x.id === id) : null;
   openModal(sheet(f ? "Modifier l'aliment" : "Nouvel aliment de base", `
     <div class="ai-box">
-      <b>Remplir avec Claude</b>
-      <p class="muted small">Écris l'aliment et la portion (« 1 pot de skyr Siggi's 140 g », « 100 g de pois chiches cuits »), Claude donne les valeurs.</p>
+      <b>Remplir avec Claude${helpQ("baseai")}</b>
       <div class="row"><input type="text" id="bAiText" placeholder="Ex. 1 yaourt grec 0 % (150 g)" style="flex:3 1 180px"><button class="btn primary sm" id="bAi" style="flex:0 0 auto">Remplir</button></div>
     </div>
     <div class="form-grid">
@@ -948,9 +999,7 @@ function renderPickQty() {
       <div class="chips">${P.ml ? [[150, "petit verre"], [200, "verre"], [250, "grand verre"], [300, "bol"]].map(([v, l]) => `<button class="chip sm" data-act="pick-set" data-v="${v}" aria-pressed="${near(v)}">${l} ${v} ml</button>`).join("") : ""}
         ${pu ? [1, 2, 3].map(n => `<button class="chip sm" data-act="pick-set" data-v="${n * pu.g}" aria-pressed="${near(n * pu.g)}">${n} ${esc(n > 1 ? plural(pu.n) : pu.n)} (${r0(n * pu.g)} ${U})</button>`).join("")
           : `<button class="chip sm" data-act="pick-set" data-v="${P.g0}" aria-pressed="${near(P.g0)}">1 portion (${r0(P.g0)} ${U})</button>`}</div>
-      ${P.pack ? `<div class="ms-fr"><span class="muted small">Part du ${P.ml ? "contenant" : "paquet"} (${fr(P.pack)} ${U})</span><div class="chips">${FRACS.map(([fx, l]) => `<button class="chip sm" data-act="pick-set" data-v="${P.pack * fx}" aria-pressed="${near(P.pack * fx)}">${l}</button>`).join("")}<button class="linkbtn small" data-act="pick-pack" aria-label="Changer la taille du contenant">✎</button></div></div>` : ""}
-      ${P.packOpen ? `<div class="ms-pack"><span class="muted small">Le ${P.ml ? "contenant" : "paquet"} entier fait</span><input type="number" id="pkPack" class="num" min="0" inputmode="numeric" placeholder="${P.ml ? 1000 : 400}" value="${P.pack || ""}"><span class="muted small">${U}</span></div>`
-        : P.pack ? "" : `<button class="linkbtn small" data-act="pick-pack">Compter en part du ${P.ml ? "contenant (brique, bouteille…)" : "paquet"}</button>`}`
+      ${packUI({ pre: "pick", pack: P.pack, ml: P.ml, amt: P.amt, editing: P.packOpen })}`
     : `<div class="iq-row"><div class="qty"><button data-act="pick-step" data-d="-0.25" aria-label="Moins">−</button><span class="num">×${fr(P.amt)}</span><button data-act="pick-step" data-d="0.25" aria-label="Plus">+</button></div><span class="muted small">portion${P.amt > 1 ? "s" : ""}</span></div>
       <div class="chips">${[[0.5, "½"], [1, "1"], [1.5, "1½"], [2, "2"]].map(([v, l]) => `<button class="chip sm" data-act="pick-set" data-v="${v}" aria-pressed="${P.amt === v}">${l}</button>`).join("")}</div>`}
     <div class="iq-tot num" id="pkTot">${tot}</div>
@@ -960,8 +1009,7 @@ function renderPickQty() {
     q.oninput = () => { P.amt = Math.max(0, num(q.value)); const kk = P.amt / P.g0; $("#pkTot").innerHTML = `<b>${r0(f.kcal * kk)} kcal</b> · <span style="color:var(--prot);font-weight:700">${fr(r1(f.p * kk))} g protéines</span> <span class="muted small">G ${fr(r1(f.g * kk))} · L ${fr(r1(f.l * kk))}</span>`; $$("#foodList .chip[aria-pressed]").forEach(c => c.setAttribute("aria-pressed", "false")); };
     q.onkeydown = ev => { if (ev.key === "Enter") $("#foodList [data-act=pick-add]").click(); };
   }
-  const pk = $("#pkPack");
-  if (pk) { pk.focus(); pk.onchange = () => { const v = r0(num(pk.value)); if (v > 0) { P.pack = v; P.packNew = true; P.packOpen = false; renderPickQty(); } }; pk.onkeydown = ev => { if (ev.key === "Enter") pk.blur(); }; }
+  const pk = $("#pickPackV"); if (pk) pk.onkeydown = ev => { if (ev.key === "Enter") $("#foodList [data-act=pick-pack-ok]").click(); };
 }
 const findFood = id => [...recentFoods(), ...allFoods()].find(f => f.id === id);
 
@@ -1459,6 +1507,12 @@ document.addEventListener("click", e => {
     case "pick-step": { const P = addState.sel; if (!P) return; P.amt = Math.max(0.25, Math.round((P.amt + num(b.dataset.d)) * 4) / 4); return renderPickQty(); }
     case "pick-unit": { const P = addState.sel; if (!P) return; P.ml = !P.ml; P.unitSet = true; rememberUnit(P.f.name, P.ml); return renderPickQty(); }
     case "pick-pack": { const P = addState.sel; if (!P) return; P.packOpen = !P.packOpen; return renderPickQty(); }
+    case "pick-pack-set": case "pick-pack-ok": {
+      const P = addState.sel; if (!P) return;
+      const v = r0(b.dataset.act === "pick-pack-set" ? num(b.dataset.v) : num($("#pickPackV").value)); if (!(v > 0)) return $("#pickPackV")?.focus();
+      P.pack = v; P.packNew = true; P.packOpen = false; return renderPickQty();
+    }
+    case "pick-frac": { const P = addState.sel; if (!P?.pack) return; P.amt = r0(P.pack * num(b.dataset.f)); return renderPickQty(); }
     case "pick-add": {
       const P = addState.sel; if (!P || !(P.amt > 0)) return;
       const f = P.f, qty = P.g0 ? P.amt / P.g0 : P.amt;
@@ -1508,16 +1562,11 @@ document.addEventListener("click", e => {
     case "ms-ing": MS.ing = MS.ing === b.dataset.k ? null : b.dataset.k; return renderMealSheet();
     case "ms-unit": { const e = ensureDay().entries.find(x => x.id === b.dataset.id), a = e && entryAmount(e); if (!a) return; e.g0 = a.g0; e.ml = !a.ml; e.unitSet = true; e.portion = String(e.portion).replace(e.ml ? /(\d)\s*g\b/ : /(\d)\s*ml\b/, e.ml ? "$1 ml" : "$1 g"); rememberUnit(e.name, e.ml); saveDay(); return renderAll(); }
     case "ms-pack": MS.packFor = MS.packFor === b.dataset.id ? null : b.dataset.id; return renderMealSheet();
-    case "ms-pack-ok": {
-      const e = ensureDay().entries.find(x => x.id === b.dataset.id), v = r0(num($("#msPackV").value)); if (!e) return;
-      if (!(v > 0)) return $("#msPackV").focus();
-      e.pack = v; MS.packFor = null;
-      // remember it on the base food of the same name, for next time
-      const bf = baseFoods(true).find(f => f.name.toLowerCase() === e.name.toLowerCase());
-      if (bf) S.base[bf.id] = { ...(S.base[bf.id] || {}), pack: v };
-      saveDay(); save(); return renderAll();
-    }
+    case "ms-pack-set": return setEntryPack(b.dataset.id, num(b.dataset.v));
+    case "ms-pack-ok": { const v = num($("#msPackV").value); if (!(v > 0)) return $("#msPackV").focus(); return setEntryPack(b.dataset.id, v); }
     case "ms-frac": { const e = ensureDay().entries.find(x => x.id === b.dataset.id); if (!e?.pack) return; return setEntryAmount(e.id, e.pack * num(b.dataset.f)); }
+    case "help": return showHelp(b);
+    case "fv-detail": fvDetail = !fvDetail; return renderFv();
     case "fv-help": fvHelp = !fvHelp; return renderFv();
     case "water-set": { const dd = ensureDay(); dd.water = Math.max(0, num(b.dataset.n)); saveDay(); return renderWater(); }
     case "water": { const dd = ensureDay(); dd.water = Math.max(0, (dd.water || 0) + num(b.dataset.d)); saveDay(); return renderSum(); }
@@ -1648,7 +1697,7 @@ $("#wMlChips").onclick = e => { const c = e.target.closest("[data-ml]"); if (!c)
 function renderSportSetting() {
   const on = S.settings.sportOn !== false;
   $("#sActF").hidden = !on;
-  $("#sSportHelp").textContent = on ? `Les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif, et les glucides et lipides permis augmentent avec. Les protéines restent fixes.`
+  const _sh = on ? `Les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif, et les glucides et lipides permis augmentent avec. Les protéines restent fixes.`
     : "Ton objectif reste le même que tu bouges ou non : le sport creuse ton déficit au lieu de t'autoriser à manger plus.";
 }
 $("#sSport").onchange = () => { S.settings.sportOn = $("#sSport").checked; save(); renderSportSetting(); renderAll(); };
