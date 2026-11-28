@@ -87,7 +87,8 @@ function recentFoods() {
   for (const k of Object.keys(S.days).sort().reverse()) {
     for (const e of [...(S.days[k].entries || [])].reverse()) {
       const key = e.name.toLowerCase(); if (seen.has(key)) continue; seen.add(key);
-      out.push({ id: "rec:" + key, name: e.name, portion: e.portion, kcal: e.kcal, p: e.p, g: e.g, l: e.l, fv: e.fv || 0, cat: "recent" });
+      const a = entryAmount(e);
+      out.push({ id: "rec:" + key, name: e.name, portion: e.portion, kcal: e.kcal, p: e.p, g: e.g, l: e.l, fv: e.fv || 0, cat: "recent", ...(a ? { grams: a.g0, ml: a.ml } : {}), ...(e.pack ? { pack: e.pack } : {}) });
       if (out.length >= 20) return out;
     }
   }
@@ -886,7 +887,7 @@ function openAdd(meal) {
   addState = { meal, cat: recentFoods().length ? "recent" : "prot", q: "" };
   openModal(sheet("Ajouter · " + mealLabel(meal), `<div id="foodList" class="est"></div>`,
     `<div class="row"><input type="search" id="foodSearch" placeholder="Chercher : skyr, quiche, lentilles…" autocomplete="off" style="flex:3 1 200px"><button class="btn soft" data-act="scan" data-meal="${meal}" style="flex:0 0 auto">Code-barre</button></div><div class="cats" id="foodCats"></div>`).replace('class="sheet"', 'class="sheet tall"'));
-  const s = $("#foodSearch"); s.addEventListener("input", () => { addState.q = s.value; renderFoodList(); });
+  const s = $("#foodSearch"); s.addEventListener("input", () => { addState.q = s.value; addState.sel = null; renderFoodList(); });
   renderFoodList();
 }
 function renderFoodList() {
@@ -900,6 +901,39 @@ function renderFoodList() {
       <span class="k num">${r0(f.kcal)} kcal<span class="plus">+</span></span></button>`).join("")
     : `<p class="muted small">${addState.cat === "mes" && !q ? "Pas encore de plat enregistré." : addState.cat === "recent" && !q ? "Tes aliments récents apparaîtront ici." : "Rien trouvé. Crée ce plat, scanne le code-barre, ou décris-le dans « Raconte ton repas »."}</p>`)
     + `<button class="btn soft sm" data-act="new-dish-from-add" style="justify-self:start;margin-top:8px">Créer un plat${q ? " « " + esc(addState.q.trim()) + " »" : ""}</button>`;
+}
+// quantity step of the "add to a meal" sheet
+function pickState(f) {
+  const a = num(f.grams) > 0 ? { g0: num(f.grams), ml: !!f.ml || /\d\s*(ml|cl|l)\b/i.test(f.portion || "") || LIQUID.test(f.name) } : entryAmount({ portion: f.portion });
+  const bf = baseFoods(true).find(x => x.name.toLowerCase() === String(f.name).toLowerCase());
+  return { f, g0: a ? a.g0 : 0, ml: a ? a.ml : false, amt: a ? a.g0 : 1, pack: num(f.pack) || num(bf?.pack) || 0, packOpen: false, packNew: false };
+}
+function renderPickQty() {
+  const P = addState.sel, el = $("#foodList"); if (!P || !el) return;
+  const f = P.f, U = P.ml ? "ml" : "g", k = P.g0 ? P.amt / P.g0 : P.amt;
+  const tot = `<b>${r0(f.kcal * k)} kcal</b> · <span style="color:var(--prot);font-weight:700">${fr(r1(f.p * k))} g protéines</span> <span class="muted small">G ${fr(r1(f.g * k))} · L ${fr(r1(f.l * k))}</span>`;
+  const near = v => Math.abs(P.amt - v) < 0.5;
+  el.innerHTML = `<div class="iq">
+    <button class="linkbtn" data-act="pick-back">← Retour à la liste</button>
+    <b class="iq-n">${esc(f.name)}</b>
+    <span class="muted small">${P.g0 ? `${r0(f.kcal / P.g0 * 100)} kcal / 100 ${U} · portion ${esc(f.portion)}` : esc(f.portion)}</span>
+    ${P.g0 ? `<div class="iq-row"><input type="number" id="pkQ" class="num" value="${r0(P.amt)}" min="0" step="${P.ml ? 10 : 5}" inputmode="decimal" aria-label="Quantité"><b>${U}</b></div>
+      <div class="chips">${P.ml ? [[150, "petit verre"], [200, "verre"], [250, "grand verre"], [300, "bol"]].map(([v, l]) => `<button class="chip sm" data-act="pick-set" data-v="${v}" aria-pressed="${near(v)}">${l} ${v} ml</button>`).join("") : ""}
+        <button class="chip sm" data-act="pick-set" data-v="${P.g0}" aria-pressed="${near(P.g0)}">1 portion (${r0(P.g0)} ${U})</button></div>
+      ${P.pack ? `<div class="ms-fr"><span class="muted small">Part du ${P.ml ? "contenant" : "paquet"} (${fr(P.pack)} ${U})</span><div class="chips">${FRACS.map(([fx, l]) => `<button class="chip sm" data-act="pick-set" data-v="${P.pack * fx}" aria-pressed="${near(P.pack * fx)}">${l}</button>`).join("")}<button class="linkbtn small" data-act="pick-pack" aria-label="Changer la taille du contenant">✎</button></div></div>` : ""}
+      ${P.packOpen ? `<div class="ms-pack"><span class="muted small">Le ${P.ml ? "contenant" : "paquet"} entier fait</span><input type="number" id="pkPack" class="num" min="0" inputmode="numeric" placeholder="${P.ml ? 1000 : 400}" value="${P.pack || ""}"><span class="muted small">${U}</span></div>`
+        : P.pack ? "" : `<button class="linkbtn small" data-act="pick-pack">Compter en part du ${P.ml ? "contenant (brique, bouteille…)" : "paquet"}</button>`}`
+    : `<div class="iq-row"><div class="qty"><button data-act="pick-step" data-d="-0.25" aria-label="Moins">−</button><span class="num">×${fr(P.amt)}</span><button data-act="pick-step" data-d="0.25" aria-label="Plus">+</button></div><span class="muted small">portion${P.amt > 1 ? "s" : ""}</span></div>
+      <div class="chips">${[[0.5, "½"], [1, "1"], [1.5, "1½"], [2, "2"]].map(([v, l]) => `<button class="chip sm" data-act="pick-set" data-v="${v}" aria-pressed="${P.amt === v}">${l}</button>`).join("")}</div>`}
+    <div class="iq-tot num" id="pkTot">${tot}</div>
+    <button class="btn primary" data-act="pick-add">Ajouter au ${esc(mealLabel(addState.meal).toLowerCase())}</button></div>`;
+  const q = $("#pkQ");
+  if (q) {
+    q.oninput = () => { P.amt = Math.max(0, num(q.value)); const kk = P.amt / P.g0; $("#pkTot").innerHTML = `<b>${r0(f.kcal * kk)} kcal</b> · <span style="color:var(--prot);font-weight:700">${fr(r1(f.p * kk))} g protéines</span> <span class="muted small">G ${fr(r1(f.g * kk))} · L ${fr(r1(f.l * kk))}</span>`; $$("#foodList .chip[aria-pressed]").forEach(c => c.setAttribute("aria-pressed", "false")); };
+    q.onkeydown = ev => { if (ev.key === "Enter") $("#foodList [data-act=pick-add]").click(); };
+  }
+  const pk = $("#pkPack");
+  if (pk) { pk.focus(); pk.onchange = () => { const v = r0(num(pk.value)); if (v > 0) { P.pack = v; P.packNew = true; P.packOpen = false; renderPickQty(); } }; pk.onkeydown = ev => { if (ev.key === "Enter") pk.blur(); }; }
 }
 const findFood = id => [...recentFoods(), ...allFoods()].find(f => f.id === id);
 
@@ -1389,8 +1423,20 @@ document.addEventListener("click", e => {
     case "open-add": return openAdd(b.dataset.meal);
     case "scan": return openScan(b.dataset.meal);
     case "label-photo": return openLabelPhoto(b.dataset.meal);
-    case "cat": addState.cat = b.dataset.cat; addState.q = ""; $("#foodSearch").value = ""; return renderFoodList();
-    case "pick": { const f = findFood(b.dataset.id); if (f) { addEntry(addState.meal, f); toast(f.name + " ajouté"); } return; }
+    case "cat": addState.cat = b.dataset.cat; addState.q = ""; addState.sel = null; $("#foodSearch").value = ""; return renderFoodList();
+    case "pick": { const f = findFood(b.dataset.id); if (!f) return; addState.sel = pickState(f); return renderPickQty(); }
+    case "pick-back": addState.sel = null; return renderFoodList();
+    case "pick-set": { const P = addState.sel; if (!P) return; P.amt = num(b.dataset.v); return renderPickQty(); }
+    case "pick-step": { const P = addState.sel; if (!P) return; P.amt = Math.max(0.25, Math.round((P.amt + num(b.dataset.d)) * 4) / 4); return renderPickQty(); }
+    case "pick-pack": { const P = addState.sel; if (!P) return; P.packOpen = !P.packOpen; return renderPickQty(); }
+    case "pick-add": {
+      const P = addState.sel; if (!P || !(P.amt > 0)) return;
+      const f = P.f, qty = P.g0 ? P.amt / P.g0 : P.amt;
+      addEntry(addState.meal, { ...f, ...(P.g0 ? { grams: P.g0, ml: P.ml } : {}), pack: P.pack || 0 }, Math.round(qty * 1000) / 1000);
+      if (P.pack && P.packNew) { const bf = baseFoods(true).find(x => x.name.toLowerCase() === f.name.toLowerCase()); if (bf) { S.base[bf.id] = { ...(S.base[bf.id] || {}), pack: P.pack }; save(); } }
+      addState.sel = null; renderFoodList();
+      return toast(`${f.name} ajouté · ${P.g0 ? r0(P.amt) + (P.ml ? " ml" : " g") : "×" + fr(P.amt)}`);
+    }
     case "new-dish-from-add": return openDish(null, addState.q.trim());
     case "quick": case "idea": { const f = a === "quick" ? S.foods[b.dataset.id] : baseFoods().find(x => x.id === b.dataset.id); if (f) { addEntry(b.dataset.meal, f); toast(f.name + " ajouté"); } return; }
     case "copy-y": { const y = S.days[addDays(S.date, -1)]; y.entries.filter(x => x.meal === b.dataset.meal).forEach(x => addEntry(x.meal, x, x.qty)); return toast("Repas d'hier recopié"); }

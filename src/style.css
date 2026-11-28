@@ -533,3 +533,10 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .ms-pack { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border-radius: 10px; background: var(--sunk) }
 .ms-pack input { width: 90px; padding: 6px 8px }
 .ms-e > .linkbtn { grid-column: 1 / -1; justify-self: start }
+
+#foodList .chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent) }
+#foodList { align-content: start }
+#foodList .iq { display: flex; flex-direction: column; align-items: stretch; gap: 10px }
+#foodList .iq > .linkbtn, #foodList .iq > .iq-row { justify-self: start }
+#foodList .iq > .btn, #foodList .iq .ms-fr, #foodList .iq .iq-tot { justify-self: stretch }
+.ms-fr .chips { justify-content: flex-start }
