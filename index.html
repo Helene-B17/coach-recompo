@@ -124,6 +124,20 @@
         </div>
       </div>
       <div class="card">
+        <div class="card-h"><h2>Eau</h2><label class="switch"><input type="checkbox" id="wShow"><span>Afficher sur Assiette</span></label></div>
+        <div class="form-grid" id="wOpts">
+          <div class="field"><label for="wGoal">Objectif (verres / jour)</label><input type="number" id="wGoal" min="1" max="20" step="1" inputmode="numeric"></div>
+          <div class="field"><label for="wMl">Contenance d'un verre (ml)</label><input type="number" id="wMl" min="50" max="1000" step="10" inputmode="numeric"></div>
+        </div>
+        <div class="chips" id="wMlChips">
+          <button class="chip" data-ml="150" aria-pressed="false">Petit verre 15 cl</button>
+          <button class="chip" data-ml="250" aria-pressed="false">Verre 25 cl</button>
+          <button class="chip" data-ml="330" aria-pressed="false">Canette / mug 33 cl</button>
+          <button class="chip" data-ml="500" aria-pressed="false">Gourde 50 cl</button>
+        </div>
+        <p class="muted small" id="wSum"></p>
+      </div>
+      <div class="card">
         <h2>Réglages des besoins</h2>
         <p class="muted small">Objectif calories = métabolisme de base × facteur d'activité − léger déficit, plus une part de l'activité notée dans la journée. Les protéines sont calculées par kilo de poids.</p>
         <div class="form-grid">
@@ -134,7 +148,6 @@
           <div class="field"><label for="sProt">Protéines (g/kg)</label><input type="number" id="sProt" step="0.1" inputmode="decimal"></div>
           <div class="field"><label for="sFat">Lipides (% des kcal)</label><input type="number" id="sFat" step="1" inputmode="numeric"></div>
           <div class="field"><label for="sAct">Activité comptée (%)</label><input type="number" id="sAct" step="5" inputmode="numeric"></div>
-          <div class="field"><label for="sWater">Verres d'eau / jour</label><input type="number" id="sWater" step="1" inputmode="numeric"></div>
         </div>
         <div class="field"><label for="sPrefs">Mes goûts et contraintes (lus par Claude)</label><textarea id="sPrefs" placeholder="Peu de viande, pas de soja, œufs seulement brouillés bien cuits ou en quiche…"></textarea></div>
         <div><button class="btn primary sm" id="saveSettings">Enregistrer</button></div>

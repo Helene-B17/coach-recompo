@@ -241,3 +241,9 @@ th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color:
 .ms-kc { white-space: nowrap }
 .ms-ctl { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center }
 @media (max-width: 380px) { .yz { grid-template-columns: 1fr 128px 1fr } .yz .ring { width: 128px; height: 128px } }
+
+.ai-box { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--accent-soft) }
+.ai-box textarea { background: var(--surface); min-height: 80px }
+.stack.thin { height: 5px; max-width: 160px; margin-top: 4px }
+.switch { display: inline-flex; align-items: center; gap: 8px; font-size: .85rem; font-weight: 600; cursor: pointer }
+.switch input { width: 20px; height: 20px; accent-color: var(--accent) }

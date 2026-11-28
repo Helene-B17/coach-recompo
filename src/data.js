@@ -112,6 +112,6 @@ export const sessSec = s => s.steps.reduce((a, x) => a + x[1], 0);
 export const REST_STEPS = new Set(["Repos", "Récupère", "Tranquille"]);
 
 export const DEFAULTS = {
-  weight: 60, bmr: 1300, factor: 1.35, deficit: 100, protPerKg: 1.6, fatPct: 30, actShare: 80, waterGoal: 8,
+  weight: 60, bmr: 1300, factor: 1.35, deficit: 100, protPerKg: 1.6, fatPct: 30, actShare: 80, waterGoal: 8, waterShow: true, waterMl: 250,
   apiKey: "", prefs: "", inbody: null, theme: "light",
 };

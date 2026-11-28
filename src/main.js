@@ -127,9 +127,10 @@ function renderSum() {
   renderWater();
 }
 function renderWater() {
-  const n = day().water || 0, goal = S.settings.waterGoal || 8, slots = Math.max(goal, n);
+  const card = $("#water"); card.hidden = S.settings.waterShow === false; if (card.hidden) return;
+  const n = day().water || 0, goal = S.settings.waterGoal || 8, slots = Math.max(goal, n), ml = S.settings.waterMl || 250;
   const glass = i => `<button class="glass ${i < n ? "on" : ""}" data-act="water-set" data-n="${i === n - 1 ? i : i + 1}" aria-label="${i + 1} verre${i ? "s" : ""}"><svg viewBox="0 0 24 24"><path class="w" d="M6.6 9h10.8l-1.2 12H7.8z"/><path d="M5 3h14l-2 18H7z"/></svg></button>`;
-  $("#water").innerHTML = `<div class="card-h"><h2>Eau</h2><span class="muted small num">${n} / ${goal} verres · ${String(r1(n * 0.25)).replace(".", ",")} L</span></div>
+  $("#water").innerHTML = `<div class="card-h"><h2>Eau</h2><span class="muted small num">${n} / ${goal} verres · ${String(r1(n * ml / 1000)).replace(".", ",")} / ${String(r1(goal * ml / 1000)).replace(".", ",")} L</span></div>
     <div class="glasses">${Array.from({ length: slots }, (_, i) => glass(i)).join("")}${n >= goal ? `<button class="glass more" data-act="water" data-d="1" aria-label="Un verre de plus">+</button>` : ""}</div>`;
 }
 
@@ -185,7 +186,7 @@ function renderMealSheet() {
       ${mac("Protéines", sub.p, "var(--prot)")}${mac("Glucides", sub.g, "var(--carb)")}${mac("Lipides", sub.l, "var(--fat)")}</div>
     ${macroStack(sub.p, sub.g, sub.l)}
     <div class="ms-list">${es.length ? es.map(e => `<div class="ms-e">
-        <div class="ms-n"><b>${esc(e.name)}</b><span class="muted small">${esc(e.portion)}</span><span class="muted small num">P ${r0(e.p * e.qty)} · G ${r0(e.g * e.qty)} · L ${r0(e.l * e.qty)} g</span></div>
+        <div class="ms-n"><b>${esc(e.name)}</b><span class="muted small">${esc(e.portion)}</span></div>
         <b class="num ms-kc">${r0(e.kcal * e.qty)} kcal</b>
         <div class="ms-ctl"><div class="qty"><button data-act="qty" data-id="${e.id}" data-d="-0.5" aria-label="Moins">−</button><span class="num">×${e.qty}</span><button data-act="qty" data-id="${e.id}" data-d="0.5" aria-label="Plus">+</button></div>
           <button class="btn ghost sm danger" data-act="del-entry" data-id="${e.id}">Supprimer</button></div>
@@ -312,8 +313,21 @@ darkQuery.addEventListener("change", applyTheme);
 function fillSettings() {
   const s = S.settings, set = (id, v) => { const el = $(id); if (el && document.activeElement !== el) el.value = v ?? ""; };
   set("#sWeight", s.weight); set("#sBmr", s.bmr); set("#sFactor", s.factor); set("#sDeficit", s.deficit);
-  set("#sProt", s.protPerKg); set("#sFat", s.fatPct); set("#sAct", s.actShare); set("#sWater", s.waterGoal); set("#sPrefs", s.prefs);
+  set("#sProt", s.protPerKg); set("#sFat", s.fatPct); set("#sAct", s.actShare); set("#wGoal", s.waterGoal); set("#wMl", s.waterMl); $("#wShow").checked = s.waterShow !== false; renderWaterSettings(); set("#sPrefs", s.prefs);
   set("#sKey", s.apiKey);
+}
+function renderWaterSettings() {
+  const s = S.settings, ml = s.waterMl || 250;
+  $("#wOpts").hidden = $("#wMlChips").hidden = s.waterShow === false;
+  $$("#wMlChips .chip").forEach(c => c.setAttribute("aria-pressed", String(num(c.dataset.ml) === ml)));
+  $("#wSum").textContent = s.waterShow === false ? "Le suivi de l'eau est masqué." : `Objectif : ${s.waterGoal} × ${ml} ml = ${String(r1(s.waterGoal * ml / 1000)).replace(".", ",")} L par jour.`;
+}
+function saveWater() {
+  const s = S.settings;
+  s.waterShow = $("#wShow").checked;
+  s.waterGoal = Math.min(20, Math.max(1, r0(num($("#wGoal").value, s.waterGoal))));
+  s.waterMl = Math.min(1000, Math.max(50, r0(num($("#wMl").value, s.waterMl))));
+  save(); renderWaterSettings(); renderWater();
 }
 function renderBanner() {
   const b = $("#backupBanner"), nDays = Object.keys(S.days).length;
@@ -373,12 +387,18 @@ const findFood = id => [...recentFoods(), ...allFoods()].find(f => f.id === id);
 function openDish(id, presetName) {
   const f = id ? S.foods[id] : null;
   openModal(sheet(f ? "Modifier le plat" : "Nouveau plat", `
+    <div class="ai-box">
+      <b>${f ? "Corriger avec Claude" : "Créer avec Claude"}</b>
+      <p class="muted small">${f ? "Dis ce qui change (« j'ai mis 2 œufs de plus », « portion plus petite »), Claude met à jour la fiche." : "Décris ton plat comme tu veux : son nom, la recette en vrac, ou une photo de la recette ou de l'assiette. Claude remplit toute la fiche, tu n'as plus qu'à vérifier."}</p>
+      <textarea id="dAiText" placeholder="${f ? "Ex. j'ajoute 100 g de feta" : "Ex. ma quiche poireaux-saumon : 1 pâte brisée, 3 œufs, 20 cl de crème, 200 g de saumon fumé, 2 poireaux, gruyère. On la coupe en 6."}"></textarea>
+      <div class="row"><label class="btn sm" for="dAiPhoto">Photo…</label><input type="file" id="dAiPhoto" accept="image/*" hidden><span class="note" id="dAiPhotoName" style="flex:1 1 120px"></span><button class="btn primary sm" id="dAi">${f ? "Mettre à jour" : "Remplir la fiche"}</button></div>
+    </div>
     <div class="form-grid">
       <div class="field"><label for="dName">Nom</label><input type="text" id="dName" value="${esc(f ? f.name : presetName || "")}" placeholder="Quiche poireaux-saumon"></div>
       <div class="field"><label for="dPortion">Portion</label><input type="text" id="dPortion" value="${esc(f ? f.portion : "1 part")}"></div>
     </div>
     <div class="field"><label for="dRecipe">Ingrédients de la recette (optionnel)</label><textarea id="dRecipe" placeholder="1 pâte brisée, 3 œufs, 20 cl crème, 200 g saumon, 2 poireaux, 50 g emmental">${esc(f?.recipe || "")}</textarea></div>
-    <div class="row"><div class="field"><label for="dServ">Nombre de portions</label><input type="number" id="dServ" value="${esc(f?.serv || 4)}" min="1" step="1" inputmode="numeric"></div><button class="btn soft" id="dEstimate" style="align-self:end">Calculer avec Claude</button></div>
+    <div class="row"><div class="field"><label for="dServ">Nombre de portions</label><input type="number" id="dServ" value="${esc(f?.serv || 4)}" min="1" step="1" inputmode="numeric"></div><button class="btn soft" id="dEstimate" style="align-self:end">Recalculer les valeurs</button></div>
     <div class="note" id="dMsg"></div>
     <div class="form-grid">
       <div class="field"><label for="dK">kcal / portion</label><input type="number" id="dK" inputmode="numeric" value="${f ? r0(f.kcal) : ""}"></div>
@@ -387,6 +407,21 @@ function openDish(id, presetName) {
       <div class="field"><label for="dL">Lipides (g)</label><input type="number" id="dL" step="0.1" inputmode="decimal" value="${f ? f.l : ""}"></div>
     </div>
     <div class="actions"><button class="btn primary" id="dSave">Enregistrer le plat</button></div>`));
+  $("#dAiPhoto").onchange = e => { const x = e.target.files[0]; $("#dAiPhotoName").textContent = x ? "Photo jointe" : ""; };
+  $("#dAi").onclick = async () => {
+    const text = $("#dAiText").value.trim(), file = $("#dAiPhoto").files[0];
+    if (!text && !file) { $("#dMsg").textContent = "Décris le plat ou joins une photo."; $("#dAiText").focus(); return; }
+    const btn = $("#dAi"); btn.disabled = true; $("#dMsg").textContent = "Claude prépare la fiche…";
+    const current = $("#dName").value.trim() ? { name: $("#dName").value, portion: $("#dPortion").value, recipe: $("#dRecipe").value, servings: num($("#dServ").value, 4), kcal: num($("#dK").value), p: num($("#dP").value), g: num($("#dG").value), l: num($("#dL").value) } : null;
+    try {
+      const r = await (await AI()).createDish(S.settings.apiKey, { text, files: file ? [file] : [], current, prefs: S.settings.prefs });
+      $("#dName").value = r.name; $("#dPortion").value = r.portion; $("#dRecipe").value = r.recipe; $("#dServ").value = r.servings;
+      $("#dK").value = r0(r.kcal); $("#dP").value = r1(r.p); $("#dG").value = r1(r.g); $("#dL").value = r1(r.l);
+      $("#dMsg").textContent = r.comment + " Vérifie puis enregistre.";
+      $("#dAiText").value = ""; $("#dAiPhoto").value = ""; $("#dAiPhotoName").textContent = "";
+    } catch (e) { $("#dMsg").textContent = await aiMessage(e); }
+    btn.disabled = false;
+  };
   $("#dEstimate").onclick = async () => {
     const recipe = $("#dRecipe").value.trim(); if (!recipe) { $("#dMsg").textContent = "Colle d'abord la liste des ingrédients."; return; }
     const btn = $("#dEstimate"); btn.disabled = true; $("#dMsg").textContent = "Claude calcule…";
@@ -655,11 +690,15 @@ $("#addMeasure").onclick = () => {
   ["#mPoids", "#mTgc", "#mMms"].forEach(s => $(s).value = "");
   save(); fillSettings(); renderAll(); toast("Mesure ajoutée");
 };
+$("#wShow").onchange = saveWater;
+$("#wGoal").onchange = saveWater;
+$("#wMl").onchange = saveWater;
+$("#wMlChips").onclick = e => { const c = e.target.closest("[data-ml]"); if (!c) return; $("#wMl").value = c.dataset.ml; saveWater(); };
 $("#saveSettings").onclick = () => {
   const s = S.settings;
   s.weight = num($("#sWeight").value, s.weight); s.bmr = num($("#sBmr").value, s.bmr); s.factor = num($("#sFactor").value, s.factor);
   s.deficit = num($("#sDeficit").value, s.deficit); s.protPerKg = num($("#sProt").value, s.protPerKg); s.fatPct = num($("#sFat").value, s.fatPct);
-  s.actShare = num($("#sAct").value, s.actShare); s.waterGoal = Math.max(1, r0(num($("#sWater").value, s.waterGoal))); s.prefs = $("#sPrefs").value.slice(0, 1500);
+  s.actShare = num($("#sAct").value, s.actShare); s.prefs = $("#sPrefs").value.slice(0, 1500);
   save(); renderAll(); toast("Réglages enregistrés");
 };
 $("#testKey").onclick = async () => {

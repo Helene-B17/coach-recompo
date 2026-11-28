@@ -85,6 +85,10 @@ const LabelSchema = z.object({
   portion_g: z.number(), source: z.enum(["etiquette", "estimation"]), note: z.string(),
 });
 const DishSchema = z.object({ kcal: z.number(), p: z.number(), g: z.number(), l: z.number(), comment: z.string() });
+const NewDishSchema = z.object({
+  name: z.string(), portion: z.string(), servings: z.number(), recipe: z.string(),
+  kcal: z.number(), p: z.number(), g: z.number(), l: z.number(), comment: z.string(),
+});
 const IdeasSchema = z.object({ ideas: z.array(z.object({ titre: z.string(), description: z.string(), kcal: z.number(), p: z.number() })) });
 
 const profileLine = prefs => `Profil de l'utilisatrice : ${prefs || "femme adulte, objectif recomposition corporelle (moins de gras, plus de muscle), priorité aux protéines."}`;
@@ -114,6 +118,18 @@ export async function estimateDish(apiKey, { name, recipe, servings, signal }) {
 Calcule les valeurs nutritionnelles pour UNE portion : kcal, p (protéines g), g (glucides g), l (lipides g).
 comment : une phrase en français sur la teneur en protéines et une astuce simple pour l'augmenter, sans soja.`;
   return ask(apiKey, prompt, DishSchema, { signal });
+}
+
+export async function createDish(apiKey, { text, files, current, prefs, signal }) {
+  const prompt = `Tu es diététicien. ${current ? "Voici la fiche actuelle d'un plat maison : " + JSON.stringify(current) + ". Mets-la à jour selon cette demande" : "Crée la fiche d'un plat maison à partir de cette description"}${files && files.length ? " (une photo est jointe : recette, page de livre ou assiette)" : ""} :
+"""${text || "voir la photo"}"""
+Si des quantités manquent, prends une recette française typique. Rends :
+name : nom court du plat en français ; portion : description d'une portion (ex. "1 part (1/6 de quiche)") ;
+servings : nombre de portions de la recette ; recipe : liste des ingrédients avec quantités, séparés par des virgules ;
+kcal, p (protéines g), g (glucides g), l (lipides g) pour UNE portion, arrondis ;
+comment : une phrase courte en français sur les protéines, avec une astuce simple pour en ajouter si utile (pas de soja).
+${profileLine(prefs)}`;
+  return ask(apiKey, await withImages(files, prompt), NewDishSchema, { signal });
 }
 
 export async function suggestMeals(apiKey, { prefs, eaten, kcalLeft, protLeft, mealLabel, dishes, signal }) {
