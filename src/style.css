@@ -813,3 +813,14 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 #pnSearch { width: 100% }
 .fv-sea-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px }
 .sea-all { flex-wrap: wrap }
+
+/* Plats tabs: emoji above the label, same look in both blocks */
+#platsView button, .pv-solo button { display: grid; justify-items: center; gap: 2px; padding: 8px 4px }
+.pv-e { font-size: 1.15rem; line-height: 1 }
+.seg.two.pv-solo { margin-top: -2px }
+.pv-solo button { padding: 8px 18px }
+.pv-row { margin-bottom: 2px }
+.pn-badge { justify-self: start; font-size: .72rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--sunk); color: var(--muted); margin-top: 2px }
+.pn-badge.ok { background: color-mix(in srgb, var(--ok) 14%, var(--surface)); color: var(--ok) }
+
+.seg button .pv-e { font-size: 1.3rem; line-height: 1; color: inherit }

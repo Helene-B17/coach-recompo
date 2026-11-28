@@ -273,7 +273,7 @@ const HELP = {
   suggest: "Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.",
   sess: "Touche une séance pour voir chaque exercice expliqué. Le minuteur affiche aussi la consigne pendant l'effort et bipe à chaque changement.",
   mweek: "Les minutes de toutes tes activités (marche, vélo, renfo, ménage…), jour par jour. L'OMS conseille au moins 150 minutes d'activité modérée par semaine. Les barres pleines (vertes) atteignent ton objectif du jour.",
-  pantry: "Ce que tu as déjà chez toi, rangé par endroit (frigo, placard, épices…). <b>＋ Ajouter un ingrédient</b> : cherche-le comme pour un plat (« Dans mes plats » montre les ingrédients de tes recettes), le rangement est deviné. <b>📝 Remplir avec Claude</b> : écris tes produits en vrac ou prends en photo ton frigo, Claude fait la liste. Touche un produit pour le renommer, le ranger ailleurs, noter une <b>date limite</b> (l'Assiette te prévient 2 jours avant) ou le marquer <b>🔸 bientôt fini</b> (il passe dans la liste de courses). Dans le Menu, la <b>liste de courses</b> surligne en vert ce que tu as déjà, et ce que tu coches entre dans ton placard. <b>🍳 Que cuisiner ?</b> classe tes plats selon ce que tu as.",
+  pantry: "Ce que tu as déjà chez toi, rangé par endroit (frigo, placard, épices…). <b>＋ Ajouter un ingrédient</b> : cherche-le comme pour un plat (« Dans mes plats » montre les ingrédients de tes recettes) ou scanne son code-barre ; le rangement est deviné. <b>📝 Remplir avec Claude</b> : écris tes produits en vrac ou prends en photo ton frigo, Claude fait la liste. Touche un produit pour le renommer, le ranger ailleurs, noter une <b>date limite</b> (l'Assiette te prévient 2 jours avant) ou le marquer <b>🔸 bientôt fini</b> (il passe dans la liste de courses). Dans le Menu, la <b>liste de courses</b> surligne en vert ce que tu as déjà, et ce que tu coches entre dans ton garde-manger. <b>🍳 Que cuisiner ?</b> (ici ou dans Menu) classe tes plats selon ce que tu as ; dans Mes plats, chaque plat indique s'il te manque des ingrédients, et le tri « Faisables » les range.",
   base: "Les aliments simples qu'on retrouve en ajoutant un repas, rangés par catégorie. Touche un aliment pour corriger ses valeurs, sa portion ou la taille de son paquet, ou pour le masquer.",
   dishes: "Tes recettes : des assemblages d'aliments de base. Touche un plat pour le modifier, ou « + » pour l'ajouter à un repas.",
   fvset: "Repère officiel français : au moins 5 portions de 80 à 100 g par jour. Les portions sont comptées toutes seules à partir de tes repas ; pour tes plats maison, elles viennent des ingrédients.",
@@ -1221,6 +1221,12 @@ function dishUsage() {
 const DISH_TYPES = [["pdj", "Petit-déj", "🥣", "pdj"], ["repas", "Plat", "🍽️", null], ["entree", "Entrée", "🥗", null], ["dessert", "Dessert", "🍰", null], ["gouter", "Goûter", "🍪", "gouter"], ["autre", "Autre", "🫙", null]];
 const dishType = t => DISH_TYPES.find(x => x[0] === t);
 const typesOf = f => (Array.isArray(f.types) ? f.types : f.type ? [f.type] : []).filter(dishType);
+// garde-manger status of a dish: null if nothing to say
+function pnStatus(f) {
+  if (!pantry().length || !f.ings?.length) return null;
+  const main = f.ings.filter(it => !(it.unit === "g" && num(it.amount) > 0 && num(it.amount) < 8));
+  return main.length ? main.filter(it => !pantryHas(it.name)).length : null;
+}
 function renderDishes() {
   const use = dishUsage(), q = norm(DS.q.trim());
   let list = Object.entries(S.foods).map(([id, f]) => ({ id, f, n: use[f.name.toLowerCase()] || 0, prod: !!f.ean }));
@@ -1229,12 +1235,14 @@ function renderDishes() {
   $("#dishFilter").innerHTML = present.length ? [["all", "Tous", ""], ...present, ...(untyped ? [["none", "Non classés", ""]] : [])].map(([t, l, i]) => `<button class="chip" data-df="${t}" aria-pressed="${DS.f === t}">${i ? i + " " : ""}${l}</button>`).join("") : "";
   if (DS.f === "none") list = list.filter(x => !typesOf(x.f).length); else if (DS.f !== "all") list = list.filter(x => typesOf(x.f).includes(DS.f));
   if (q) list = list.filter(x => norm(x.f.name).includes(q));
+  if (DS.sort === "pn") list.sort((a, b) => (pnStatus(a.f) ?? 99) - (pnStatus(b.f) ?? 99) || a.f.name.localeCompare(b.f.name)); else
   list.sort(DS.sort === "az" ? (a, b) => a.f.name.localeCompare(b.f.name) : DS.sort === "prot" ? (a, b) => b.f.p - a.f.p : (a, b) => b.n - a.n || a.f.name.localeCompare(b.f.name));
   const total = Object.keys(S.foods).length;
   $("#dishList").innerHTML = list.length ? list.map(({ id, f, n, prod }) => `<div class="drow dish-row" data-act="edit-dish" data-id="${esc(id)}" role="button" tabindex="0">
       ${ph(f.photo) ? `<img class="dthumb" src="${esc(ph(f.photo))}" alt="">` : `<span class="dthumb">${prod ? "🏷️" : dishType(typesOf(f)[0])?.[2] || "🍽️"}</span>`}
       <span class="dtx"><b>${esc(f.name)}</b><span class="muted small">${typesOf(f).length ? typesOf(f).map(t => dishType(t)[1]).join(", ") + " · " : ""}${esc(f.portion)}${prod ? " · produit" : ""}${n ? ` · ${n} fois` : ""}</span>
-        <span class="small num"><b>${r0(f.kcal)} kcal</b> · <span style="color:var(--prot);font-weight:700">${r0(f.p)} g protéines</span></span></span>
+        <span class="small num"><b>${r0(f.kcal)} kcal</b> · <span style="color:var(--prot);font-weight:700">${r0(f.p)} g protéines</span></span>
+        ${(m => m === null ? "" : `<span class="pn-badge ${m ? "" : "ok"}">🥫 ${m ? `il manque ${m} ingrédient${m > 1 ? "s" : ""}` : "tu as tout"}</span>`)(pnStatus(f))}</span>
       <button class="plus" data-act="dish-to-meal" data-id="${esc(id)}" aria-label="Ajouter ${esc(f.name)} à un repas">+</button>
     </div>`).join("")
     : `<p class="muted small">${total ? "Aucun plat ne correspond." : "Aucun plat pour l'instant. Touche « Créer un plat » : tu peux simplement décrire ta recette ou la prendre en photo, Claude remplit la fiche."}</p>`;
@@ -1264,7 +1272,7 @@ const okUrl = u => /^https:\/\/[^\s]+\.[^\s]+/.test(u);
 function renderRecipes() {
   const mine = S.settings.recSites || [];
   const site = (n, u, d, i) => `<div class="rsite"><a href="${esc(u)}" target="_blank" rel="noopener"><b>${esc(n)}</b><span class="muted small">${esc(d || hostOf(u))}</span></a>${i != null ? `<button class="ing-x" data-act="rec-site-del" data-i="${i}" aria-label="Retirer ${esc(n)}">✕</button>` : `<span class="chev" aria-hidden="true">↗</span>`}</div>`;
-  $("#recCard").innerHTML = `<div class="card-h"><h2>Recettes${helpQ("rec")}</h2></div>
+  $("#recCard").innerHTML = `<div class="card-h"><h2>📖 Recettes${helpQ("rec")}</h2></div>
     <div class="row"><input type="text" id="recUrl" placeholder="Coller le lien d'une recette" value="${esc(REC.url)}" autocomplete="off" inputmode="url" style="flex:1 1 180px"><button class="btn primary sm" data-act="rec-import">Importer</button></div>
     ${S.settings.apiKey ? "" : `<p class="note">Ajoute ta clé API OpenRouter dans Profil pour importer des recettes.</p>`}
     <div class="rsites">${RECIPE_SITES.map(([n, u, d]) => site(n, u, d)).join("")}${mine.map((x, i) => site(x.n, x.u, "", i)).join("")}</div>
@@ -1342,9 +1350,9 @@ function renderMenu() {
   const el = $("#menuCard"); if (!el) return;
   const days = menuDays(), n = days.reduce((a, k) => a + MEALS.reduce((b, [m]) => b + planItems(k, m).filter(x => !x.done).length, 0), 0);
   const dLab = k => k === TODAY() ? "Aujourd'hui" : k === addDays(TODAY(), 1) ? "Demain" : dateOf(k).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" });
-  el.innerHTML = `<div class="card-h"><h2>Menu de la semaine${helpQ("menu")}</h2></div>
+  el.innerHTML = `<div class="card-h"><h2>📅 Menu de la semaine${helpQ("menu")}</h2></div>
     <div class="hnav"><button data-act="menu-prev" aria-label="Semaine précédente" ${MENU.off <= 0 ? "disabled" : ""}>‹</button><b>${esc(dateOf(days[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))} – ${esc(dateOf(days[6]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}</b><button data-act="menu-next" aria-label="Semaine suivante" ${MENU.off >= 3 ? "disabled" : ""}>›</button></div>
-    <div class="pl-act"><button class="btn primary pl-main" data-act="shop-open" ${n ? "" : "disabled"}>🛒 Liste de courses${n ? ` · ${n} plat${n > 1 ? "s" : ""}` : ""}</button></div>
+    <div class="pl-act"><button class="btn primary pl-main" data-act="shop-open" ${n ? "" : "disabled"}>🛒 Liste de courses${n ? ` · ${n} plat${n > 1 ? "s" : ""}` : ""}</button><button class="btn pl-side" data-act="cook-open">🍳 Que cuisiner ?</button></div>
     ${days.map(k => {
       const tot = MEALS.reduce((a, [m]) => planItems(k, m).reduce((b, x) => { const f = S.foods[x.id]; return f ? { k: b.k + f.kcal * x.q, p: b.p + f.p * x.q } : b; }, a), { k: 0, p: 0 });
       return `<div class="mday"><div class="mday-h"><b>${esc(dLab(k))}</b>${tot.k ? `<span class="muted small num">≈ ${r0(tot.k)} kcal · <b style="color:var(--prot)">${r0(tot.p)} g prot.</b></span>` : ""}</div>
@@ -1403,25 +1411,25 @@ function renderShop() {
   const lows = pantry().filter(x => x.low), have = list.filter(v => pantryHas(v.name)).length;
   const left = list.filter(v => !done[v.key]).length + lows.length;
   el.innerHTML = `<p class="muted small">Pour les plats prévus du ${esc(dateOf(menuDays()[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))} au ${esc(dateOf(menuDays()[6]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}, pas encore mangés. ${left} article${left > 1 ? "s" : ""} à prendre.</p>
-    ${have ? `<p class="have-n small">🏠 ${have} ${have > 1 ? "sont déjà" : "est déjà"} dans ton placard : surligné${have > 1 ? "s" : ""} en vert, à vérifier.</p>` : ""}
+    ${have ? `<p class="have-n small">🏠 ${have} ${have > 1 ? "sont déjà" : "est déjà"} dans ton garde-manger : surligné${have > 1 ? "s" : ""} en vert, à vérifier.</p>` : ""}
     <div class="row" style="gap:8px"><button class="btn sm" data-act="shop-copy">📋 Copier</button>${navigator.share ? `<button class="btn sm" data-act="shop-share">📤 Partager</button>` : ""}<button class="btn ghost sm" data-act="shop-reset">Tout décocher</button></div>
-    ${lows.length ? `<h3 class="shop-h">🔸 À racheter (placard)</h3><div class="shop">${lows.map(x => `<label class="shop-i"><input type="checkbox" data-pn="${esc(x.id)}"><span>${esc(x.n)}</span><b class="num"></b></label>`).join("")}</div>` : ""}
+    ${lows.length ? `<h3 class="shop-h">🔸 À racheter (garde-manger)</h3><div class="shop">${lows.map(x => `<label class="shop-i"><input type="checkbox" data-pn="${esc(x.id)}"><span>${esc(x.n)}</span><b class="num"></b></label>`).join("")}</div>` : ""}
     ${Object.keys(groups).sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(c => `<h3 class="shop-h">${esc(c === "autre" ? "Autres" : CL[c] || c)}</h3>
       <div class="shop">${groups[c].sort((a, b) => a.name.localeCompare(b.name)).map(v => `<label class="shop-i ${done[v.key] ? "done" : ""} ${pantryHas(v.name) ? "have" : ""}"><input type="checkbox" data-shop="${esc(v.key)}" ${done[v.key] ? "checked" : ""}><span>${esc(v.name)}${pantryHas(v.name) ? ` <em class="have-t">🏠 ${norm(pantryHas(v.name).n) === norm(v.name) ? "déjà chez toi" : "chez toi : " + esc(pantryHas(v.name).n)}</em>` : ""}</span><b class="num">${qtyTxt(v)}</b></label>`).join("")}</div>`).join("")}
     ${noIngs.length ? `<p class="note">Sans liste d'ingrédients (à prévoir à part) : ${noIngs.map(esc).join(", ")}.</p>` : ""}
-    ${list.length || lows.length ? `<p class="muted small">Ce que tu coches entre dans ton placard.</p>` : `<p class="muted small">Rien à acheter : ajoute des plats avec ingrédients au menu, ou marque des produits « bientôt fini » dans ton placard.</p>`}`;
+    ${list.length || lows.length ? `<p class="muted small">Ce que tu coches entre dans ton garde-manger.</p>` : `<p class="muted small">Rien à acheter : ajoute des plats avec ingrédients au menu, ou marque des produits « bientôt fini » dans ton garde-manger.</p>`}`;
   el.onchange = e => {
     const p = e.target.closest("[data-pn]");
-    if (p) { const x = pantry().find(y => y.id === p.dataset.pn); if (x) { delete x.low; save(); toast(`${x.n} : rangé dans ton placard`); } renderPantry(); return renderShop(); }
+    if (p) { const x = pantry().find(y => y.id === p.dataset.pn); if (x) { delete x.low; save(); toast(`${x.n} : rangé dans ton garde-manger`); } renderPantry(); return renderShop(); }
     const c = e.target.closest("[data-shop]"); if (!c) return;
     S.settings.shopDone = { ...(S.settings.shopDone || {}), [c.dataset.shop]: c.checked }; if (!c.checked) delete S.settings.shopDone[c.dataset.shop];
     const v = list.find(y => y.key === c.dataset.shop);
-    if (c.checked && v && !pantryHas(v.name) && pnPut([v.name], "auto")) toast(`${v.name} : ajouté à ton placard`);
+    if (c.checked && v && !pantryHas(v.name) && pnPut([v.name], "auto")) toast(`${v.name} : ajouté à ton garde-manger`);
     save(); renderShop(); renderPantry();
   };
 }
 const shopText = () => { const { list } = shopList(), done = S.settings.shopDone || {};
-  return "🛒 Courses\n" + pantry().filter(x => x.low).map(x => `- ${x.n} (à racheter)\n`).join("") + list.filter(v => !done[v.key]).sort((a, b) => a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name)).map(v => `- ${v.name} : ${qtyTxt(v).replace(/&amp;/g, "&")}${pantryHas(v.name) ? " (déjà au placard ?)" : ""}`).join("\n"); };
+  return "🛒 Courses\n" + pantry().filter(x => x.low).map(x => `- ${x.n} (à racheter)\n`).join("") + list.filter(v => !done[v.key]).sort((a, b) => a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name)).map(v => `- ${v.name} : ${qtyTxt(v).replace(/&amp;/g, "&")}${pantryHas(v.name) ? " (déjà au garde-manger ?)" : ""}`).join("\n"); };
 /* ---------- pantry (Plats → Aliments): what is already at home, by place ---------- */
 const PN_TAGS = [["frigo", "🧊", "Frigo"], ["congel", "❄️", "Congélateur"], ["fl", "🧺", "Fruits et légumes"], ["placard", "🌾", "Placard"], ["conserve", "🥫", "Conserves et bocaux"], ["epices", "🧂", "Épices et condiments"], ["sucre", "🍯", "Petit-déj et sucré"], ["autre", "📦", "Autre"]];
 const PN = { tag: "auto", ai: false, text: "", files: [], busy: false, msg: "" };
@@ -1461,15 +1469,15 @@ function renderPantry() {
   const el = $("#pantryCard"); if (!el) return;
   el.hidden = BS.view !== "pantry"; if (el.hidden) return;
   const list = pantry(), lows = list.filter(x => x.low).length;
-  el.innerHTML = `<div class="card-h"><h2>Mon placard${helpQ("pantry")}</h2>${list.length ? `<span class="muted small num">${list.length} produit${list.length > 1 ? "s" : ""}</span>` : ""}</div>
-    <div class="pl-act"><button class="btn primary pl-main" data-act="pn-pick"><span aria-hidden="true">＋</span> Ajouter un ingrédient</button><button class="btn pl-side" data-act="cook-open">🍳 Que cuisiner ?</button></div>
+  el.innerHTML = `<div class="card-h"><h2>🥫 Mon garde-manger${helpQ("pantry")}</h2>${list.length ? `<span class="muted small num">${list.length} produit${list.length > 1 ? "s" : ""}</span>` : ""}</div>
+    <div class="pl-act"><button class="btn primary pl-main" data-act="pn-pick"><span aria-hidden="true">＋</span> Ajouter</button><button class="btn pl-side" data-act="cook-open">🍳 Que cuisiner ?</button></div>
     <details class="ai-edit" id="pnAiBox" ${PN.ai ? "open" : ""}><summary>📝 Remplir avec Claude<span class="muted small">Liste en vrac ou photo du frigo : Claude range tout</span></summary>
       <textarea id="pnText" placeholder="Ex. Frigo : 6 œufs, skyr, tofu fumé, épinards. Placard : lentilles corail, riz, flocons d'avoine.">${esc(PN.text)}</textarea>
       <div class="row"><label class="btn sm" for="pnPhoto">📷 Photo</label><input type="file" id="pnPhoto" accept="image/*" multiple hidden><span class="note" style="flex:1 1 80px">${PN.files.length ? `${PN.files.length} photo${PN.files.length > 1 ? "s" : ""}` : ""}</span>
         <button class="btn primary sm" data-act="pn-ai" ${PN.busy ? "disabled" : ""}>${PN.busy ? `<span class="spin" aria-hidden="true"></span> Claude regarde…` : "Créer la liste"}</button></div>
       ${PN.msg ? `<p class="note" role="status">${esc(PN.msg)}</p>` : ""}</details>
     ${lows ? `<button class="pn-buy" data-act="shop-open">🛒 ${lows} produit${lows > 1 ? "s" : ""} à racheter : voir la liste de courses</button>` : ""}
-    ${list.length > 6 ? `<input type="search" id="pnSearch" placeholder="Chercher dans mon placard…" autocomplete="off" value="${esc(PN.q || "")}">` : ""}
+    ${list.length > 6 ? `<input type="search" id="pnSearch" placeholder="Chercher dans mon garde-manger…" autocomplete="off" value="${esc(PN.q || "")}">` : ""}
     <div id="pnItems"></div>`;
   $("#pnAiBox").ontoggle = e => { PN.ai = e.target.open; };
   $("#pnText").oninput = e => { PN.text = e.target.value; };
@@ -1498,8 +1506,8 @@ function pnIngNames() {
 }
 function openPnPick() {
   PNP.q = ""; PNP.cat = pnIngNames().length ? "mine" : "all";
-  openModal(sheet("Ajouter au placard", `<div id="pnPickList" class="est"></div>`,
-    `<div class="row"><input type="search" id="pnPickSearch" placeholder="Chercher : œufs, lentilles, cumin…" autocomplete="off" style="flex:1 1 180px"></div><div class="cats" id="pnPickCats"></div>`).replace('class="sheet"', 'class="sheet tall"'));
+  openModal(sheet("Ajouter au garde-manger", `<div id="pnPickList" class="est"></div>`,
+    `<div class="row"><input type="search" id="pnPickSearch" placeholder="Chercher : œufs, lentilles, cumin…" autocomplete="off" style="flex:3 1 180px"><button class="btn soft" data-act="scan" data-meal="pn" style="flex:0 0 auto">Code-barre</button></div><div class="cats" id="pnPickCats"></div>`).replace('class="sheet"', 'class="sheet tall"'));
   $("#pnPickSearch").addEventListener("input", e => { PNP.q = e.target.value; renderPnPick(); });
   renderPnPick();
 }
@@ -1512,7 +1520,7 @@ function renderPnPick() {
   const inP = n => pantry().some(x => norm(x.n) === norm(n));
   $("#pnPickList").innerHTML = (list.length ? list.slice(0, 150).map(f => { const has = inP(f.name), t = PN_TAGS.find(x => x[0] === pnGuess(f.name));
       return `<button class="food ${has ? "pn-has" : ""}" data-act="pnp-add" data-n="${esc(f.name)}" ${has ? 'aria-disabled="true"' : ""}>
-      <span><div class="nm">${esc(f.name)}</div><div class="mac">${has ? "✓ déjà dans ton placard" : `${t[1]} ${esc(t[2])}`}</div></span><span class="k"><span class="plus">${has ? "✓" : "+"}</span></span></button>`; }).join("")
+      <span><div class="nm">${esc(f.name)}</div><div class="mac">${has ? "✓ déjà dans ton garde-manger" : `${t[1]} ${esc(t[2])}`}</div></span><span class="k"><span class="plus">${has ? "✓" : "+"}</span></span></button>`; }).join("")
     : `<p class="muted small">Rien trouvé pour « ${esc(PNP.q.trim())} ».</p>`)
     + (PNP.q.trim() && !inP(PNP.q.trim()) ? `<button class="ing-add" data-act="pnp-add" data-n="${esc(PNP.q.trim())}">＋ Ajouter « ${esc(PNP.q.trim())} »</button>` : "");
 }
@@ -1521,7 +1529,7 @@ function pnAddTyped() {
   if (!names.length) { inp.focus(); return; }
   const n = pnPut(names, PN.tag);
   renderPantry(); $("#pnName").focus();
-  toast(n ? `${n} produit${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""} au placard` : "Déjà dans ton placard");
+  toast(n ? `${n} produit${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""} au garde-manger` : "Déjà dans ton garde-manger");
 }
 async function pnAi() {
   if (PN.busy) return;
@@ -1538,11 +1546,11 @@ async function pnAi() {
 }
 function openPnItem(id) {
   const x = pantry().find(y => y.id === id); if (!x) return;
-  openModal(sheet("Mon placard", `<button class="pn-low ${x.low ? "on" : ""}" data-act="pn-low" data-id="${esc(id)}" aria-pressed="${!!x.low}">🔸 ${x.low ? "Bientôt fini : dans la liste de courses" : "Bientôt fini ? L'ajouter à la liste de courses"}</button>
+  openModal(sheet("Mon garde-manger", `<button class="pn-low ${x.low ? "on" : ""}" data-act="pn-low" data-id="${esc(id)}" aria-pressed="${!!x.low}">🔸 ${x.low ? "Bientôt fini : dans la liste de courses" : "Bientôt fini ? L'ajouter à la liste de courses"}</button>
     <div class="form-grid"><div class="field"><label for="pnEdit">Nom</label><input type="text" id="pnEdit" value="${esc(x.n)}"></div>
     <div class="field"><label for="pnExp">À consommer avant (facultatif)</label><input type="date" id="pnExp" value="${esc(x.exp || "")}"></div></div>
     <span class="label">Rangement</span><div class="chips" id="pnTags">${PN_TAGS.map(([t, i, l]) => `<button class="chip" data-t="${t}" aria-pressed="${x.t === t}">${i} ${esc(l)}</button>`).join("")}</div>
-    <div class="actions"><button class="btn primary" data-act="pn-save" data-id="${esc(id)}">Enregistrer</button><button class="btn ghost danger" data-act="pn-del" data-id="${esc(id)}">Retirer du placard</button></div>`));
+    <div class="actions"><button class="btn primary" data-act="pn-save" data-id="${esc(id)}">Enregistrer</button><button class="btn ghost danger" data-act="pn-del" data-id="${esc(id)}">Retirer du garde-manger</button></div>`));
   $("#pnTags").onclick = e => { const c = e.target.closest("[data-t]"); if (c) $$("#pnTags .chip").forEach(y => y.setAttribute("aria-pressed", String(y === c))); };
 }
 // "Que cuisiner ?": my dishes ranked by what is already at home; small amounts (spices, oil) don't count as missing
@@ -1572,11 +1580,11 @@ function renderCook() {
         <span class="small ${x.miss.length ? "" : "cook-ok"}">${x.miss.length ? `Il manque : ${x.miss.slice(0, 3).map(esc).join(", ")}` : "✓ Tu as tout"}</span>
         <span class="small num muted">${r0(x.f.kcal)} kcal · ${fr(r1(x.f.p))} g protéines par part</span></span>
       <button class="btn sm" data-act="cook-plan" data-id="${esc(x.id)}">📅 Prévoir</button></div>`).join("")}</div>`
-      : `<p class="muted small">${list.length ? "Aucun de tes plats ne se fait avec ton placard actuel (il manque plus de 3 ingrédients). Ajoute des produits, ou demande des idées à Claude." : "Tes plats avec une liste d'ingrédients apparaîtront ici. Crée ou importe des plats dans « Mes plats »."}</p>`}`;
+      : `<p class="muted small">${list.length ? "Aucun de tes plats ne se fait avec ton garde-manger actuel (il manque plus de 3 ingrédients). Ajoute des produits, ou demande des idées à Claude." : "Tes plats avec une liste d'ingrédients apparaîtront ici. Crée ou importe des plats dans « Mes plats »."}</p>`}`;
 }
 async function cookAi() {
   if (COOK.busy) return;
-  if (!pantry().length) { COOK.msg = "Ajoute d'abord des produits dans ton placard."; return renderCook(); }
+  if (!pantry().length) { COOK.msg = "Ajoute d'abord des produits dans ton garde-manger."; return renderCook(); }
   COOK.busy = true; COOK.msg = ""; renderCook();
   try {
     const d = day(), gap = r0(targets(d).p - totals(d).p);
@@ -1597,7 +1605,7 @@ function renderPnAlert() {
   const el = $("#pnAlert"); if (!el) return;
   const soon = pantry().filter(x => { const d = expDays(x); return d !== null && d <= 2; }).sort((a, b) => a.exp.localeCompare(b.exp));
   el.hidden = !soon.length || S.date !== TODAY(); if (el.hidden) return;
-  el.innerHTML = `<div class="card-h"><h2>⏳ À manger vite</h2><button class="linkbtn" data-act="pn-goto">Mon placard</button></div>
+  el.innerHTML = `<div class="card-h"><h2>⏳ À manger vite</h2><button class="linkbtn" data-act="pn-goto">Mon garde-manger</button></div>
     <div class="pn-list">${soon.map(x => `<button class="pn-soon ${expDays(x) < 0 ? "late" : ""}" data-act="pn-edit" data-id="${esc(x.id)}">${esc(x.n)} <span class="small">· ${expTxt(expDays(x))}</span></button>`).join("")}</div>
     <span class="muted small">Pense à les utiliser dans ton prochain repas. Touche un produit pour changer sa date ou le retirer.</span>`;
 }
@@ -2119,14 +2127,15 @@ let scanner = null;
 function stopScanner() { if (scanner) { scanner.stop(); scanner = null; } }
 function openScan(meal) {
   const live = canScanLive();
-  const forIng = meal === "ing";
-  let html = sheet("Code-barre · " + (forIng ? "ingrédient" : mealLabel(meal)), `
+  const forIng = meal === "ing", forPn = meal === "pn";
+  let html = sheet("Code-barre · " + (forIng ? "ingrédient" : forPn ? "garde-manger" : mealLabel(meal)), `
     ${live ? `<div class="cam"><video id="camVideo" muted playsinline></video><div class="aim"></div><div class="hint" id="camHint">Vise le code-barre</div></div>
       <div class="actions"><button class="btn sm" id="torchBtn" hidden>Lampe</button></div>` : `<p class="note">Le scan en direct n'est pas disponible sur ce navigateur. Tape le numéro sous le code-barre.</p>`}
     <div class="row"><input type="text" id="eanInput" inputmode="numeric" placeholder="Ou tape le numéro : 3017620422003" style="flex:3 1 200px"><button class="btn soft" id="eanGo" style="flex:0 0 auto">Chercher</button></div>
     <div id="scanOut" class="est"></div>
     <p class="note">Produit introuvable ou sans valeurs ? <button class="btn ghost sm" data-act="label-photo" data-meal="${meal}">Photographier l'étiquette</button> et Claude lit le tableau nutritionnel.</p>`);
   if (forIng) html = html.replace('data-act="close"', 'data-act="dd-add-ing"').replace('aria-label="Fermer">✕', 'aria-label="Retour aux ingrédients">←');
+  if (forPn) html = html.replace('data-act="close"', 'data-act="pn-pick"').replace('aria-label="Fermer">✕', 'aria-label="Retour au garde-manger">←');
   openModal(html, stopScanner);
   $("#eanGo").onclick = () => handleCode($("#eanInput").value, meal);
   if (live) {
@@ -2168,7 +2177,25 @@ function openLabelPhoto(meal) {
   };
   pick.click();
 }
+// a scanned product → garde-manger (name + place; optionally kept in the base foods with its values)
+function renderPnProduct(s) {
+  const out = $("#scanOut"); if (!out) return;
+  const hasV = num(s.kcal) > 0 || num(s.p) > 0, badge = { off: "Trouvé dans Open Food Facts", etiquette: "Lu sur l'étiquette par Claude", estimation: "Valeurs estimées", mine: "Déjà dans tes aliments de base" }[s.source] || "";
+  out.innerHTML = `${badge ? `<span class="pill ok" style="justify-self:start">${badge}</span>` : ""}
+    <div class="field"><label for="scName">Nom dans ton garde-manger</label><input type="text" id="scName" value="${esc(s.name || "")}"></div>
+    <div class="field"><label for="scPnTag">Rangement</label><select id="scPnTag">${PN_TAGS.map(([t, i, l]) => `<option value="${t}" ${pnGuess(s.name || "") === t ? "selected" : ""}>${i} ${esc(l)}</option>`).join("")}</select></div>
+    ${hasV && s.source !== "mine" ? `<label class="row small" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" id="scKeep" checked style="flex:0 0 auto;width:20px;height:20px"> <span>Garder aussi dans mes aliments de base (${r0(s.kcal)} kcal · ${fr(r1(s.p))} g protéines pour 100 g)</span></label>` : ""}
+    <div class="actions"><button class="btn primary" id="scAdd">Ajouter au garde-manger</button></div>`;
+  $("#scAdd").onclick = () => {
+    const name = $("#scName").value.trim(); if (!name) return $("#scName").focus();
+    if ($("#scKeep")?.checked) S.base["b" + uid()] = { name: name.slice(0, 120), portion: "100 g", grams: 100, cat: s.cat || "epi", kcal: r0(s.kcal), p: r1(s.p), g: r1(s.g), l: r1(s.l), fv: 0, ean: s.ean || "", custom: true };
+    const n = pnPut([name], $("#scPnTag").value);
+    save(); renderPantry(); openPnPick();
+    toast(n ? `${name} : ajouté au garde-manger` : `${name} est déjà dans ton garde-manger`);
+  };
+}
 function renderProduct(s, meal) {
+  if (meal === "pn") return renderPnProduct(s);
   const out = $("#scanOut"); if (!out) return;
   const liq = !!(s.prepared || s.liquid || LIQUID.test(s.name || "") || DRINKY.test(s.name || "")), U = liq ? "ml" : "g";
   const badge = { off: ["ok", "Trouvé dans Open Food Facts"], etiquette: ["ok", "Lu sur l'étiquette par Claude"], estimation: ["warn", "Valeurs estimées, tableau non lu"], mine: ["ok", "Déjà dans tes aliments de base"] }[s.source] || ["", ""];
@@ -2482,7 +2509,7 @@ document.addEventListener("click", e => {
     case "season": closeHelp(); return seasonPick(b.dataset.n);
     case "pn-pick": return openPnPick();
     case "pnp-cat": PNP.cat = b.dataset.cat; PNP.q = ""; $("#pnPickSearch").value = ""; return renderPnPick();
-    case "pnp-add": { if (b.getAttribute("aria-disabled") === "true") return; const n = b.dataset.n; if (pnPut([n], "auto")) toast(`${n} : ajouté au placard`); renderPantry();
+    case "pnp-add": { if (b.getAttribute("aria-disabled") === "true") return; const n = b.dataset.n; if (pnPut([n], "auto")) toast(`${n} : ajouté au garde-manger`); renderPantry();
       if (PNP.q) { PNP.q = ""; $("#pnPickSearch").value = ""; } renderPnPick(); return $("#pnPickSearch").focus(); }
     case "season-all": return openSeasonAll();
     case "pn-ai-open": PN.ai = !PN.ai; PN.msg = ""; return renderPantry();
@@ -2497,7 +2524,7 @@ document.addEventListener("click", e => {
     case "cook-open": return openCook();
     case "cook-ai": return cookAi();
     case "cook-plan": return cookPlan(b.dataset.id);
-    case "pn-del": { const x = pantry().find(y => y.id === b.dataset.id); S.settings.pantry = pantry().filter(y => y.id !== b.dataset.id); save(); if (b.closest(".sheet")) closeModal(); renderPantry(); renderPnAlert(); return x && toast(`${x.n} retiré du placard`); }
+    case "pn-del": { const x = pantry().find(y => y.id === b.dataset.id); S.settings.pantry = pantry().filter(y => y.id !== b.dataset.id); save(); if (b.closest(".sheet")) closeModal(); renderPantry(); renderPnAlert(); return x && toast(`${x.n} retiré du garde-manger`); }
     case "fv-detail": fvDetail = !fvDetail; return renderFv();
     case "fv-help": fvHelp = !fvHelp; return renderFv();
     case "water-set": { const dd = ensureDay(); dd.water = Math.max(0, num(b.dataset.n)); saveDay(); return renderWater(); }

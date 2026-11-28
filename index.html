@@ -93,22 +93,22 @@
 
     <!-- PLATS -->
     <section class="panel" id="tab-plats" hidden>
-      <div class="pv-row"><div class="seg two" id="platsView"><button data-pv="base" aria-pressed="false"><b>Aliments</b></button><button data-pv="mine" aria-pressed="true"><b>Mes plats</b></button><button data-pv="rec" aria-pressed="false"><b>Recettes</b></button><button data-pv="menu" aria-pressed="false"><b>Menu</b></button></div><div class="seg two pv-solo"><button data-pv="pantry" aria-pressed="false"><b>Placard</b></button></div></div>
+      <div class="pv-row"><div class="seg two" id="platsView"><button data-pv="base" aria-pressed="false"><span class="pv-e" aria-hidden="true">🥕</span><b>Aliments</b></button><button data-pv="mine" aria-pressed="true"><span class="pv-e" aria-hidden="true">🍲</span><b>Mes plats</b></button><button data-pv="rec" aria-pressed="false"><span class="pv-e" aria-hidden="true">📖</span><b>Recettes</b></button><button data-pv="menu" aria-pressed="false"><span class="pv-e" aria-hidden="true">📅</span><b>Menu</b></button></div><div class="seg two pv-solo"><button data-pv="pantry" aria-pressed="false"><span class="pv-e" aria-hidden="true">🥫</span><b>Mon garde-manger</b></button></div></div>
       <div class="card" id="recCard" hidden></div>
       <div class="card" id="menuCard" hidden></div>
       <div class="card" id="pantryCard" hidden></div>
       <div class="card" id="baseCard" hidden>
-        <div class="card-h"><h2>Aliments de base<button class="help-q" data-act="help" data-h="base" aria-label="Explication">?</button></h2></div>
+        <div class="card-h"><h2>🥕 Aliments de base<button class="help-q" data-act="help" data-h="base" aria-label="Explication">?</button></h2></div>
         <div class="pl-act"><button class="btn primary pl-main" data-act="base-new"><span aria-hidden="true">＋</span> Ajouter un aliment</button></div>
         <div class="row"><input type="search" id="baseSearch" placeholder="Chercher un aliment…" autocomplete="off" style="flex:2 1 160px">
           <select id="baseCat" aria-label="Catégorie" style="flex:1 1 120px"></select></div>
         <div id="baseList" class="dlist"></div>
       </div>
       <div class="card" id="mineCard">
-        <div class="card-h"><h2>Mes plats<button class="help-q" data-act="help" data-h="dishes" aria-label="Explication">?</button></h2></div>
+        <div class="card-h"><h2>🍲 Mes plats<button class="help-q" data-act="help" data-h="dishes" aria-label="Explication">?</button></h2></div>
         <div class="pl-act"><button class="btn primary pl-main" id="newDish"><span aria-hidden="true">＋</span> Créer un plat</button><button class="btn pl-side" data-act="imp-open">📥 Importer</button></div>
         <div class="row"><input type="search" id="dishSearch" placeholder="Chercher un plat…" autocomplete="off" style="flex:2 1 160px">
-          <select id="dishSort" aria-label="Trier" style="flex:1 1 120px"><option value="used">Plus utilisés</option><option value="az">A → Z</option><option value="prot">Protéinés</option></select></div>
+          <select id="dishSort" aria-label="Trier" style="flex:1 1 120px"><option value="used">Plus utilisés</option><option value="az">A → Z</option><option value="prot">Protéinés</option><option value="pn">Faisables (garde-manger)</option></select></div>
         <div class="chips" id="dishFilter"></div>
         <div id="dishList" class="dlist"></div>
       </div>
