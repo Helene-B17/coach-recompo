@@ -611,3 +611,18 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .dtop .spin { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 99px; border: 3px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: dspin .8s linear infinite }
 @keyframes dspin { to { transform: rotate(360deg) } }
 @media (prefers-reduced-motion: reduce) { .dtop .spin { animation-duration: 2.4s } }
+
+/* recipe file import */
+.imp-intro p { margin: 0 0 8px }
+.imp-src { display: grid; gap: 8px; margin: 12px 0 }
+.imp-src textarea { min-height: 110px; margin: 8px 0 }
+.imp-h { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 }
+.imp-list { display: grid; gap: 8px; margin-bottom: 12px }
+.imp-i { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer }
+.imp-i > span { display: grid; gap: 3px }
+.imp-i input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent) }
+.imp-w { color: var(--warn) }
+/* saved tips on a dish */
+.dtips { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, var(--surface)) }
+.ms-ings .dtips { grid-column: 1 / -1; margin-top: 6px }
+.dtips-h { display: flex; justify-content: space-between; align-items: center }

@@ -188,6 +188,10 @@ const HELP = {
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>, même courts. Un jour se coche tout seul dès que tu enregistres une activité marquée « renfo » : une mini-séance « muscle », des haltères, du pilates, ou un cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). La marche et le vélo comptent dans tes minutes mais pas ici.`,
   hist: "Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail.",
   inbody: "Recopie ton dernier bilan InBody. Le poids et le métabolisme de base servent à calculer tes besoins.",
+  imprec: `<p>1. Sur ton ordinateur, télécharge le <b>modèle</b> et donne-le à Claude (claude.ai) avec des liens de recettes : « ajoute ces recettes à ce fichier en suivant la consigne ».</p>
+    <p>2. Tu peux relire et corriger le fichier dans n'importe quel éditeur de texte : chaque recette a ses infos, ses astuces et un tableau d'ingrédients (valeurs pour 100 g).</p>
+    <p>3. Envoie-toi le fichier (Drive, mail…), puis choisis-le ici. L'app le lit elle-même : <b>aucun token</b> utilisé.</p>
+    <p>Une recette qui porte le même nom qu'un de tes plats le remplace, si tu la coches.</p>`,
   rec: "Ouvre un site, choisis une recette, puis <b>Partager → Recompo</b> (ou copie son lien ici). L'app lit la page, Claude prépare le plat avec ses ingrédients : tu vérifies, puis tu enregistres.<br><br>Recompo n'apparaît pas dans Partager ? Il faut l'app <b>installée</b> depuis Chrome (menu ⋮ → <b>Installer l'application</b>, pas « Ajouter un raccourci »). Si elle était déjà installée, désinstalle-la puis réinstalle-la : Android ne découvre le partage qu'à l'installation. Tes données restent dans Chrome, mais fais une sauvegarde avant, par sécurité.",
   baseai: "Écris l'aliment et la portion (« 1 pot de skyr Siggi's 140 g », « 100 g de pois chiches cuits »), Claude donne les valeurs.",
   imp: "Claude garde ton repas mais propose 1 à 3 astuces pour ajouter des protéines « invisibles ».",
@@ -338,7 +342,7 @@ function entryIngs(e) {
     return `<button class="ms-ing" data-act="ms-ing" data-k="${e.id}:${i}" aria-expanded="${open}">
       <span class="ms-ing-n">${esc(it.name)}</span><span class="muted small num">${esc(ingLabel(sc))}</span>
       ${open ? `<span class="ms-ing-d"><b class="num">${r0(v.kcal)} kcal</b>${macLine(v.p, v.g, v.l)}</span>` : ""}</button>`;
-  }).join("")}<span class="muted small">${f.serv > 1 ? `Ta part : ${fr(e.qty)} sur ${f.serv} de la recette. ` : ""}Touche un ingrédient pour ses calories et macros.</span></div>`;
+  }).join("")}<span class="muted small">${f.serv > 1 ? `Ta part : ${fr(e.qty)} sur ${f.serv} de la recette. ` : ""}Touche un ingrédient pour ses calories et macros.</span>${f.tips?.length ? tipsHtml(f.tips, false) : ""}</div>`;
 }
 function entryCtl(e) {
   const a = entryAmount(e);
@@ -1117,7 +1121,7 @@ function dishVals() { return DD.ings.length ? per(ingTotal(DD.ings), Math.max(1,
 function openDish(id, presetName) {
   const f = id ? S.foods[id] : null;
   DD = { id, name: f?.name || presetName || "", portion: f?.portion || "", serv: f?.serv || 1, ings: clone(f?.ings || []),
-    manual: { kcal: f?.kcal || 0, p: f?.p || 0, g: f?.g || 0, l: f?.l || 0, fv: f?.fv || 0 }, ean: f?.ean || "", recipe: f?.recipe || "", photo: f?.photo || "", url: f?.url || "", types: f ? typesOf(f) : [], msg: "", imp: null, aiOpen: !f };
+    manual: { kcal: f?.kcal || 0, p: f?.p || 0, g: f?.g || 0, l: f?.l || 0, fv: f?.fv || 0 }, ean: f?.ean || "", recipe: f?.recipe || "", photo: f?.photo || "", url: f?.url || "", types: f ? typesOf(f) : [], tips: clone(f?.tips || []), msg: "", imp: null, aiOpen: !f };
   showDish();
 }
 // photo → small JPEG (max 480 px) so it fits in the phone's local storage and in backups
@@ -1193,6 +1197,7 @@ function renderDishEd() {
     ${!isProduct && hasIngs ? aiBox(DD.aiOpen) : ""}
     ${DD.msg && !DD.top ? `<p class="note">${esc(DD.msg)}</p>` : ""}
     ${DD.url ? `<a class="linkbtn" href="${esc(DD.url)}" target="_blank" rel="noopener">🔗 Voir la recette sur ${esc(hostOf(DD.url))}</a>` : ""}
+    ${DD.tips?.length && !DD.imp ? tipsHtml(DD.tips, true) : ""}
     ${!isProduct && (hasIngs || legacy) ? `<div class="boost">${DD.imp ? dishImpHtml() : `<div class="boost-h"><span class="boost-i">💪</span><span><b>Booster les protéines</b><br><span class="muted small">Claude garde ta recette et propose 1 à 3 astuces discrètes (graines, skyr, pain complet…).</span></span></div>
       <button class="btn boost-b" data-act="dd-imp">Voir les astuces de Claude</button>`}</div>` : ""}
     <div class="dfoot"><button class="btn primary" data-act="dd-save">Enregistrer</button>${DD.id ? `<button class="btn ghost danger sm" data-act="dish-del" data-id="${esc(DD.id)}">Supprimer le plat</button>` : ""}</div>`;
@@ -1223,7 +1228,7 @@ function dishImpHtml() {
   const before = dishVals(), after = per(ingTotal(r.ings), Math.max(1, r.servings));
   return `<div class="impbox"><b>✨ ${esc(r.name)}</b>${beforeAfter({ k: before.kcal, p: before.p, fv: before.fv }, { k: after.kcal, p: after.p, fv: after.fv })}${changesHtml(r.changes)}
     <p class="muted small">${esc(r.comment)}</p>
-    <div class="actions"><button class="btn primary sm" data-act="dd-imp-use">Appliquer à ma recette</button><button class="btn sm" data-act="dd-imp-new">En faire un nouveau plat</button><button class="btn ghost sm" data-act="dd-imp">Autres astuces</button><button class="btn ghost sm" data-act="dd-imp-close">Fermer</button></div></div>`;
+    <div class="actions"><button class="btn primary sm" data-act="dd-imp-use">Appliquer à ma recette</button><button class="btn sm" data-act="dd-imp-keep">Garder ces astuces</button><button class="btn sm" data-act="dd-imp-new">En faire un nouveau plat</button><button class="btn ghost sm" data-act="dd-imp">Autres astuces</button><button class="btn ghost sm" data-act="dd-imp-close">Fermer</button></div></div>`;
 }
 async function dishAi(mode) {
   const text = mode === "split" ? `${DD.name} : ${DD.recipe}` : $("#dAiText").value.trim(), file = mode === "split" ? null : $("#dAiPhoto").files[0];
@@ -1249,10 +1254,83 @@ async function dishImprove() {
   } catch (e) { if (DD) DD.imp = { error: await aiMessage(e) }; }
   renderDishEd();
 }
+
+/* ---------- import a Markdown file of recipes (format: public/recettes-modele.md). Read on the phone, no AI. ---------- */
+const IMPR = { list: [], sel: new Set(), msg: "" };
+function findBaseFood(name) {
+  const n = norm(name).replace(/\(.*?\)/g, "").trim(), all = baseFoods(true);
+  return all.find(f => norm(f.name) === n) || all.find(f => norm(f.name).replace(/\(.*?\)/g, "").trim() === n)
+    || all.filter(f => n.includes(norm(f.name).replace(/\(.*?\)/g, "").trim()) || norm(f.name).startsWith(n)).sort((a, b) => b.name.length - a.name.length)[0];
+}
+// one parsed recipe → a dish record (+ warnings)
+function buildImported(r) {
+  const warn = [...r.warn], ings = [];
+  for (const row of r.rows) {
+    const q = row.q || { amount: 0 }, ml = !!q.ml, dens = ml ? density(row.name) : 1;
+    let b = null, extra = {};
+    if (row.vals) { const k = 1 / 100 / dens; b = { kcal: row.vals.kcal * k, p: row.vals.p * k, g: row.vals.g * k, l: row.vals.l * k, fv: Math.max(0, row.vals.fv ?? 0) * k }; }
+    else {
+      const f = findBaseFood(row.name), it = f && f.grams > 0 || f?.per100 ? ingFromFood(f) : null;
+      if (it) { b = it.b; extra = it.src ? { src: it.src, units: it.units || [] } : {}; warn.push(`« ${row.name} » : valeurs reprises de « ${f.name} »`); }
+      else { b = { kcal: 0, p: 0, g: 0, l: 0, fv: 0 }; warn.push(`« ${row.name} » : valeurs inconnues, comptées 0 (à compléter dans le plat)`); }
+    }
+    ings.push({ name: row.name, unit: "g", amount: r1(q.amount * dens), ...extra, ...(ml ? { ml: true, dens } : q.u ? { u: q.u, units: [q.u] } : {}), b });
+  }
+  const rec = dishRecord({ name: r.name, serv: r.serv, portion: r.portion, ings, manual: {}, recipe: "", photo: "", url: r.url, types: r.types, tips: r.tips });
+  return { rec, warn, photo: r.photo, tips: r.tips.length };
+}
+const dishByName = name => Object.entries(S.foods).find(([, f]) => !f.ean && norm(f.name) === norm(name))?.[0];
+function openImport() {
+  IMPR.list = []; IMPR.sel = new Set(); IMPR.msg = "";
+  openModal(sheet("Importer des recettes", `<div id="impBody"></div>`).replace('class="sheet"', 'class="sheet tall"'));
+  renderImport();
+}
+function renderImport() {
+  const el = $("#impBody"); if (!el) return;
+  const items = IMPR.list;
+  el.innerHTML = `<div class="imp-intro"><p class="small">Prépare sur ton ordinateur un fichier de recettes avec Claude, puis importe-le ici d'un coup.${helpQ("imprec")}</p>
+      <div class="row" style="gap:8px"><a class="btn sm" href="./recettes-modele.md" download="recettes-recompo.md">⬇️ Modèle à remplir</a><a class="btn ghost sm" href="./recettes-modele.md" target="_blank" rel="noopener">Voir le modèle</a></div></div>
+    <div class="imp-src"><label class="btn primary" for="impFile">📂 Choisir le fichier (.md ou .txt)</label><input type="file" id="impFile" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+      <details ${items.length ? "" : ""}><summary class="small">ou coller le texte du fichier</summary><textarea id="impText" placeholder="## Nom de la recette&#10;Portions : 4&#10;…"></textarea><button class="btn sm" data-act="imp-read">Lire le texte</button></details></div>
+    ${IMPR.msg ? `<p class="note">${esc(IMPR.msg)}</p>` : ""}
+    ${items.length ? `<div class="imp-h"><b>${items.length} recette${items.length > 1 ? "s" : ""} trouvée${items.length > 1 ? "s" : ""}</b><button class="linkbtn" data-act="imp-all">${IMPR.sel.size === items.length ? "Tout décocher" : "Tout cocher"}</button></div>
+      <div class="imp-list">${items.map((x, i) => { const r = x.rec, ex = dishByName(r.name); return `<label class="imp-i">
+        <input type="checkbox" data-imp="${i}" ${IMPR.sel.has(i) ? "checked" : ""}>
+        <span><b>${esc(r.name)}</b>${ex ? ` <span class="tag">existe déjà : sera remplacé</span>` : ""}
+          <span class="muted small num">${r.serv} part${r.serv > 1 ? "s" : ""} · ${r.ings.length} ingrédients · par part : ${r0(r.kcal)} kcal · <b style="color:var(--prot)">${fr(r.p)} g prot.</b>${r.fv ? ` · ${fr(r.fv)} 🥦` : ""}</span>
+          ${x.tips ? `<span class="small" style="color:var(--accent)">💡 ${x.tips} astuce${x.tips > 1 ? "s" : ""}</span>` : ""}
+          ${x.warn.length ? `<span class="imp-w small">${x.warn.map(esc).join("<br>")}</span>` : ""}</span></label>`; }).join("")}</div>
+      <button class="btn primary" data-act="imp-go" ${IMPR.sel.size ? "" : "disabled"}>Importer ${IMPR.sel.size} recette${IMPR.sel.size > 1 ? "s" : ""}</button>` : ""}`;
+  $("#impFile").onchange = async e => { const f = e.target.files[0]; if (f) readImport(await f.text()); };
+  el.onchange = e => { const c = e.target.closest("[data-imp]"); if (!c) return; const i = +c.dataset.imp; c.checked ? IMPR.sel.add(i) : IMPR.sel.delete(i); renderImport(); };
+}
+async function readImport(text) {
+  const { parseRecipes } = await import("./recipeImport.js");
+  const parsed = parseRecipes(text);
+  IMPR.list = parsed.map(buildImported);
+  // new recipes ticked; ones that already exist left for you to choose
+  IMPR.sel = new Set(IMPR.list.map((x, i) => dishByName(x.rec.name) ? -1 : i).filter(i => i >= 0));
+  IMPR.msg = parsed.length ? "" : "Aucune recette trouvée. Chaque recette commence par « ## Nom », avec un tableau d'ingrédients (voir le modèle).";
+  renderImport();
+}
+async function runImport() {
+  const todo = [...IMPR.sel].sort((a, b) => a - b).map(i => IMPR.list[i]), photos = [];
+  for (const x of todo) {
+    const id = dishByName(x.rec.name) || "d" + uid(), old = S.foods[id] || {};
+    S.foods[id] = { ...old, ...x.rec, photo: old.photo || undefined };
+    if (x.photo && !old.photo) photos.push([id, x.photo]);
+  }
+  save(); closeModal(); BS.view = "mine"; renderAll();
+  toast(`${todo.length} recette${todo.length > 1 ? "s" : ""} importée${todo.length > 1 ? "s" : ""}`);
+  for (const [id, u] of photos) { const ph = await photoFromUrl(u); if (ph && S.foods[id]) { S.foods[id].photo = ph; save(); renderDishes(); } }
+}
+
+// saved tips (from an imported file, or kept from Claude's suggestions)
+const tipsHtml = (tips, del) => tips?.length ? `<div class="dtips"><div class="dtips-h"><b>💡 Astuces pour ce plat</b>${del ? `<button class="linkbtn" data-act="dd-tips-del">Effacer</button>` : ""}</div>${changesHtml(tips)}<span class="muted small">Gains en protéines par part. Elles ne sont pas comptées dans les valeurs du plat.</span></div>` : "";
 function dishRecord(src) {
   const ings = src.ings, serv = Math.max(1, src.serv), v = ings.length ? per(ingTotal(ings), serv) : src.manual;
   return { name: src.name.trim().slice(0, 120), portion: (src.portion || "").trim().slice(0, 80) || (src.ean ? "1 portion" : `1 part (1/${serv})`), serv, ings,
-    kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), fv: r1(v.fv), recipe: ings.length ? ingsForClaude(ings).slice(0, 3000) : src.recipe, photo: src.photo || undefined, url: src.url || undefined, types: src.types?.length ? src.types : undefined, type: undefined };
+    kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), fv: r1(v.fv), recipe: ings.length ? ingsForClaude(ings).slice(0, 3000) : src.recipe, photo: src.photo || undefined, url: src.url || undefined, types: src.types?.length ? src.types : undefined, type: undefined, tips: src.tips?.length ? src.tips : undefined };
 }
 function saveDish() {
   if (!DD.name.trim()) { $("#dName").focus(); return; }
@@ -1718,6 +1796,12 @@ document.addEventListener("click", e => {
     case "dd-save": return saveDish();
     case "dd-imp": return dishImprove();
     case "dd-imp-close": DD.imp = null; return renderDishEd();
+    case "dd-imp-keep": DD.tips = DD.imp.changes || []; DD.imp = null; renderDishEd(); return toast("Astuces gardées : enregistre le plat");
+    case "dd-tips-del": DD.tips = []; return renderDishEd();
+    case "imp-open": return openImport();
+    case "imp-read": return readImport($("#impText").value);
+    case "imp-all": IMPR.sel = IMPR.sel.size === IMPR.list.length ? new Set() : new Set(IMPR.list.map((_, i) => i)); return renderImport();
+    case "imp-go": return runImport();
     case "dd-imp-new": { const r = DD.imp; S.foods["d" + uid()] = dishRecord({ name: r.name, portion: r.portion, serv: r.servings, ings: r.ings, manual: {}, recipe: "" }); DD = null; save(); closeModal(); renderAll(); return toast("Nouveau plat créé : " + r.name); }
     case "dd-imp-use": { const r = DD.imp; Object.assign(DD, { name: r.name, portion: r.portion, serv: r.servings, ings: r.ings, imp: null, msg: "Recette remplacée par la version améliorée : vérifie puis enregistre." }); return renderDishEd(); }
     case "base-new": return openBase(null);
