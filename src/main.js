@@ -74,7 +74,7 @@ function defaultMeal() { const h = new Date().getHours(); return h < 10 ? "pdj" 
 const mealLabel = m => MEALS.find(x => x[0] === m)[1];
 // Base foods = the shipped list with the user's edits applied, plus foods she added. Hidden ones are left out.
 function baseFoods(withHidden = false) {
-  const out = FOODS.map(f => S.base[f.id] ? { ...f, ...S.base[f.id], id: f.id, edited: Object.keys(S.base[f.id]).some(k => !["hidden", "hiddenOnly", "units", "pack"].includes(k)) } : f);
+  const out = FOODS.map(f => S.base[f.id] ? { ...f, ...S.base[f.id], id: f.id, edited: Object.keys(S.base[f.id]).some(k => !["hidden", "hiddenOnly", "units", "pack", "ml", "unitSet"].includes(k)) } : f);
   for (const [id, f] of Object.entries(S.base)) if (f.custom) out.push({ ...f, id });
   return withHidden ? out : out.filter(f => !f.hidden);
 }
@@ -88,19 +88,21 @@ function recentFoods() {
     for (const e of [...(S.days[k].entries || [])].reverse()) {
       const key = e.name.toLowerCase(); if (seen.has(key)) continue; seen.add(key);
       const a = entryAmount(e);
-      out.push({ id: "rec:" + key, name: e.name, portion: e.portion, kcal: e.kcal, p: e.p, g: e.g, l: e.l, fv: e.fv || 0, cat: "recent", ...(a ? { grams: a.g0, ml: a.ml } : {}), ...(e.pack ? { pack: e.pack } : {}) });
+      out.push({ id: "rec:" + key, name: e.name, portion: e.portion, kcal: e.kcal, p: e.p, g: e.g, l: e.l, fv: e.fv || 0, cat: "recent", ...(a ? { grams: a.g0, ml: a.ml, ...(e.unitSet ? { unitSet: true } : {}) } : {}), ...(e.pack ? { pack: e.pack } : {}) });
       if (out.length >= 20) return out;
     }
   }
   return out;
 }
 // grams (or ml) in one portion of an entry, from what was saved or from its portion text ("250 ml", "1 bol (300 g)")
+const DRINKY = /(soupe|velout|potage|bouillon|gaspacho|moulin[eé] de|jus |^jus|lait|boisson|smoothie|nectar|limonade|sirop|soda|th[eé] glac|kombucha|k[eé]fir|eau )/i;
+const isMl = (name, ml, unitSet) => unitSet ? !!ml : !!ml || DRINKY.test(String(name || ""));
 function entryAmount(e) {
-  if (e.g0 > 0) return { g0: e.g0, ml: !!e.ml };
+  if (e.g0 > 0) return { g0: e.g0, ml: isMl(e.name, e.ml, e.unitSet) };
   const m = String(e.portion || "").replace(",", ".").match(/(\d+(?:\.\d+)?)\s*(g|ml|cl|l)\b/i);
   if (!m) return null;
   const u = m[2].toLowerCase(), g0 = num(m[1]) * (u === "cl" ? 10 : u === "l" ? 1000 : 1);
-  return g0 > 0 ? { g0, ml: u !== "g" } : null;
+  return g0 > 0 ? { g0, ml: e.unitSet ? !!e.ml : u !== "g" || DRINKY.test(String(e.name || "")) } : null;
 }
 const FRACS = [[0.25, "¼"], [1 / 3, "⅓"], [0.5, "½"], [2 / 3, "⅔"], [0.75, "¾"], [1, "tout"]];
 function addEntry(meal, f, qty = 1) {
@@ -240,7 +242,7 @@ const MS = { packFor: null };
 function entryCtl(e) {
   const a = entryAmount(e);
   if (!a) return `<div class="qty"><button data-act="qty" data-id="${e.id}" data-d="-0.5" aria-label="Moins">−</button><span class="num">×${e.qty}</span><button data-act="qty" data-id="${e.id}" data-d="0.5" aria-label="Plus">+</button></div>`;
-  return `<label class="ms-amt"><input type="number" class="num" data-eamt="${e.id}" value="${r0(a.g0 * e.qty)}" min="0" step="${a.ml ? 10 : 5}" inputmode="decimal" aria-label="Quantité de ${esc(e.name)}"><span>${a.ml ? "ml" : "g"}</span></label>`;
+  return `<span class="ms-amtw"><label class="ms-amt"><input type="number" class="num" data-eamt="${e.id}" value="${r0(a.g0 * e.qty)}" min="0" step="${a.ml ? 10 : 5}" inputmode="decimal" aria-label="Quantité de ${esc(e.name)}"></label><button class="unit-t" data-act="ms-unit" data-id="${e.id}" aria-label="Changer l'unité, actuellement ${a.ml ? "millilitres" : "grammes"}">${a.ml ? "ml" : "g"} ⇄</button></span>`;
 }
 function entryPack(e) {
   const a = entryAmount(e); if (!a) return "";
@@ -250,6 +252,12 @@ function entryPack(e) {
   return `<div class="ms-fr"><span class="muted small">Part du ${a.ml ? "contenant" : "paquet"} (${fr(e.pack)} ${a.ml ? "ml" : "g"})</span>
     <div class="chips">${FRACS.map(([f, l]) => `<button class="chip sm" data-act="ms-frac" data-id="${e.id}" data-f="${f}" aria-pressed="${Math.abs(cur - f) < 0.01}">${l}</button>`).join("")}
     <button class="linkbtn small" data-act="ms-pack" data-id="${e.id}" aria-label="Changer la taille du contenant">✎</button></div></div>`;
+}
+function rememberUnit(name, ml) {
+  const bf = baseFoods(true).find(x => x.name.toLowerCase() === String(name).toLowerCase()); if (!bf) return;
+  const cur = S.base[bf.id] || {};
+  S.base[bf.id] = { ...cur, ml, unitSet: true, ...(cur.portion || bf.custom ? { portion: String(cur.portion || bf.portion).replace(ml ? /(\d)\s*g\b/ : /(\d)\s*ml\b/, ml ? "$1 ml" : "$1 g") } : {}) };
+  save();
 }
 function setEntryAmount(id, grams) {
   const d = ensureDay(), e = d.entries.find(x => x.id === id), a = e && entryAmount(e); if (!a) return;
@@ -904,8 +912,9 @@ function renderFoodList() {
 }
 // quantity step of the "add to a meal" sheet
 function pickState(f) {
-  const a = num(f.grams) > 0 ? { g0: num(f.grams), ml: !!f.ml || /\d\s*(ml|cl|l)\b/i.test(f.portion || "") || LIQUID.test(f.name) } : entryAmount({ portion: f.portion });
   const bf = baseFoods(true).find(x => x.name.toLowerCase() === String(f.name).toLowerCase());
+  const unitSet = f.unitSet || bf?.unitSet, mlSet = f.unitSet ? f.ml : bf?.unitSet ? bf.ml : f.ml;
+  const a = num(f.grams) > 0 ? { g0: num(f.grams), ml: unitSet ? !!mlSet : !!f.ml || /\d\s*(ml|cl|l)\b/i.test(f.portion || "") || LIQUID.test(f.name) || DRINKY.test(f.name) } : entryAmount({ portion: f.portion, name: f.name, ml: mlSet, unitSet });
   return { f, g0: a ? a.g0 : 0, ml: a ? a.ml : false, amt: a ? a.g0 : 1, pack: num(f.pack) || num(bf?.pack) || 0, packOpen: false, packNew: false };
 }
 function renderPickQty() {
@@ -917,7 +926,7 @@ function renderPickQty() {
     <button class="linkbtn" data-act="pick-back">← Retour à la liste</button>
     <b class="iq-n">${esc(f.name)}</b>
     <span class="muted small">${P.g0 ? `${r0(f.kcal / P.g0 * 100)} kcal / 100 ${U} · portion ${esc(f.portion)}` : esc(f.portion)}</span>
-    ${P.g0 ? `<div class="iq-row"><input type="number" id="pkQ" class="num" value="${r0(P.amt)}" min="0" step="${P.ml ? 10 : 5}" inputmode="decimal" aria-label="Quantité"><b>${U}</b></div>
+    ${P.g0 ? `<div class="iq-row"><input type="number" id="pkQ" class="num" value="${r0(P.amt)}" min="0" step="${P.ml ? 10 : 5}" inputmode="decimal" aria-label="Quantité"><button class="unit-t" data-act="pick-unit" aria-label="Changer l'unité, actuellement ${P.ml ? "millilitres" : "grammes"}">${U} ⇄</button></div>
       <div class="chips">${P.ml ? [[150, "petit verre"], [200, "verre"], [250, "grand verre"], [300, "bol"]].map(([v, l]) => `<button class="chip sm" data-act="pick-set" data-v="${v}" aria-pressed="${near(v)}">${l} ${v} ml</button>`).join("") : ""}
         <button class="chip sm" data-act="pick-set" data-v="${P.g0}" aria-pressed="${near(P.g0)}">1 portion (${r0(P.g0)} ${U})</button></div>
       ${P.pack ? `<div class="ms-fr"><span class="muted small">Part du ${P.ml ? "contenant" : "paquet"} (${fr(P.pack)} ${U})</span><div class="chips">${FRACS.map(([fx, l]) => `<button class="chip sm" data-act="pick-set" data-v="${P.pack * fx}" aria-pressed="${near(P.pack * fx)}">${l}</button>`).join("")}<button class="linkbtn small" data-act="pick-pack" aria-label="Changer la taille du contenant">✎</button></div></div>` : ""}
@@ -1262,7 +1271,7 @@ function openLabelPhoto(meal) {
 }
 function renderProduct(s, meal) {
   const out = $("#scanOut"); if (!out) return;
-  const liq = !!(s.prepared || s.liquid || LIQUID.test(s.name || "")), U = liq ? "ml" : "g";
+  const liq = !!(s.prepared || s.liquid || LIQUID.test(s.name || "") || DRINKY.test(s.name || "")), U = liq ? "ml" : "g";
   const badge = { off: ["ok", "Trouvé dans Open Food Facts"], etiquette: ["ok", "Lu sur l'étiquette par Claude"], estimation: ["warn", "Valeurs estimées, tableau non lu"], mine: ["ok", "Déjà dans tes aliments de base"] }[s.source] || ["", ""];
   out.innerHTML = `
     <span class="pill ${badge[0]}" style="justify-self:start">${badge[1]}</span>
@@ -1428,11 +1437,13 @@ document.addEventListener("click", e => {
     case "pick-back": addState.sel = null; return renderFoodList();
     case "pick-set": { const P = addState.sel; if (!P) return; P.amt = num(b.dataset.v); return renderPickQty(); }
     case "pick-step": { const P = addState.sel; if (!P) return; P.amt = Math.max(0.25, Math.round((P.amt + num(b.dataset.d)) * 4) / 4); return renderPickQty(); }
+    case "pick-unit": { const P = addState.sel; if (!P) return; P.ml = !P.ml; P.unitSet = true; rememberUnit(P.f.name, P.ml); return renderPickQty(); }
     case "pick-pack": { const P = addState.sel; if (!P) return; P.packOpen = !P.packOpen; return renderPickQty(); }
     case "pick-add": {
       const P = addState.sel; if (!P || !(P.amt > 0)) return;
       const f = P.f, qty = P.g0 ? P.amt / P.g0 : P.amt;
       addEntry(addState.meal, { ...f, ...(P.g0 ? { grams: P.g0, ml: P.ml } : {}), pack: P.pack || 0 }, Math.round(qty * 1000) / 1000);
+      if (P.unitSet) { const en = day().entries[day().entries.length - 1]; en.unitSet = true; en.ml = P.ml; saveDay(); }
       if (P.pack && P.packNew) { const bf = baseFoods(true).find(x => x.name.toLowerCase() === f.name.toLowerCase()); if (bf) { S.base[bf.id] = { ...(S.base[bf.id] || {}), pack: P.pack }; save(); } }
       addState.sel = null; renderFoodList();
       return toast(`${f.name} ajouté · ${P.g0 ? r0(P.amt) + (P.ml ? " ml" : " g") : "×" + fr(P.amt)}`);
@@ -1473,6 +1484,7 @@ document.addEventListener("click", e => {
       S.settings.recSites = [...(S.settings.recSites || []), { n, u: u.slice(0, 300) }]; REC.addOpen = false; save(); return renderRecipes();
     }
     case "rec-site-del": S.settings.recSites = (S.settings.recSites || []).filter((_, i) => i !== num(b.dataset.i)); save(); return renderRecipes();
+    case "ms-unit": { const e = ensureDay().entries.find(x => x.id === b.dataset.id), a = e && entryAmount(e); if (!a) return; e.g0 = a.g0; e.ml = !a.ml; e.unitSet = true; e.portion = String(e.portion).replace(e.ml ? /(\d)\s*g\b/ : /(\d)\s*ml\b/, e.ml ? "$1 ml" : "$1 g"); rememberUnit(e.name, e.ml); saveDay(); return renderAll(); }
     case "ms-pack": MS.packFor = MS.packFor === b.dataset.id ? null : b.dataset.id; return renderMealSheet();
     case "ms-pack-ok": {
       const e = ensureDay().entries.find(x => x.id === b.dataset.id), v = r0(num($("#msPackV").value)); if (!e) return;

@@ -540,3 +540,7 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 #foodList .iq > .linkbtn, #foodList .iq > .iq-row { justify-self: start }
 #foodList .iq > .btn, #foodList .iq .ms-fr, #foodList .iq .iq-tot { justify-self: stretch }
 .ms-fr .chips { justify-content: flex-start }
+
+.unit-t { border: 1px solid var(--line); background: var(--sunk); color: var(--accent); font-weight: 700; border-radius: 8px; padding: 6px 10px; font-size: .9rem; white-space: nowrap }
+.ms-ctl { gap: 6px }
+.ms-amtw { display: inline-flex; align-items: center; gap: 6px }
