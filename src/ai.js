@@ -244,6 +244,15 @@ Rends name (nom court en français), grams (la quantité indiquée en grammes ou
   return ask(apiKey, prompt, Ing, { signal });
 }
 
+export async function cookFromPantry(apiKey, { items, prefs, protLeft, signal }) {
+  const prompt = `${profileLine(prefs)}
+Voici ce que j'ai chez moi : ${items}.
+Propose 3 repas simples à faire surtout avec ces produits (j'ai aussi sel, poivre, huile ; au plus 1 ou 2 produits à acheter, à signaler dans la description). Ils doivent être riches en protéines${protLeft > 0 ? ` (il me reste environ ${protLeft} g de protéines à manger aujourd'hui)` : ""}, rapides à préparer.
+Pour chaque idée : titre, description (une ou deux phrases : quoi faire, et ce qu'il faudrait acheter s'il manque quelque chose), kcal et p (protéines g) pour une portion.`;
+  const r = await ask(apiKey, prompt, IdeasSchema, { effort: "medium", signal });
+  return r.ideas.slice(0, 3);
+}
+
 export async function fillPantry(apiKey, { text, files, tags, signal }) {
   const schema = z.object({ items: z.array(z.object({ name: z.string(), tag: z.enum(tags.map(t => t[0])) })), comment: z.string() });
   const prompt = `Aide-moi à faire l'inventaire de mon garde-manger.

@@ -767,3 +767,29 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 /* profile sections */
 .psec { margin: 14px 4px -4px; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700 }
 .psec:first-child { margin-top: 2px }
+
+/* pantry: low, use-by, cook */
+.pn-i.low { border-color: color-mix(in srgb, var(--warn) 60%, var(--line)); background: color-mix(in srgb, var(--warn) 10%, var(--surface)) }
+.pn-i.soon { border-color: color-mix(in srgb, var(--danger) 55%, var(--line)) }
+.pn-d { font-size: .72rem; font-weight: 600; color: var(--danger) }
+.pn-low { width: 100%; text-align: left; padding: 11px 12px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--warn) 60%, var(--line)); background: var(--surface); color: inherit; font-weight: 600 }
+.pn-low.on { border-style: solid; background: color-mix(in srgb, var(--warn) 16%, var(--surface)) }
+.pn-alert { border-color: color-mix(in srgb, var(--danger) 35%, var(--line)) }
+.pn-soon { border: 1px solid color-mix(in srgb, var(--warn) 55%, var(--line)); background: color-mix(in srgb, var(--warn) 10%, var(--surface)); color: inherit; border-radius: 99px; padding: 6px 12px; font-weight: 600; font-size: .85rem }
+.pn-soon.late { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--surface)) }
+.cook-i { display: grid; gap: 3px; padding: 10px; border-radius: 10px; background: var(--surface) }
+.cook-l { display: grid }
+.cook-r { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line) }
+.cook-r:last-child { border-bottom: 0 }
+.cook-r .dtx { display: grid; gap: 2px; min-width: 0 }
+.cook-ok { color: var(--ok); font-weight: 700 }
+/* Bouger: week of activity */
+.mw { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end }
+.mw-d { display: grid; justify-items: center; gap: 3px }
+.mw-v { font-size: .72rem; font-weight: 700; color: var(--muted); min-height: 1em }
+.mw-b { position: relative; width: 100%; max-width: 30px; height: 84px; border-radius: 8px; background: var(--sunk); overflow: hidden }
+.mw-b i { position: absolute; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--move) 55%, var(--surface)); border-radius: 8px 8px 0 0 }
+.mw-b i.ok { background: var(--move) }
+.mw-b em { position: absolute; left: 0; right: 0; border-top: 2px dashed color-mix(in srgb, var(--ink) 35%, transparent); z-index: 1 }
+.mw-d.today .wd-l { color: var(--accent); font-weight: 800 }
+.mw-d.future .mw-b { opacity: .5 }
