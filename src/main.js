@@ -198,6 +198,7 @@ function renderMeals() {
 /* ---------- meal detail sheet ---------- */
 let openMealId = null;
 function openMeal(m) {
+  if (IMP.meal !== m) IMP = {};
   openModal(sheet(mealLabel(m), `<div id="mealSheet"></div>`), () => { openMealId = null; });
   openMealId = m;
   renderMealSheet();
@@ -222,7 +223,43 @@ function renderMealSheet() {
       <button class="btn sm" data-act="scan" data-meal="${m}">Code-barre</button>
       ${m === "pdj" ? ["pdj", "pdjw"].filter(k => S.foods[k]).map(k => `<button class="btn soft sm" data-act="quick" data-id="${k}" data-meal="pdj">${k === "pdj" ? "Petit-déj habituel" : "+ whey"}</button>`).join("") : ""}
       ${yHas ? `<button class="btn ghost sm" data-act="copy-y" data-meal="${m}">Comme hier</button>` : ""}
-    </div>`;
+    </div>
+    ${es.length ? `<div class="imp">
+      ${IMP.meal === m && IMP.k === S.date ? renderImp() : `<button class="btn soft wide" data-act="imp-meal">✨ Version améliorée par Claude</button>
+      <span class="muted small">Claude garde ton repas mais propose 1 à 3 astuces pour ajouter des protéines « invisibles ».</span>`}
+    </div>` : ""}`;
+}
+
+/* ---------- "improved version" of a meal ---------- */
+let IMP = {};
+const fmtGain = n => (n >= 0 ? "+" : "") + r0(n);
+function changesHtml(ch) {
+  return `<div class="chg">${ch.map(c => `<div class="chg-i"><span class="chg-t ${c.type}">${c.type === "ajout" ? "+ Ajout" : "⇄ Remplacement"}</span>
+    <div><b>${c.avant ? `${esc(c.avant)} → ` : ""}${esc(c.apres)}</b>${c.gainP ? ` <span class="gain num">${fmtGain(c.gainP)} g prot.</span>` : ""}<br><span class="muted small">${esc(c.pourquoi)}</span></div></div>`).join("")}</div>`;
+}
+function beforeAfter(a, b) {
+  const cell = (lab, x, y, unit, c) => `<div class="ba-c"><span class="muted small">${lab}</span><span class="num"><span class="muted">${r0(x)}</span> → <b style="color:${c}">${r0(y)}</b>${unit}</span></div>`;
+  return `<div class="ba">${cell("Protéines", a.p, b.p, " g", "var(--prot)")}${cell("Calories", a.k, b.k, "", "var(--ink)")}${cell("Fruits/lég.", a.fv, b.fv, "", "var(--ok)")}</div>`;
+}
+function renderImp() {
+  if (IMP.loading) return `<p class="muted small">✨ Claude cherche des astuces…</p>`;
+  if (IMP.error) return `<p class="note">${esc(IMP.error)}</p><button class="btn soft sm" data-act="imp-meal">Réessayer</button>`;
+  const r = IMP.data, before = mealSub(day(), IMP.meal), fvB = day().entries.filter(e => e.meal === IMP.meal).reduce((a, e) => a + (e.fv || 0) * e.qty, 0);
+  const after = r.items.reduce((a, x) => ({ k: a.k + x.kcal, p: a.p + x.p, fv: a.fv + (x.fv || 0) }), { k: 0, p: 0, fv: 0 });
+  return `<div class="impbox"><b>✨ ${esc(r.titre)}</b>
+    ${beforeAfter({ k: before.k, p: before.p, fv: fvB }, after)}
+    ${changesHtml(r.changes)}
+    <p class="muted small">${esc(r.comment)}</p>
+    <div class="actions"><button class="btn primary sm" data-act="imp-apply">Remplacer mon repas</button><button class="btn sm" data-act="imp-save">Garder comme plat</button><button class="btn ghost sm" data-act="imp-meal">Autre idée</button><button class="btn ghost sm" data-act="imp-close">Fermer</button></div></div>`;
+}
+async function improveCurrentMeal() {
+  const m = openMealId, k = S.date, es = day().entries.filter(e => e.meal === m);
+  IMP = { meal: m, k, loading: true }; renderMealSheet();
+  try {
+    const data = await (await AI()).improveMeal(S.settings.apiKey, { items: es.map(e => ({ name: e.name, portion: (e.portion || "") + (e.qty !== 1 ? ` ×${e.qty}` : ""), kcal: r0(e.kcal * e.qty), p: r1(e.p * e.qty), g: r1(e.g * e.qty), l: r1(e.l * e.qty) })), prefs: S.settings.prefs });
+    if (IMP.meal === m && IMP.k === k) IMP = { meal: m, k, data };
+  } catch (e) { if (IMP.meal === m) IMP = { meal: m, k, error: await aiMessage(e) }; }
+  renderMealSheet();
 }
 
 function macroStack(p, g, l) {
@@ -760,7 +797,32 @@ function openDish(id, presetName) {
       <div class="field"><label for="dL">Lipides (g)</label><input type="number" id="dL" step="0.1" inputmode="decimal" value="${f ? f.l : ""}"></div>
       <div class="field"><label for="dFv">Fruits et légumes (portions)</label><input type="number" id="dFv" step="0.5" min="0" inputmode="decimal" value="${f ? f.fv || 0 : ""}" placeholder="0"></div>
     </div>
-    <div class="actions"><button class="btn primary" id="dSave">Enregistrer le plat</button>${f ? `<button class="btn ghost danger" data-act="dish-del" data-id="${esc(id)}">Supprimer</button>` : ""}</div>`));
+    <div class="actions"><button class="btn primary" id="dSave">Enregistrer le plat</button>${f ? `<button class="btn ghost danger" data-act="dish-del" data-id="${esc(id)}">Supprimer</button>` : ""}</div>
+    <div class="imp"><button class="btn soft wide" id="dImpBtn">✨ Version améliorée par Claude</button>
+      <span class="muted small">Claude garde ta recette mais propose 1 à 3 astuces pour ajouter des protéines « invisibles ».</span>
+      <div id="dImp"></div></div>`));
+  let dImp = null;
+  const dishNow = () => ({ name: $("#dName").value, portion: $("#dPortion").value, recipe: $("#dRecipe").value, servings: num($("#dServ").value, 4), kcal: num($("#dK").value), p: num($("#dP").value), g: num($("#dG").value), l: num($("#dL").value), fv: num($("#dFv").value) });
+  $("#dImpBtn").onclick = async () => {
+    const cur = dishNow(); if (!cur.name.trim()) { $("#dName").focus(); return; }
+    const out = $("#dImp"), btn = $("#dImpBtn"); btn.disabled = true; out.innerHTML = `<p class="muted small">✨ Claude cherche des astuces…</p>`;
+    try {
+      const r = dImp = await (await AI()).improveDish(S.settings.apiKey, { dish: cur, prefs: S.settings.prefs });
+      out.innerHTML = `<div class="impbox"><b>✨ ${esc(r.name)}</b>${beforeAfter({ k: cur.kcal, p: cur.p, fv: cur.fv }, { k: r.kcal, p: r.p, fv: r.fv })}${changesHtml(r.changes)}
+        <p class="muted small">${esc(r.comment)}</p>
+        <div class="actions"><button class="btn primary sm" id="dImpNew">Créer ce nouveau plat</button><button class="btn sm" id="dImpUse">Remplacer cette fiche</button></div></div>`;
+      $("#dImpNew").onclick = () => {
+        S.foods["d" + uid()] = { name: String(r.name).slice(0, 120), portion: String(r.portion).slice(0, 80), kcal: r0(r.kcal), p: r1(r.p), g: r1(r.g), l: r1(r.l), fv: r1(r.fv), recipe: String(r.recipe).slice(0, 3000), serv: num(r.servings, 4) };
+        save(); closeModal(); renderAll(); toast("Nouveau plat créé : " + r.name);
+      };
+      $("#dImpUse").onclick = () => {
+        $("#dName").value = r.name; $("#dPortion").value = r.portion; $("#dRecipe").value = r.recipe; $("#dServ").value = r.servings;
+        $("#dK").value = r0(r.kcal); $("#dP").value = r1(r.p); $("#dG").value = r1(r.g); $("#dL").value = r1(r.l); $("#dFv").value = r1(r.fv);
+        $("#dMsg").textContent = "Fiche remplacée par la version améliorée : vérifie puis enregistre."; out.innerHTML = ""; $("#dName").scrollIntoView({ block: "center" });
+      };
+    } catch (e) { out.innerHTML = `<p class="note">${esc(await aiMessage(e))}</p>`; }
+    btn.disabled = false;
+  };
   $("#dAiPhoto").onchange = e => { const x = e.target.files[0]; $("#dAiPhotoName").textContent = x ? "Photo jointe" : ""; };
   $("#dAi").onclick = async () => {
     const text = $("#dAiText").value.trim(), file = $("#dAiPhoto").files[0];
@@ -998,6 +1060,20 @@ document.addEventListener("click", e => {
       saveDay(); return renderAll();
     }
     case "open-meal": return openMeal(b.dataset.meal);
+    case "imp-meal": return improveCurrentMeal();
+    case "imp-close": IMP = {}; return renderMealSheet();
+    case "imp-apply": {
+      const dd = ensureDay(), m = IMP.meal; if (!IMP.data) return;
+      dd.entries = dd.entries.filter(e => e.meal !== m);
+      for (const x of IMP.data.items) dd.entries.push({ id: uid(), meal: m, name: String(x.name).slice(0, 120), portion: String(x.portion).slice(0, 120), qty: 1, kcal: r0(x.kcal), p: r1(x.p), g: r1(x.g), l: r1(x.l), fv: Math.max(0, r1(x.fv || 0)) });
+      IMP = {}; saveDay(); renderAll(); return toast("Repas remplacé par la version améliorée");
+    }
+    case "imp-save": {
+      const r = IMP.data; if (!r) return;
+      const t = r.items.reduce((a, x) => ({ kcal: a.kcal + x.kcal, p: a.p + x.p, g: a.g + x.g, l: a.l + x.l, fv: a.fv + (x.fv || 0) }), { kcal: 0, p: 0, g: 0, l: 0, fv: 0 });
+      S.foods["d" + uid()] = { name: String(r.titre).slice(0, 120), portion: "1 repas", kcal: r0(t.kcal), p: r1(t.p), g: r1(t.g), l: r1(t.l), fv: r1(t.fv), serv: 1, recipe: r.items.map(x => `${x.name} (${x.portion})`).join(", ").slice(0, 3000) };
+      save(); renderAll(); return toast("Enregistré dans Mes plats");
+    }
     case "del-entry": { const dd = ensureDay(); dd.entries = dd.entries.filter(x => x.id !== b.dataset.id); saveDay(); return renderAll(); }
     case "fv": { const dd = ensureDay(); const cur = totals(dd).fv; dd.fvAdj = r1((dd.fvAdj || 0) + Math.max(num(b.dataset.d), -cur)); saveDay(); renderFv(); return renderWeek(); }
     case "fv-help": fvHelp = !fvHelp; return renderFv();

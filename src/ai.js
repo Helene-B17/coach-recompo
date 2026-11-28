@@ -164,6 +164,34 @@ ${FV_RULE}.`;
   return ask(apiKey, prompt, schema, { signal });
 }
 
+const Change = z.object({ type: z.enum(["ajout", "remplacement"]), avant: z.string(), apres: z.string(), pourquoi: z.string(), gainP: z.number() });
+const ImproveMealSchema = z.object({ titre: z.string(), changes: z.array(Change), items: z.array(Item), comment: z.string() });
+const ImproveDishSchema = z.object({ name: z.string(), portion: z.string(), servings: z.number(), recipe: z.string(), kcal: z.number(), p: z.number(), g: z.number(), l: z.number(), fv: z.number(), changes: z.array(Change), comment: z.string() });
+const IMPROVE_RULES = `Propose une version AMÉLIORÉE qui reste le même repas : on doit le reconnaître et avoir envie de le manger.
+- 1 à 3 changements maximum, simples, avec des produits de supermarché français.
+- Priorité aux protéines "invisibles" : graines de courge ou de chanvre, fromage blanc ou skyr dans une sauce, whey neutre ou chocolat dans le lait, pain complet ou aux céréales à la place du pain blanc, pâtes aux lentilles ou pois chiches, parmesan, seitan, lait ou yaourt à la place de l'eau ou de la crème, etc. Ensuite fibres et fruits/légumes.
+- Jamais de soja. Respecte les goûts et contraintes indiqués.
+- Les calories peuvent rester proches ou baisser un peu, mais n'explosent pas.
+Pour chaque changement : type ("ajout" ou "remplacement"), avant (ce qui est remplacé, ou "" pour un ajout), apres (le nouvel ingrédient avec sa quantité), pourquoi (une phrase courte), gainP (protéines gagnées en g, arrondi).`;
+
+export async function improveMeal(apiKey, { items, prefs, signal }) {
+  const prompt = `Tu es diététicien. Voici un repas que j'ai noté :
+${items.map(x => `- ${x.name} (${x.portion || "1 portion"}) : ${x.kcal} kcal, P ${x.p} g, G ${x.g} g, L ${x.l} g`).join("\n")}
+${IMPROVE_RULES}
+titre : nom court du repas amélioré. items : la liste COMPLÈTE des aliments du repas amélioré (ceux qui ne changent pas + les nouveaux), avec name, portion, kcal, p, g, l, fv (portions de fruits et légumes au sens du PNNS, 0 si aucun).
+comment : une phrase encourageante en français.
+${profileLine(prefs)}`;
+  return ask(apiKey, prompt, ImproveMealSchema, { effort: "medium", signal });
+}
+
+export async function improveDish(apiKey, { dish, prefs, signal }) {
+  const prompt = `Tu es diététicien. Voici la fiche d'un de mes plats maison : ${JSON.stringify(dish)}
+${IMPROVE_RULES}
+Rends la fiche du plat amélioré : name (même nom avec une petite mention, ex. "Quiche poireaux-saumon +protéines"), portion, servings, recipe (liste complète des ingrédients avec quantités, séparés par des virgules), kcal, p, g, l, fv (portions de fruits et légumes au sens du PNNS) pour UNE portion, changes, et comment : une phrase en français.
+${profileLine(prefs)}`;
+  return ask(apiKey, prompt, ImproveDishSchema, { effort: "medium", signal });
+}
+
 export async function testKey(apiKey) {
   await ask(apiKey, "Réponds avec ok = true.", z.object({ ok: z.boolean() }));
   return true;

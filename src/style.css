@@ -356,3 +356,15 @@ nav.tabs button { font-size: .7rem }
 .tile { position: relative }
 .tile .tchev { position: absolute; top: 6px; right: 8px; font-size: .6rem; color: var(--muted) }
 .aqsum { padding: 10px 12px; border-radius: 12px; background: var(--accent-soft) }
+
+/* ---- improved version ---- */
+.imp { display: grid; gap: 6px; padding-top: 4px }
+.impbox { display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--prot) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--prot) 30%, var(--line)) }
+.ba { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px }
+.ba-c { display: grid; gap: 1px; padding: 8px; border-radius: 10px; background: var(--surface); text-align: center }
+.chg { display: grid; gap: 8px }
+.chg-i { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start }
+.chg-t { font-size: .7rem; font-weight: 700; padding: 3px 8px; border-radius: 99px; white-space: nowrap }
+.chg-t.ajout { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok) }
+.chg-t.remplacement { background: var(--accent-soft); color: var(--accent) }
+.gain { color: var(--prot); font-weight: 700; font-size: .85rem; white-space: nowrap }
