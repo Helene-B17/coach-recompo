@@ -922,13 +922,16 @@ function renderPickQty() {
   const f = P.f, U = P.ml ? "ml" : "g", k = P.g0 ? P.amt / P.g0 : P.amt;
   const tot = `<b>${r0(f.kcal * k)} kcal</b> · <span style="color:var(--prot);font-weight:700">${fr(r1(f.p * k))} g protéines</span> <span class="muted small">G ${fr(r1(f.g * k))} · L ${fr(r1(f.l * k))}</span>`;
   const near = v => Math.abs(P.amt - v) < 0.5;
+  // foods counted by the piece ("1 tranche (35 g)", "1 œuf (50 g)"): offer 1, 2, 3 pieces
+  const pu = !P.ml && P.g0 ? [parseUnit(f.portion), ...(f.units || [])].find(u => u && u.g > 0 && !/^(portion|bol|verre|part)$/i.test(u.n)) : null;
   el.innerHTML = `<div class="iq">
     <button class="linkbtn" data-act="pick-back">← Retour à la liste</button>
     <b class="iq-n">${esc(f.name)}</b>
     <span class="muted small">${P.g0 ? `${r0(f.kcal / P.g0 * 100)} kcal / 100 ${U} · portion ${esc(f.portion)}` : esc(f.portion)}</span>
     ${P.g0 ? `<div class="iq-row"><input type="number" id="pkQ" class="num" value="${r0(P.amt)}" min="0" step="${P.ml ? 10 : 5}" inputmode="decimal" aria-label="Quantité"><button class="unit-t" data-act="pick-unit" aria-label="Changer l'unité, actuellement ${P.ml ? "millilitres" : "grammes"}">${U} ⇄</button></div>
       <div class="chips">${P.ml ? [[150, "petit verre"], [200, "verre"], [250, "grand verre"], [300, "bol"]].map(([v, l]) => `<button class="chip sm" data-act="pick-set" data-v="${v}" aria-pressed="${near(v)}">${l} ${v} ml</button>`).join("") : ""}
-        <button class="chip sm" data-act="pick-set" data-v="${P.g0}" aria-pressed="${near(P.g0)}">1 portion (${r0(P.g0)} ${U})</button></div>
+        ${pu ? [1, 2, 3].map(n => `<button class="chip sm" data-act="pick-set" data-v="${n * pu.g}" aria-pressed="${near(n * pu.g)}">${n} ${esc(n > 1 ? plural(pu.n) : pu.n)} (${r0(n * pu.g)} ${U})</button>`).join("")
+          : `<button class="chip sm" data-act="pick-set" data-v="${P.g0}" aria-pressed="${near(P.g0)}">1 portion (${r0(P.g0)} ${U})</button>`}</div>
       ${P.pack ? `<div class="ms-fr"><span class="muted small">Part du ${P.ml ? "contenant" : "paquet"} (${fr(P.pack)} ${U})</span><div class="chips">${FRACS.map(([fx, l]) => `<button class="chip sm" data-act="pick-set" data-v="${P.pack * fx}" aria-pressed="${near(P.pack * fx)}">${l}</button>`).join("")}<button class="linkbtn small" data-act="pick-pack" aria-label="Changer la taille du contenant">✎</button></div></div>` : ""}
       ${P.packOpen ? `<div class="ms-pack"><span class="muted small">Le ${P.ml ? "contenant" : "paquet"} entier fait</span><input type="number" id="pkPack" class="num" min="0" inputmode="numeric" placeholder="${P.ml ? 1000 : 400}" value="${P.pack || ""}"><span class="muted small">${U}</span></div>`
         : P.pack ? "" : `<button class="linkbtn small" data-act="pick-pack">Compter en part du ${P.ml ? "contenant (brique, bouteille…)" : "paquet"}</button>`}`
@@ -968,6 +971,7 @@ function parseUnit(portion) {
   else if (count > 1) n = n.replace(/aux$/, "au").replace(/([^s])s$/, "$1");
   return g > 0 ? { n: n.slice(0, 30), g: r1(g) } : null;
 }
+const plural = n => /[sxz]$/.test(n) ? n : n.replace(/eau$/, "eaux") + (/eaux$/.test(n.replace(/eau$/, "eaux")) ? "" : "s");
 function unitsOf(f) {
   const out = [], seen = new Set();
   for (const u of [parseUnit(f.portion), ...(f.units || [])]) if (u && u.g > 0 && !seen.has(u.n)) { seen.add(u.n); out.push(u); }

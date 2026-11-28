@@ -205,6 +205,7 @@ FOODS.push(
   G("nouilles", "Nouilles de riz (crues)", "60 g", 60, 360, 6, 80, 1, "fec"),
   G("paindemie", "Pain de mie", "1 tranche (25 g)", 25, 270, 8.5, 48, 4.5, "fec"),
   G("paindemiec", "Pain de mie complet", "1 tranche (25 g)", 25, 255, 10, 42, 4.5, "fec"),
+  G("paincer", "Pain aux céréales", "1 tranche (35 g)", 35, 270, 10, 45, 5, "fec"),
   G("wrap", "Wrap / tortilla de blé", "1 (60 g)", 60, 300, 8.5, 50, 7, "fec"),
   G("pbrisee", "Pâte brisée", "1 rouleau (230 g)", 230, 410, 6, 45, 23, "fec"),
   G("pfeuilletee", "Pâte feuilletée", "1 rouleau (230 g)", 230, 400, 5.5, 38, 25, "fec"),
