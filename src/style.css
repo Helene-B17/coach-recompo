@@ -421,3 +421,13 @@ details.ai-box[open] summary::after { content: " ▴" }
 .boost .impbox { background: transparent; border: 0; padding: 0 }
 .dfoot { position: sticky; bottom: -20px; margin: 4px -16px -20px; padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; justify-content: space-between; z-index: 2 }
 .dfoot .btn.primary { flex: 1 1 auto; padding: 12px }
+
+/* ---- dish photos ---- */
+.dish-row { grid-template-columns: 52px 1fr 40px }
+.dthumb { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; background: var(--sunk); display: grid; place-items: center; font-size: 1.4rem }
+.dphoto { position: relative }
+.dphoto img { aspect-ratio: 2 / 1 !important }
+.dphoto img, .dbanner { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; display: block }
+.dphoto-b { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px }
+.dphoto-b .btn { background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(4px) }
+.dphoto-add { display: block; text-align: center; padding: 14px; border: 1.5px dashed var(--line); border-radius: 14px; color: var(--accent); font-weight: 600; cursor: pointer }

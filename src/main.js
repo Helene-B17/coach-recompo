@@ -652,7 +652,8 @@ function renderDishes() {
   list.sort(DS.sort === "az" ? (a, b) => a.f.name.localeCompare(b.f.name) : DS.sort === "prot" ? (a, b) => b.f.p - a.f.p : (a, b) => b.n - a.n || a.f.name.localeCompare(b.f.name));
   $$("#dishFilter .chip").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.df === DS.f)));
   const total = Object.keys(S.foods).length;
-  $("#dishList").innerHTML = list.length ? list.map(({ id, f, n, prod }) => `<div class="drow" data-act="edit-dish" data-id="${esc(id)}" role="button" tabindex="0">
+  $("#dishList").innerHTML = list.length ? list.map(({ id, f, n, prod }) => `<div class="drow dish-row" data-act="edit-dish" data-id="${esc(id)}" role="button" tabindex="0">
+      ${f.photo ? `<img class="dthumb" src="${f.photo}" alt="">` : `<span class="dthumb">${prod ? "🏷️" : "🍽️"}</span>`}
       <span class="dtx"><b>${esc(f.name)}</b><span class="muted small">${esc(f.portion)}${prod ? " · produit" : ""}${n ? ` · ${n} fois` : ""}</span>
         <span class="small num"><b>${r0(f.kcal)} kcal</b> · <span style="color:var(--prot);font-weight:700">${r0(f.p)} g protéines</span></span></span>
       <button class="plus" data-act="dish-to-meal" data-id="${esc(id)}" aria-label="Ajouter ${esc(f.name)} à un repas">+</button>
@@ -662,7 +663,7 @@ function renderDishes() {
 function openDishToMeal(id) {
   const f = S.foods[id]; if (!f) return;
   const dm = defaultMeal();
-  openModal(sheet("Ajouter · " + f.name, `
+  openModal(sheet("Ajouter · " + f.name, `${f.photo ? `<img class="dbanner" src="${f.photo}" alt="">` : ""}
     <p class="muted small num">${esc(f.portion)} · ${r0(f.kcal)} kcal · ${r0(f.p)} g protéines</p>
     <div class="field"><label>Quantité</label><div class="chips" id="dmQty">${[0.5, 1, 1.5, 2].map(q => `<button class="chip num" data-q="${q}" aria-pressed="${q === 1}">×${q}</button>`).join("")}</div></div>
     <div class="field"><label>Repas</label><div class="mealpick">${MEALS.map(([m, label]) => `<button class="btn ${m === dm ? "primary" : ""}" data-act="dish-add" data-id="${esc(id)}" data-meal="${m}">${MEAL_ICON[m]} ${label}</button>`).join("")}</div></div>
@@ -792,8 +793,19 @@ function dishVals() { return DD.ings.length ? per(ingTotal(DD.ings), Math.max(1,
 function openDish(id, presetName) {
   const f = id ? S.foods[id] : null;
   DD = { id, name: f?.name || presetName || "", portion: f?.portion || "", serv: f?.serv || 1, ings: clone(f?.ings || []),
-    manual: { kcal: f?.kcal || 0, p: f?.p || 0, g: f?.g || 0, l: f?.l || 0, fv: f?.fv || 0 }, ean: f?.ean || "", recipe: f?.recipe || "", msg: "", imp: null, aiOpen: !f };
+    manual: { kcal: f?.kcal || 0, p: f?.p || 0, g: f?.g || 0, l: f?.l || 0, fv: f?.fv || 0 }, ean: f?.ean || "", recipe: f?.recipe || "", photo: f?.photo || "", msg: "", imp: null, aiOpen: !f };
   showDish();
+}
+// photo → small JPEG (max 480 px) so it fits in the phone's local storage and in backups
+async function dishThumb(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+    const k = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.72);
+  } finally { URL.revokeObjectURL(url); }
 }
 function showDish() {
   openModal(sheet(DD.id ? "Modifier le plat" : "Nouveau plat", `<div id="dishEd" class="dished"></div>`));
@@ -817,6 +829,8 @@ function renderDishEd() {
       <div class="row"><label class="btn sm" for="dAiPhoto">📷 Photo</label><input type="file" id="dAiPhoto" accept="image/*" hidden><span class="note" id="dAiPhotoName" style="flex:1 1 80px"></span><button class="btn primary sm" data-act="dd-ai">${hasIngs ? "Appliquer" : "Créer la liste"}</button></div>
     </details>`;
   el.innerHTML = `
+    <div class="dphoto">${DD.photo ? `<img src="${DD.photo}" alt="Photo du plat"><div class="dphoto-b"><label class="btn sm" for="dPhoto">Changer</label><button class="btn sm" data-act="dd-photo-del">Retirer</button></div>`
+      : `<label class="dphoto-add" for="dPhoto">📷 Ajouter une photo</label>`}<input type="file" id="dPhoto" accept="image/*" hidden></div>
     <input type="text" id="dName" class="dname" value="${esc(DD.name)}" placeholder="Nom du plat" aria-label="Nom du plat">
     <div class="ds-top">
       <div class="field"><label for="dPortion">Nom d'une part <span class="muted">(facultatif)</span></label><input type="text" id="dPortion" value="${esc(DD.portion)}" placeholder="${isProduct ? "1 pot (125 g)" : `1 part (1/${DD.serv})`}"></div>
@@ -845,6 +859,10 @@ function renderDishEd() {
   $("#dPortion").oninput = e => { DD.portion = e.target.value; };
   $$("#dishEd [data-mk]").forEach(inp => inp.oninput = () => { DD.manual[inp.dataset.mk] = Math.max(0, num(inp.value)); renderDishSum(); });
   $$("#dishEd [data-ing]").forEach(inp => inp.oninput = () => { DD.ings[num(inp.dataset.ing)].amount = Math.max(0, num(inp.value)); renderDishSum(); });
+  $("#dPhoto").onchange = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    try { DD.photo = await dishThumb(file); renderDishEd(); } catch { toast("Impossible de lire cette photo."); }
+  };
   const ph = $("#dAiPhoto"); if (ph) ph.onchange = e => { $("#dAiPhotoName").textContent = e.target.files[0] ? "Photo jointe" : ""; };
   const det = $("#dishEd details.ai-edit"); if (det && hasIngs) det.ontoggle = () => { DD.aiOpen = det.open; };
   renderDishSum();
@@ -885,7 +903,7 @@ async function dishImprove() {
 function dishRecord(src) {
   const ings = src.ings, serv = Math.max(1, src.serv), v = ings.length ? per(ingTotal(ings), serv) : src.manual;
   return { name: src.name.trim().slice(0, 120), portion: (src.portion || "").trim().slice(0, 80) || (src.ean ? "1 portion" : `1 part (1/${serv})`), serv, ings,
-    kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), fv: r1(v.fv), recipe: ings.length ? ingsForClaude(ings).slice(0, 3000) : src.recipe };
+    kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), fv: r1(v.fv), recipe: ings.length ? ingsForClaude(ings).slice(0, 3000) : src.recipe, photo: src.photo || undefined };
 }
 function saveDish() {
   if (!DD.name.trim()) { $("#dName").focus(); return; }
@@ -1182,6 +1200,7 @@ document.addEventListener("click", e => {
     case "est-clear": estItems = []; $("#estOut").innerHTML = ""; return;
     case "est-add": { const m = $("#mealSel").value; estItems.forEach(x => addEntry(m, x)); estItems = []; $("#estOut").innerHTML = ""; $("#mealText").value = ""; $("#mealPhoto").value = ""; $("#photoName").textContent = ""; return toast("Ajouté à ta journée"); }
     case "edit-dish": return openDish(b.dataset.id);
+    case "dd-photo-del": DD.photo = ""; return renderDishEd();
     case "dd-serv": DD.serv = Math.max(1, Math.min(50, DD.serv + num(b.dataset.d))); return renderDishEd();
     case "dd-del-ing": DD.ings.splice(num(b.dataset.i), 1); return renderDishEd();
     case "dd-add-ing": return openIngPicker();
