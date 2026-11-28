@@ -36,6 +36,7 @@
       <div class="card banner" id="backupBanner" hidden></div>
       <div class="card recap" id="weekRecap" hidden></div>
       <div class="card pn-alert" id="pnAlert" hidden></div>
+      <div class="card nudge" id="mealNudge" hidden></div>
       <div class="card" id="sum"></div>
       <div class="card meals" id="meals"></div>
       <div class="card" id="water"></div>
@@ -71,12 +72,15 @@
         <div class="card-h"><h2>Mini-séances<button class="help-q" data-act="help" data-h="sess" aria-label="Explication">?</button></h2><span class="muted small">2 à 10 min, avec minuteur</span></div>
         <div class="chips" id="sessFilter">
           <button class="chip" data-f="all" aria-pressed="true">Toutes</button>
+          <button class="chip" data-f="fav" aria-pressed="false">⭐ Favorites</button>
           <button class="chip" data-f="muscle" aria-pressed="false">Renfo</button>
           <button class="chip" data-f="cardio" aria-pressed="false">Cardio</button>
+          <button class="chip" data-f="gear" aria-pressed="false">Avec matériel</button>
           <button class="chip" data-f="short" aria-pressed="false">≤ 3 min</button>
         </div>
         <div class="sessions" id="sessions"></div>
       </div>
+      <div class="card" id="exLib"></div>
       <div class="card">
         <h2>Astuces pour flemmardes</h2>
         <ul class="tips">

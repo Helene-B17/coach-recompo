@@ -1,5 +1,5 @@
 import "./style.css";
-import { STARTER_DISHES, FOODS, CATS, MEALS, IDEAS, ACTS, INTENSITY, EX, SESSIONS, sessSec, isRest, DEFAULTS, SEASON } from "./data.js";
+import { STARTER_DISHES, FOODS, CATS, MEALS, IDEAS, ACTS, INTENSITY, EX, SESSIONS, sessSec, isRest, DEFAULTS, SEASON, EQUIP } from "./data.js";
 // Claude SDK is loaded on first use so the app opens fast.
 let aiMod = null;
 const AI = () => {
@@ -273,6 +273,7 @@ const HELP = {
   suggest: "Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.",
   sess: "Touche une séance pour voir chaque exercice expliqué. Le minuteur affiche aussi la consigne pendant l'effort et bipe à chaque changement.",
   mweek: "Les minutes de toutes tes activités (marche, vélo, renfo, ménage…), jour par jour. L'OMS conseille au moins 150 minutes d'activité modérée par semaine. Les barres pleines (vertes) atteignent ton objectif du jour.",
+  exlib: "Tous les exercices de l'app, rangés selon le matériel : sans matériel, cardio, assise (discret, au bureau), haltères de 2 kg, élastique jaune (résistance légère), kettlebells de 6, 8 et 12 kg, sangles de suspension fixées en haut d'une porte. Touche un exercice pour voir comment le faire, le poids conseillé et les mini-séances qui l'utilisent.",
   pantry: "Ce que tu as déjà chez toi, rangé par endroit (frigo, placard, épices…). <b>＋ Ajouter un ingrédient</b> : cherche-le comme pour un plat (« Dans mes plats » montre les ingrédients de tes recettes) ou scanne son code-barre ; le rangement est deviné. <b>📝 Remplir avec Claude</b> : écris tes produits en vrac ou prends en photo ton frigo, Claude fait la liste. Touche un produit pour le renommer, le ranger ailleurs, noter une <b>date limite</b> (l'Assiette te prévient 2 jours avant) ou le marquer <b>🔸 bientôt fini</b> (il passe dans la liste de courses). Dans le Menu, la <b>liste de courses</b> surligne en vert ce que tu as déjà, et ce que tu coches entre dans ton garde-manger. <b>🍳 Que cuisiner ?</b> (ici ou dans Menu) classe tes plats selon ce que tu as ; dans Mes plats, chaque plat indique s'il te manque des ingrédients, et le tri « Faisables » les range.",
   base: "Les aliments simples qu'on retrouve en ajoutant un repas, rangés par catégorie. Touche un aliment pour corriger ses valeurs, sa portion ou la taille de son paquet, ou pour le masquer.",
   dishes: "Tes recettes : des assemblages d'aliments de base. Touche un plat pour le modifier, ou « + » pour l'ajouter à un repas.",
@@ -306,7 +307,7 @@ const HELP = {
     <p>3. Envoie-toi le fichier (Drive, mail…), puis choisis-le ici. L'app le lit elle-même : <b>aucun token</b> utilisé.</p>
     <p>Une recette qui porte le même nom qu'un de tes plats le remplace, si tu la coches.</p>`,
   menu: "Prévois tes plats sur les 7 prochains jours avec ＋ (choisis le nombre de parts). Le jour venu, ils apparaissent sur l'Assiette : un toucher les ajoute au repas. 🛒 Liste de courses additionne les ingrédients des plats prévus (selon les parts), rangés par rayon ; coche au fur et à mesure, copie ou partage la liste.",
-  rem: "Une app installée depuis un site ne peut pas sonner seule à heure fixe. Les rappels passent donc par <b>Google Agenda</b> : choisis l'heure, touche 📅 Agenda, puis <b>Enregistrer</b>. L'événement se répète (tous les jours ou certains jours) et Agenda t'envoie la notification. Astuce : dans l'événement, règle la notification sur « au moment de l'événement ». Pour arrêter, supprime l'événement dans Agenda (« tous les événements »).",
+  rem: "<b>Dans l'app</b> : à l'heure choisie pour un repas, si ce repas n'est pas encore noté, un rappel s'affiche en haut de l'Assiette (rien si tu l'as déjà noté, ou si tu touches « Je n'en ai pas pris »). <b>Sur le téléphone</b> : une app installée depuis un site ne peut pas sonner seule à heure fixe ni vérifier tes repas quand elle est fermée. Le bouton 📅 Agenda crée un événement Google Agenda qui sonne <b>à chaque fois</b>, même si le repas est déjà noté : utile surtout pour le renfo et la pesée.",
   rec: "Ouvre un site, choisis une recette, puis <b>Partager → Recompo</b> (ou copie son lien ici). L'app lit la page, Claude prépare le plat avec ses ingrédients : tu vérifies, puis tu enregistres.<br><br>Recompo n'apparaît pas dans Partager ? Il faut l'app <b>installée</b> depuis Chrome (menu ⋮ → <b>Installer l'application</b>, pas « Ajouter un raccourci »). Si elle était déjà installée, désinstalle-la puis réinstalle-la : Android ne découvre le partage qu'à l'installation. Tes données restent dans Chrome, mais fais une sauvegarde avant, par sécurité.",
   baseai: "Écris l'aliment et la portion (« 1 pot de skyr Siggi's 140 g », « 100 g de pois chiches cuits »), Claude donne les valeurs.",
   imp: "Claude garde ton repas mais propose 1 à 3 astuces pour ajouter des protéines « invisibles ».",
@@ -632,8 +633,9 @@ function renderMove() {
     </div>
     <button class="btn primary wide" data-act="log-open">+ Enregistrer une activité</button>
     <div class="favs"><div class="card-h"><b>⭐ Mes favoris</b>${favs().length ? `<button class="linkbtn" data-act="fav-manage">Gérer</button>` : ""}</div>
-      ${favs().length ? `<div class="chips">${favs().map(f => `<button class="chip fav" data-act="fav-log" data-id="${f.id}">${actIcon(f)} ${esc(favLabel(f))} · ${f.min} min</button>`).join("")}</div><span class="muted small">Un toucher l'ajoute à ta journée.</span>`
-        : `<span class="muted small">Coche « ⭐ Favori » quand tu enregistres une activité : elle apparaîtra ici pour l'ajouter en un toucher.</span>`}</div>
+      ${sessFavs().length ? `<div class="chips">${SESSIONS.filter(x => isSessFav(x.id)).map(x => `<button class="chip fav" data-act="sess-open" data-id="${x.id}">▶ ${esc(x.name)} · ${Math.max(1, Math.round(sessSec(x) / 60))} min</button>`).join("")}</div>` : ""}
+      ${favs().length ? `<div class="chips">${favs().map(f => `<button class="chip fav" data-act="fav-log" data-id="${f.id}">${actIcon(f)} ${esc(favLabel(f))} · ${f.min} min</button>`).join("")}</div><span class="muted small">▶ ouvre une séance ; une activité s'ajoute à ta journée en un toucher.</span>`
+        : `<span class="muted small">Coche « ⭐ Favori » quand tu enregistres une activité, ou touche ☆ sur une mini-séance : elle apparaîtra ici.</span>`}</div>
     ${d.acts.length ? `<div class="alist">${d.acts.map(a => `<div class="arow" data-act="act-edit" data-id="${a.id}" role="button" tabindex="0">
         <span class="mic" aria-hidden="true">${actIcon(a)}</span>
         <span class="mtx"><b>${esc(a.name)}</b>${a.detail ? `<span class="muted small">${esc(a.detail)}</span>` : ""}<span class="muted small num">${a.min} min · ${a.kcal} kcal${isRenfo(a) ? ` · <span class="tag muscle">renfo</span>` : ""}</span></span>
@@ -642,7 +644,7 @@ function renderMove() {
     <p class="muted small">${tg.sport ? `Ces calories s'ajoutent à ton objectif du jour (${S.settings.actShare} % comptés) : +${tg.bonus.kcal} kcal sur l'Assiette.` : "Ton sport n'augmente pas ton objectif du jour (réglage dans Profil)."}</p>`;
 
   $("#challenge").innerHTML = `
-    <span class="label">Défi du moment · ${Math.max(1, Math.round(sessSec(s) / 60))} min</span>
+    <div class="ch-h"><span class="label">Défi du moment · ${Math.max(1, Math.round(sessSec(s) / 60))} min</span>${favStar(s.id)}</div>
     <h2>${esc(s.name)}</h2>
     <span>${esc(s.when)} · ${esc(s.target)}</span>
     <span class="muted small">${esc(exNames(s).join(" · "))}</span>
@@ -663,14 +665,59 @@ function renderMove() {
     <p class="muted small">${wtot >= 150 ? "Repère de 150 minutes atteint cette semaine 🎉 Tout ce qui vient en plus est du bonus." : `Encore <b>${150 - wtot} min</b> pour le repère de 150 min par semaine${left ? `, soit environ ${Math.ceil((150 - wtot) / left)} min par jour d'ici dimanche` : ""}. La ligne pointillée : ton objectif de ${goal} min par jour.`}</p>`;
 
   const f = S.sessFilter;
-  $("#sessions").innerHTML = SESSIONS.filter(x => f === "all" || (f === "short" ? sessSec(x) <= 180 : x.type === f)).map(x => `<div class="sess" data-act="sess-open" data-id="${x.id}" role="button" tabindex="0">
-      <div class="meta"><span class="tag ${x.type}">${x.type === "muscle" ? "renfo" : "cardio"}</span><span class="tag num">${Math.max(1, Math.round(sessSec(x) / 60))} min</span></div>
+  const shown = SESSIONS.filter(x => f === "all" || (f === "short" ? sessSec(x) <= 180 : f === "fav" ? isSessFav(x.id) : f === "gear" ? sessGear(x) : x.type === f)).sort((a, b) => isSessFav(b.id) - isSessFav(a.id));
+  $("#sessions").innerHTML = (shown.length ? "" : `<p class="muted small">${f === "fav" ? "Pas encore de favori : touche ☆ sur une mini-séance ou sur le défi du moment." : "Aucune séance."}</p>`) + shown.map(x => `<div class="sess" data-act="sess-open" data-id="${x.id}" role="button" tabindex="0">
+      <div class="meta"><span class="tag ${x.type}">${x.type === "muscle" ? "renfo" : "cardio"}</span><span class="tag num">${Math.max(1, Math.round(sessSec(x) / 60))} min</span>${sessGear(x) ? `<span class="tag">matériel</span>` : ""}${favStar(x.id)}</div>
       <h3>${esc(x.name)}</h3><span class="small">${esc(x.target)}</span><span class="muted small">${esc(x.when)}</span>
       <span class="muted small">${esc(exNames(x).join(" · "))}</span>
       <div class="actions"><button class="btn primary sm" data-act="start" data-id="${x.id}">Lancer</button><button class="btn sm" data-act="sess-open" data-id="${x.id}">Voir les exercices</button></div>
     </div>`).join("");
   $$("#sessFilter .chip").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.f === f)));
+  renderExLib();
 }
+
+
+/* ---------- exercise library by equipment + favourite sessions ---------- */
+const sessFavs = () => S.settings.sessFav || [];
+const isSessFav = id => sessFavs().includes(id);
+const sessGear = x => x.steps.some(([k]) => ["halteres", "elastique", "kb", "sangles"].includes(EX[k]?.eq));
+const favStar = id => `<button class="sess-fav" data-act="sess-fav" data-id="${id}" aria-pressed="${isSessFav(id)}" aria-label="${isSessFav(id) ? "Retirer des favoris" : "Mettre en favori"}">${isSessFav(id) ? "★" : "☆"}</button>`;
+const exLoad = k => EX[k]?.load ? `<span class="ex-load">🎒 ${esc(EX[k].load)}</span>` : "";
+const LIBS = { eq: "corps", open: null };
+function renderExLib() {
+  const el = $("#exLib"); if (!el) return;
+  const seen = new Set(), list = Object.entries(EX).filter(([k, x]) => {
+    if (x.rest || x.eq !== LIBS.eq) return false;
+    const n = x.name.replace(/, (gauche|droit|côté gauche|côté droit)$/, ""); if (seen.has(n)) return false; seen.add(n); return true; });
+  const inSess = k => SESSIONS.filter(x => x.steps.some(st => st[0] === k));
+  el.innerHTML = `<div class="card-h"><h2>Exercices par matériel${helpQ("exlib")}</h2></div>
+    <div class="chips lib-eq">${EQUIP.map(([e, i, l]) => `<button class="chip" data-act="lib-eq" data-eq="${e}" aria-pressed="${LIBS.eq === e}">${i} ${esc(l)}</button>`).join("")}</div>
+    <div class="exlib">${list.map(([k, x]) => { const n = x.name.replace(/, (gauche|droit|côté gauche|côté droit)$/, ""), ss = inSess(k);
+      return `<details class="exd" ${LIBS.open === k ? "open" : ""} data-k="${k}"><summary><span><b>${esc(n)}</b><span class="muted small">${esc(x.z || "")}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
+        ${exLoad(k)}<p class="small">${esc(x.how)}</p>${x.tip ? `<p class="muted small">💡 ${esc(x.tip)}</p>` : ""}
+        <p class="muted small">10 à 15 répétitions lentes, 2 ou 3 séries avec 1 minute de pause${x.eq === "cardio" ? " ; en cardio : 30 secondes d'effort, 15 de récupération" : ""}.</p>
+        ${ss.length ? `<div class="chips">${ss.map(z => `<button class="chip sm" data-act="sess-open" data-id="${z.id}">▶ ${esc(z.name)}</button>`).join("")}</div>` : ""}</details>`; }).join("")}</div>`;
+  el.ontoggle = null;
+  $$("#exLib details").forEach(d => d.addEventListener("toggle", () => { if (d.open) LIBS.open = d.dataset.k; else if (LIBS.open === d.dataset.k) LIBS.open = null; }));
+}
+
+/* ---------- meal reminder inside the app: only when the meal is still empty after its time ---------- */
+const NUDGE_MEALS = [["pdj", "08:30"], ["dej", "13:30"], ["diner", "20:30"]];
+function mealsMissing() {
+  if (S.date !== TODAY()) return [];
+  const d = day(), now = new Date(), hm = now.getHours() * 60 + now.getMinutes(), t = S.settings.remTimes || {};
+  return NUDGE_MEALS.filter(([m, def]) => { const [h, mi] = (t[m] || def).split(":").map(Number);
+    return hm >= h * 60 + mi && !(d.entries || []).some(e => e.meal === m) && !(d.skip || {})[m]; }).map(x => x[0]);
+}
+function renderMealNudge() {
+  const el = $("#mealNudge"); if (!el) return;
+  const miss = mealsMissing(); el.hidden = !miss.length; if (el.hidden) return;
+  const m = miss[miss.length - 1];
+  el.innerHTML = `<div class="nudge-r"><span class="nudge-i" aria-hidden="true">${MEAL_ICON[m]}</span><span><b>Ton ${esc(mealLabel(m).toLowerCase())} n'est pas encore noté</b>${miss.length > 1 ? `<span class="muted small">Aussi : ${miss.slice(0, -1).map(x => esc(mealLabel(x).toLowerCase())).join(", ")}</span>` : ""}</span></div>
+    <div class="row" style="gap:8px"><button class="btn primary sm" data-act="nudge-add" data-meal="${m}">＋ Le noter</button><button class="btn sm" data-act="nudge-skip" data-meal="${m}">Je n'en ai pas pris</button></div>`;
+}
+setInterval(() => { if (!document.hidden) renderMealNudge(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) renderMealNudge(); });
 
 /* ---------- session detail ---------- */
 function openSession(id) {
@@ -682,8 +729,8 @@ function openSession(id) {
     <p><b>${esc(s.target)}</b> · <span class="muted">${esc(s.when)}</span></p>
     <div class="flowline">${flow}</div>
     <p class="muted small">Pendant chaque exercice, fais autant de répétitions que tu peux <b>lentement et proprement</b>, en général 10 à 15. Le minuteur bipe à chaque changement.</p>
-    <div class="exlist">${keys.map((k, i) => `<div class="ex"><span class="exn">${i + 1}</span><div><b>${esc(EX[k].name)}</b><p class="small">${esc(EX[k].how)}</p>${EX[k].tip ? `<p class="muted small">💡 ${esc(EX[k].tip)}</p>` : ""}</div></div>`).join("")}</div>
-    <div class="actions"><button class="btn primary" data-act="start" data-id="${s.id}">Lancer le minuteur</button><button class="btn" data-act="done-sess" data-id="${s.id}">Déjà fait ✓</button></div>`));
+    <div class="exlist">${keys.map((k, i) => `<div class="ex"><span class="exn">${i + 1}</span><div><b>${esc(EX[k].name)}</b>${exLoad(k)}<p class="small">${esc(EX[k].how)}</p>${EX[k].tip ? `<p class="muted small">💡 ${esc(EX[k].tip)}</p>` : ""}</div></div>`).join("")}</div>
+    <div class="actions"><button class="btn primary" data-act="start" data-id="${s.id}">Lancer le minuteur</button><button class="btn" data-act="done-sess" data-id="${s.id}">Déjà fait ✓</button><button class="btn ghost" data-act="sess-fav" data-id="${s.id}">${isSessFav(s.id) ? "★ En favori" : "☆ Favori"}</button></div>`));
 }
 
 /* ---------- log / edit an activity ---------- */
@@ -1694,7 +1741,7 @@ function openBase(id) {
     save(); closeModal(); renderAll(); toast("Aliment enregistré");
   };
 }
-function renderAll() { renderPnAlert(); renderHeader(); renderDishes(); renderBase(); renderBanner(); renderRecap(); renderSum(); renderIdeas(); renderMeals(); renderMealSheet(); renderMove(); renderWeek(); renderProfile(); }
+function renderAll() { renderPnAlert(); renderMealNudge(); renderHeader(); renderDishes(); renderBase(); renderBanner(); renderRecap(); renderSum(); renderIdeas(); renderMeals(); renderMealSheet(); renderMove(); renderWeek(); renderProfile(); }
 
 /* ---------- modal plumbing ---------- */
 let onClose = null;
@@ -2278,7 +2325,7 @@ function tick() {
   const done = T.s.steps.slice(0, T.i).reduce((a, x) => a + x[1], 0) + (st[1] - rem / 1000);
   b.innerHTML = `<span class="label">Étape ${T.i + 1} / ${T.s.steps.length}</span>
     <div class="step" style="color:${isRest(st[0]) ? "var(--muted)" : "var(--ink)"}">${esc(EX[st[0]].name)}</div>
-    <div class="clock">${mm ? mm + ":" + pad(ss) : ss}</div>
+    ${exLoad(st[0])}<div class="clock">${mm ? mm + ":" + pad(ss) : ss}</div>
     <p class="how">${esc(EX[st[0]].how)}</p>${EX[st[0]].tip ? `<p class="muted small">💡 ${esc(EX[st[0]].tip)}</p>` : ""}
     <div class="bar"><i style="width:${Math.min(100, done / sessSec(T.s) * 100)}%;background:var(--accent)"></i></div>
     <div class="muted">${nx ? "Ensuite : " + esc(EX[nx[0]].name) : "Dernière étape !"}</div>
@@ -2549,6 +2596,11 @@ document.addEventListener("click", e => {
     case "hist-day": return openHistDay(b.dataset.k);
     case "hist-open": S.date = b.dataset.k; S.tab = "jour"; closeModal(); renderAll(); return window.scrollTo(0, 0);
     case "del-act": { const dd = ensureDay(); dd.acts = dd.acts.filter(x => x.id !== b.dataset.id); saveDay(); return renderAll(); }
+    case "sess-fav": { const id = b.dataset.id, cur = sessFavs(); S.settings.sessFav = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]; save(); renderMove();
+      if (b.closest(".sheet")) b.textContent = isSessFav(id) ? "★ En favori" : "☆ Favori"; return toast(isSessFav(id) ? "Ajoutée à tes favoris ⭐" : "Retirée des favoris"); }
+    case "lib-eq": LIBS.eq = b.dataset.eq; LIBS.open = null; return renderExLib();
+    case "nudge-add": return openAdd(b.dataset.meal);
+    case "nudge-skip": { const d = ensureDay(); d.skip = { ...(d.skip || {}), [b.dataset.meal]: 1 }; saveDay(); return renderMealNudge(); }
     case "reroll": challengeIdx = (challengeIdx + 1 + Math.floor(Math.random() * (SESSIONS.length - 1))) % SESSIONS.length; return renderMove();
     case "start": return startTimer(b.dataset.id);
     case "done-sess": { const s = SESSIONS.find(x => x.id === b.dataset.id); logAct(s.name, Math.max(1, Math.round(sessSec(s) / 60)), s.met, s.type, "sess:" + s.id); if ($("#modalRoot").innerHTML) closeModal(); return toast(s.name + " noté"); }

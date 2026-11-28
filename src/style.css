@@ -824,3 +824,31 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .pn-badge.ok { background: color-mix(in srgb, var(--ok) 14%, var(--surface)); color: var(--ok) }
 
 .seg button .pv-e { font-size: 1.3rem; line-height: 1; color: inherit }
+
+/* garde-manger tab: full width, emoji left, warm background */
+.pv-row #platsView { flex: 1 1 100% }
+.seg.two.pv-solo { flex: 1 1 100%; margin-top: 0; background: color-mix(in srgb, var(--warn) 12%, var(--surface)); border-color: color-mix(in srgb, var(--warn) 40%, var(--line)) }
+.pv-row .pv-solo button { display: flex; flex-direction: row; justify-content: center; align-items: center; gap: 10px; padding: 10px 12px; background: transparent }
+.pv-row .pv-solo button b { font-size: .92rem }
+.pv-row .pv-solo button[aria-pressed="true"] { background: color-mix(in srgb, var(--warn) 26%, var(--surface)) }
+/* sessions: favourites, load, library */
+.sess .meta { align-items: center }
+.sess-fav { margin-left: auto; border: 0; background: none; font-size: 1.35rem; line-height: 1; color: #E0A100; padding: 2px 4px }
+.ch-h { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.challenge .sess-fav { color: #FFD54A }
+.ex-load { display: inline-block; margin: 3px 0; padding: 2px 9px; border-radius: 99px; background: var(--accent-soft); font-size: .75rem; font-weight: 600 }
+.lib-eq { flex-wrap: wrap }
+.exlib { display: grid }
+.exd { border-bottom: 1px solid var(--line); padding: 10px 2px }
+.exd:last-child { border-bottom: 0 }
+.exd summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer }
+.exd summary::-webkit-details-marker { display: none }
+.exd summary > span:first-child { display: grid; gap: 1px }
+.exd[open] summary .chev { transform: rotate(180deg) }
+.exd p { margin: 6px 0 0 }
+.exd .chips { margin-top: 8px; flex-wrap: wrap }
+/* meal reminder on Assiette */
+.nudge { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--surface)) }
+.nudge-r { display: flex; gap: 12px; align-items: center }
+.nudge-r > span:last-child { display: grid; gap: 2px }
+.nudge-i { font-size: 1.6rem }
