@@ -819,7 +819,7 @@ function renderDishEd() {
   el.innerHTML = `
     <input type="text" id="dName" class="dname" value="${esc(DD.name)}" placeholder="Nom du plat" aria-label="Nom du plat">
     <div class="ds-top">
-      <div class="field"><label for="dPortion">Une portion, c'est…</label><input type="text" id="dPortion" value="${esc(DD.portion)}" placeholder="${isProduct ? "1 pot (125 g)" : `1 part (1/${DD.serv})`}"></div>
+      <div class="field"><label for="dPortion">Nom d'une part <span class="muted">(facultatif)</span></label><input type="text" id="dPortion" value="${esc(DD.portion)}" placeholder="${isProduct ? "1 pot (125 g)" : `1 part (1/${DD.serv})`}"></div>
       ${isProduct ? "" : `<div class="field"><label>Parts</label><div class="stepper"><button data-act="dd-serv" data-d="-1" aria-label="Une part de moins">−</button><span class="num">${DD.serv}</span><button data-act="dd-serv" data-d="1" aria-label="Une part de plus">+</button></div></div>`}
     </div>
     <div class="dsum" id="dishSum" ${hasIngs || isProduct || legacy ? "" : "hidden"}></div>
@@ -899,7 +899,7 @@ const ING = { q: "", cat: "all" };
 function openIngPicker() {
   ING.q = ""; ING.cat = "all";
   openModal(sheet("Ajouter un ingrédient", `<div id="ingList" class="est"></div>`,
-    `<input type="search" id="ingSearch" placeholder="Chercher : œufs, crème, saumon…" autocomplete="off">
+    `<div class="row"><input type="search" id="ingSearch" placeholder="Chercher : œufs, crème, saumon…" autocomplete="off" style="flex:3 1 180px"><button class="btn soft" data-act="scan" data-meal="ing" style="flex:0 0 auto">Code-barre</button></div>
      <div class="cats" id="ingCats"></div>
      <div class="row"><input type="text" id="ingAi" placeholder="Pas dans la liste ? Ex. 30 g de graines de courge" style="flex:3 1 180px"><button class="btn soft sm" data-act="ing-ai" style="flex:0 0 auto">Ajouter avec Claude</button></div>`).replace('data-act="close"', 'data-act="ing-back"').replace('aria-label="Fermer">✕', 'aria-label="Retour au plat">←'));
   $("#ingSearch").addEventListener("input", e => { ING.q = e.target.value; renderIngList(); });
@@ -926,12 +926,15 @@ let scanner = null;
 function stopScanner() { if (scanner) { scanner.stop(); scanner = null; } }
 function openScan(meal) {
   const live = canScanLive();
-  openModal(sheet("Code-barre · " + mealLabel(meal), `
+  const forIng = meal === "ing";
+  let html = sheet("Code-barre · " + (forIng ? "ingrédient" : mealLabel(meal)), `
     ${live ? `<div class="cam"><video id="camVideo" muted playsinline></video><div class="aim"></div><div class="hint" id="camHint">Vise le code-barre</div></div>
       <div class="actions"><button class="btn sm" id="torchBtn" hidden>Lampe</button></div>` : `<p class="note">Le scan en direct n'est pas disponible sur ce navigateur. Tape le numéro sous le code-barre.</p>`}
     <div class="row"><input type="text" id="eanInput" inputmode="numeric" placeholder="Ou tape le numéro : 3017620422003" style="flex:3 1 200px"><button class="btn soft" id="eanGo" style="flex:0 0 auto">Chercher</button></div>
     <div id="scanOut" class="est"></div>
-    <p class="note">Produit introuvable ou sans valeurs ? <button class="btn ghost sm" data-act="label-photo" data-meal="${meal}">Photographier l'étiquette</button> et Claude lit le tableau nutritionnel.</p>`), stopScanner);
+    <p class="note">Produit introuvable ou sans valeurs ? <button class="btn ghost sm" data-act="label-photo" data-meal="${meal}">Photographier l'étiquette</button> et Claude lit le tableau nutritionnel.</p>`);
+  if (forIng) html = html.replace('data-act="close"', 'data-act="dd-add-ing"').replace('aria-label="Fermer">✕', 'aria-label="Retour aux ingrédients">←');
+  openModal(html, stopScanner);
   $("#eanGo").onclick = () => handleCode($("#eanInput").value, meal);
   if (live) {
     startScanner($("#camVideo"), code => { navigator.vibrate?.(60); $("#eanInput").value = code; handleCode(code, meal); })
@@ -986,11 +989,11 @@ function renderProduct(s, meal) {
       <div class="field"><label for="scG">Glucides (g)</label><input type="number" id="scG" step="0.1" inputmode="decimal" value="${r1(s.g)}"></div>
       <div class="field"><label for="scL">Lipides (g)</label><input type="number" id="scL" step="0.1" inputmode="decimal" value="${r1(s.l)}"></div>
     </div>
-    <div class="field"><label for="scQ">Quantité mangée (g)</label><input type="number" id="scQ" step="5" inputmode="numeric" value="${r0(s.portion)}"></div>
+    <div class="field"><label for="scQ">${meal === "ing" ? "Quantité dans la recette (g)" : "Quantité mangée (g)"}</label><input type="number" id="scQ" step="5" inputmode="numeric" value="${r0(s.portion)}"></div>
     <div id="scTot" class="est-item" style="grid-template-columns:1fr auto"></div>
     ${s.note ? `<p class="note">${esc(s.note)}</p>` : ""}
     <label class="row small" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" id="scKeep" ${s.source === "mine" ? "" : "checked"} style="flex:0 0 auto;width:20px;height:20px"> <span>${s.source === "mine" ? "Mettre à jour dans Mes plats" : "Garder dans Mes plats pour la prochaine fois"}</span></label>
-    <div class="actions"><button class="btn primary" id="scAdd">Ajouter au ${esc(mealLabel(meal).toLowerCase())}</button></div>`;
+    <div class="actions"><button class="btn primary" id="scAdd">${meal === "ing" ? "Ajouter au plat" : "Ajouter au " + esc(mealLabel(meal).toLowerCase())}</button></div>`;
   const calc = () => {
     const q = num($("#scQ").value, 0) / 100;
     const v = { kcal: num($("#scK").value) * q, p: num($("#scP").value) * q, g: num($("#scG").value) * q, l: num($("#scL").value) * q };
@@ -1005,6 +1008,10 @@ function renderProduct(s, meal) {
     if ($("#scKeep").checked) {
       const nid = s.dishId || "d" + uid();
       S.foods[nid] = { name: name.slice(0, 120), portion: grams + " g", grams, kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), ean: s.ean || "", per100: { kcal: num($("#scK").value), p: num($("#scP").value), g: num($("#scG").value), l: num($("#scL").value) } };
+    }
+    if (meal === "ing" && DD) {
+      DD.ings.push({ name: name.slice(0, 80), unit: "g", amount: grams, b: { kcal: num($("#scK").value) / 100, p: num($("#scP").value) / 100, g: num($("#scG").value) / 100, l: num($("#scL").value) / 100, fv: 0 } });
+      showDish(); return toast(name + " ajouté au plat");
     }
     addEntry(meal, { name, portion: grams + " g", ...v }); closeModal(); toast(name + " ajouté");
   };
