@@ -639,3 +639,43 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .pl-act .pl-main { flex: 1 1 auto }
 .pl-act .pl-main span { font-size: 1.15rem; line-height: 1 }
 .pl-act .pl-side { flex: 0 0 auto; padding-inline: 16px }
+
+/* history: score hero, streaks, day dots */
+.hhero { display: flex; gap: 14px; align-items: center }
+.hh-ring { flex: 0 0 auto }
+.hh-t { display: grid; gap: 2px; min-width: 0 }
+.hh-t > b { font-family: var(--display); font-size: 1.25rem; line-height: 1.2 }
+.hh-d { font-size: .8rem; font-weight: 700; justify-self: start; padding: 2px 8px; border-radius: 99px }
+.hh-d.up { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent) }
+.hh-d.down { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent) }
+.hh-msg { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--sunk); font-size: .9rem }
+.hstats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+.h3 { display: grid; justify-items: center; gap: 0; padding: 10px 4px; border-radius: 12px; background: var(--sunk); text-align: center }
+.h3-i { font-size: 1.3rem; line-height: 1.2 }
+.h3 b { font-family: var(--display); font-size: 1.4rem; line-height: 1.1 }
+.hgoal .hdots, .hgoal .hslots { grid-column: 2 / -1 }
+.hdots { display: flex; flex-wrap: wrap; gap: 4px }
+.hdots i { width: 10px; height: 10px; border-radius: 99px; border: 2px solid color-mix(in srgb, var(--c) 45%, transparent); box-sizing: border-box }
+.hdots.wk { gap: 6px }
+.hdots.wk i { width: 22px; height: 22px; border-width: 3px }
+.hdots i.on { background: var(--c); border-color: var(--c) }
+.hdots i.fut { border-style: dashed; opacity: .4 }
+.hdots i.now { border-style: dotted }
+.hslots { display: flex; gap: 6px }
+.hslots i { flex: 1 1 0; max-width: 60px; height: 10px; border-radius: 99px; background: color-mix(in srgb, var(--c) 18%, transparent) }
+.hslots i.on { background: var(--c) }
+/* profile: evolution chart + compact measures table */
+.wc-d { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap }
+.wc-d b { font-family: var(--display); font-size: 1.5rem }
+.wc-d b.good { color: var(--ok) }
+.wc-d b.bad { color: var(--warn) }
+.chart.wc svg { width: 100%; min-width: 0; height: auto }
+.mtable td, .mtable th { white-space: nowrap; padding-inline: 5px }
+.mtable th span { text-transform: none; letter-spacing: 0; font-weight: 400 }
+.mtable td:last-child { text-align: right; width: 1% }
+.mtable th { letter-spacing: .02em }
+.mtable td, .mtable th { padding-inline: 4px }
+.mtable .btn.ghost.sm { padding: 4px 6px }
+.mref { color: #E0A100; padding: 0 6px }
+.banner.alert { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); border-color: color-mix(in srgb, var(--danger) 45%, var(--line)) }
+.store { display: grid; gap: 4px; margin-top: 8px }
