@@ -85,10 +85,8 @@ const LabelSchema = z.object({
   portion_g: z.number(), source: z.enum(["etiquette", "estimation"]), note: z.string(),
 });
 const DishSchema = z.object({ kcal: z.number(), p: z.number(), g: z.number(), l: z.number(), comment: z.string() });
-const NewDishSchema = z.object({
-  name: z.string(), portion: z.string(), servings: z.number(), recipe: z.string(),
-  kcal: z.number(), p: z.number(), g: z.number(), l: z.number(), fv: z.number(), comment: z.string(),
-});
+const Ing = z.object({ name: z.string(), grams: z.number(), kcal100: z.number(), p100: z.number(), g100: z.number(), l100: z.number(), fv100: z.number() });
+const NewDishSchema = z.object({ name: z.string(), portion: z.string(), servings: z.number(), ingredients: z.array(Ing), comment: z.string() });
 const ActSchema = z.object({ kcal: z.number(), comment: z.string() });
 const IdeasSchema = z.object({ ideas: z.array(z.object({ titre: z.string(), description: z.string(), kcal: z.number(), p: z.number() })) });
 
@@ -123,14 +121,12 @@ comment : une phrase en français sur la teneur en protéines et une astuce simp
   return ask(apiKey, prompt, DishSchema, { signal });
 }
 
-export async function createDish(apiKey, { text, files, current, prefs, signal }) {
-  const prompt = `Tu es diététicien. ${current ? "Voici la fiche actuelle d'un plat maison : " + JSON.stringify(current) + ". Mets-la à jour selon cette demande" : "Crée la fiche d'un plat maison à partir de cette description"}${files && files.length ? " (une photo est jointe : recette, page de livre ou assiette)" : ""} :
+export async function createDish(apiKey, { text, files, current, servings, prefs, signal }) {
+  const prompt = `Tu es diététicien. ${current ? "Voici un plat maison : " + JSON.stringify(current) + ". Mets à jour sa liste d'ingrédients selon cette demande" : "Crée la recette d'un plat maison à partir de cette description"}${files && files.length ? " (une photo est jointe : recette, page de livre ou assiette)" : ""} :
 """${text || "voir la photo"}"""
-Si des quantités manquent, prends une recette française typique. Rends :
-name : nom court du plat en français ; portion : description d'une portion (ex. "1 part (1/6 de quiche)") ;
-servings : nombre de portions de la recette ; recipe : liste des ingrédients avec quantités, séparés par des virgules ;
-kcal, p (protéines g), g (glucides g), l (lipides g) pour UNE portion, arrondis ;
-${FV_RULE}, pour UNE portion ;
+Si des quantités manquent, prends une recette française typique.${servings ? " La recette fait " + servings + " portions." : ""} Rends :
+name : nom court du plat en français ; servings : nombre de portions de la recette ; portion : description d'une portion (ex. "1 part (1/6 de quiche)") ;
+${ING_RULE} ;
 comment : une phrase courte en français sur les protéines, avec une astuce simple pour en ajouter si utile (pas de soja).
 ${profileLine(prefs)}`;
   return ask(apiKey, await withImages(files, prompt), NewDishSchema, { signal });
@@ -166,7 +162,8 @@ ${FV_RULE}.`;
 
 const Change = z.object({ type: z.enum(["ajout", "remplacement"]), avant: z.string(), apres: z.string(), pourquoi: z.string(), gainP: z.number() });
 const ImproveMealSchema = z.object({ titre: z.string(), changes: z.array(Change), items: z.array(Item), comment: z.string() });
-const ImproveDishSchema = z.object({ name: z.string(), portion: z.string(), servings: z.number(), recipe: z.string(), kcal: z.number(), p: z.number(), g: z.number(), l: z.number(), fv: z.number(), changes: z.array(Change), comment: z.string() });
+const ImproveDishSchema = z.object({ name: z.string(), portion: z.string(), servings: z.number(), ingredients: z.array(Ing), changes: z.array(Change), comment: z.string() });
+const ING_RULE = `ingredients : la liste des ingrédients de la recette ENTIÈRE ; pour chacun : name (nom court en français), grams (quantité en grammes ou ml dans la recette entière, ex. 3 œufs = 150), kcal100, p100, g100, l100 (valeurs pour 100 g, tables Ciqual ou étiquette d'une marque connue), fv100 (portions de fruits et légumes pour 100 g au sens du PNNS : environ 1,1 pour un fruit ou un légume, 0 pour le reste, et 0 pour les pommes de terre et les légumes secs)`;
 const IMPROVE_RULES = `Propose une version AMÉLIORÉE qui reste le même repas : on doit le reconnaître et avoir envie de le manger.
 - 1 à 3 changements maximum, simples, avec des produits de supermarché français.
 - Priorité aux protéines "invisibles" : graines de courge ou de chanvre, fromage blanc ou skyr dans une sauce, whey neutre ou chocolat dans le lait, pain complet ou aux céréales à la place du pain blanc, pâtes aux lentilles ou pois chiches, parmesan, seitan, lait ou yaourt à la place de l'eau ou de la crème, etc. Ensuite fibres et fruits/légumes.
@@ -185,11 +182,17 @@ ${profileLine(prefs)}`;
 }
 
 export async function improveDish(apiKey, { dish, prefs, signal }) {
-  const prompt = `Tu es diététicien. Voici la fiche d'un de mes plats maison : ${JSON.stringify(dish)}
+  const prompt = `Tu es diététicien. Voici un de mes plats maison : ${JSON.stringify(dish)}
 ${IMPROVE_RULES}
-Rends la fiche du plat amélioré : name (même nom avec une petite mention, ex. "Quiche poireaux-saumon +protéines"), portion, servings, recipe (liste complète des ingrédients avec quantités, séparés par des virgules), kcal, p, g, l, fv (portions de fruits et légumes au sens du PNNS) pour UNE portion, changes, et comment : une phrase en français.
+Rends le plat amélioré : name (même nom avec une petite mention, ex. "Quiche poireaux-saumon +protéines"), portion, servings, ${ING_RULE} (la liste COMPLÈTE, ingrédients inchangés compris), changes, et comment : une phrase en français.
 ${profileLine(prefs)}`;
   return ask(apiKey, prompt, ImproveDishSchema, { effort: "medium", signal });
+}
+
+export async function estimateIngredient(apiKey, { text, signal }) {
+  const prompt = `Tu es diététicien. Donne cet ingrédient de recette : """${text}"""
+Rends name (nom court en français), grams (la quantité indiquée en grammes ou ml ; 100 si rien n'est précisé), kcal100, p100, g100, l100 (valeurs pour 100 g, tables Ciqual ou étiquette d'une marque connue), fv100 (portions de fruits et légumes pour 100 g au sens du PNNS : environ 1,1 pour un fruit ou un légume, sinon 0).`;
+  return ask(apiKey, prompt, Ing, { signal });
 }
 
 export async function testKey(apiKey) {

@@ -368,3 +368,25 @@ nav.tabs button { font-size: .7rem }
 .chg-t.ajout { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok) }
 .chg-t.remplacement { background: var(--accent-soft); color: var(--accent) }
 .gain { color: var(--prot); font-weight: 700; font-size: .85rem; white-space: nowrap }
+
+/* ---- dish editor ---- */
+.dished { display: grid; gap: 14px }
+.ds-serv { justify-content: space-between; align-items: center }
+.dsum { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--sunk) }
+.ds-k { display: flex; align-items: baseline; gap: 8px }
+.ds-k b { font-family: var(--display); font-size: 1.8rem; font-weight: 800 }
+.ds-m { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px }
+.ds-m span { display: grid }
+.dsum .stack { height: 8px }
+.inglist { display: grid }
+.ing { display: grid; grid-template-columns: 1fr auto 62px 32px; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line) }
+.ing:first-child { border-top: 0 }
+.ing-n { display: grid; min-width: 0 }
+.ing-n b { overflow-wrap: anywhere; font-weight: 600 }
+.ing-q { display: inline-flex; align-items: center; gap: 4px }
+.ing-q input { width: 72px; padding: 6px 8px; text-align: right }
+.ing-k { text-align: right }
+details.ai-box summary { cursor: pointer; list-style: none }
+details.ai-box summary::-webkit-details-marker { display: none }
+details.ai-box summary::after { content: " ▾"; color: var(--muted) }
+details.ai-box[open] summary::after { content: " ▴" }
