@@ -3,7 +3,7 @@
 :root {
   --bg: #EEF4F2; --surface: #FFFFFF; --sunk: #E3ECE9; --ink: #13302D; --muted: #56706B; --line: #D3E0DC;
   --accent: #0E7A70; --accent-ink: #FFFFFF; --accent-soft: #D4EEEA;
-  --prot: #7B3F9E; --carb: #C27D0C; --fat: #C2507A; --ok: #2C8C55; --warn: #C46A12;
+  --prot: #7B3F9E; --carb: #C27D0C; --move: #2F7FD1; --fat: #C2507A; --ok: #2C8C55; --warn: #C46A12;
   --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --body: "Figtree", "Segoe UI", system-ui, sans-serif;
   --r: 14px; --nav-h: 64px;
@@ -13,7 +13,7 @@
 :root[data-theme="dark"] {
   --bg: #0D1615; --surface: #15211F; --sunk: #1B2A27; --ink: #E2EEEB; --muted: #91A9A4; --line: #263C38;
   --accent: #3FC0B3; --accent-ink: #062320; --accent-soft: #173A36;
-  --prot: #C590E6; --carb: #F0B44A; --fat: #F08DAE; --ok: #5CC98A; --warn: #F0A050; color-scheme: dark }
+  --prot: #C590E6; --carb: #F0B44A; --move: #6AB0F5; --fat: #F08DAE; --ok: #5CC98A; --warn: #F0A050; color-scheme: dark }
 
 * { box-sizing: border-box }
 html, body { margin: 0 }
@@ -302,3 +302,39 @@ nav.tabs button { font-size: .7rem }
 .seg.two { grid-template-columns: 1fr 1fr; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 4px }
 .seg.two button { border: 0; padding: 10px 4px }
 .muted-row { cursor: default; opacity: .8 }
+
+/* ---- Historique ---- */
+.hnav { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.hnav b { font-family: var(--display); font-size: 1.05rem; text-transform: capitalize }
+.hnav button { border: 1px solid var(--line); background: var(--surface); border-radius: 99px; width: 36px; height: 36px; font-size: 1.1rem }
+.hnav button:disabled { opacity: .35 }
+.hgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; justify-items: center }
+.hhead span { font-size: .72rem; font-weight: 700; color: var(--muted) }
+.hday { border: 0; background: none; padding: 4px 0; display: grid; justify-items: center; gap: 2px; border-radius: 10px; width: 100%; color: inherit }
+.hday:not(:disabled):active { background: var(--sunk) }
+.hday.fut { opacity: .5 }
+.hd-l { font-size: .72rem; font-weight: 700; color: var(--muted); text-transform: capitalize }
+.hd-r { position: relative; display: grid; place-items: center }
+.hd-n { font-size: .75rem; font-weight: 600; color: var(--muted); min-width: 22px; border-radius: 99px; text-align: center }
+.hday.today .hd-n { background: var(--ink); color: var(--bg) }
+.star { color: #E0A100; font-size: .85rem; line-height: 1 }
+.hd-r .star { position: absolute; top: -3px; right: -5px; font-size: .9rem; text-shadow: 0 0 2px var(--surface) }
+.hlegend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .75rem; color: var(--muted) }
+.hlegend b { display: inline-block; width: 9px; height: 9px; border-radius: 99px; margin-right: 5px }
+.hstreak { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--sunk) }
+.hstreak .fire { font-size: 1.4rem; color: #E0A100 }
+.hstreak b { font-family: var(--display); font-size: 1.15rem }
+.hgoal { display: grid; grid-template-columns: 38px 1fr auto; gap: 4px 10px; align-items: center }
+.hgoal .bar { grid-column: 2 / -1 }
+.hg-i { width: 38px; height: 38px; border-radius: 99px; display: grid; place-items: center; font-size: 1.1rem; grid-row: span 2 }
+.hg-t { display: grid; min-width: 0 }
+.hg-v { color: var(--muted); font-size: .9rem }
+.hg-v b { font-family: var(--display); font-size: 1.2rem; color: var(--ink) }
+.hd-top { display: grid; justify-items: center; gap: 6px }
+.hd-perfect { font-weight: 700; color: #B98400 }
+.hd-row { display: grid; grid-template-columns: 12px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line) }
+.hd-row .dot { width: 12px; height: 12px; border-radius: 99px }
+.hd-ok { font-size: .8rem; font-weight: 700; color: var(--muted); text-align: right }
+.hd-ok.ok { color: var(--ok) }
+.hd-meals { display: grid; gap: 4px }
+.hd-meal { display: flex; justify-content: space-between; gap: 10px; font-size: .9rem; padding: 6px 10px; background: var(--sunk); border-radius: 8px }
