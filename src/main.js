@@ -188,7 +188,7 @@ const HELP = {
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>, même courts. Un jour se coche tout seul dès que tu enregistres une activité marquée « renfo » : une mini-séance « muscle », des haltères, du pilates, ou un cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). La marche et le vélo comptent dans tes minutes mais pas ici.`,
   hist: "Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail.",
   inbody: "Recopie ton dernier bilan InBody. Le poids et le métabolisme de base servent à calculer tes besoins.",
-  rec: "Ouvre un site, choisis une recette, puis <b>Partager → Recompo</b> (ou copie son lien ici). Claude lit la recette et prépare le plat avec ses ingrédients : tu vérifies, puis tu enregistres.",
+  rec: "Ouvre un site, choisis une recette, puis <b>Partager → Recompo</b> (ou copie son lien ici). L'app lit la page, Claude prépare le plat avec ses ingrédients : tu vérifies, puis tu enregistres.<br><br>Recompo n'apparaît pas dans Partager ? Il faut l'app <b>installée</b> depuis Chrome (menu ⋮ → <b>Installer l'application</b>, pas « Ajouter un raccourci »). Si elle était déjà installée, désinstalle-la puis réinstalle-la : Android ne découvre le partage qu'à l'installation. Tes données restent dans Chrome, mais fais une sauvegarde avant, par sécurité.",
   baseai: "Écris l'aliment et la portion (« 1 pot de skyr Siggi's 140 g », « 100 g de pois chiches cuits »), Claude donne les valeurs.",
   imp: "Claude garde ton repas mais propose 1 à 3 astuces pour ajouter des protéines « invisibles ».",
   fv: `<p><b>1 portion = 80 à 100 g</b>, soit à peu près la taille d'un poing : une pomme, 2 clémentines, une poignée de fruits rouges, un bol de soupe (½ à 2 portions selon la taille), une assiette de crudités, une demi-assiette de légumes cuits.</p>
@@ -888,22 +888,38 @@ async function photoFromUrl(u) {
   if (!okUrl(u)) return "";
   try { const r = await fetch(u, { mode: "cors" }); if (!r.ok) return ""; return await dishThumb(await r.blob()); } catch { return ""; }
 }
+// Page text through a reader service that allows browser requests (r.jina.ai). Only the public recipe link is sent.
+async function readPage(url) {
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
+    const r = await fetch("https://r.jina.ai/" + url, { signal: ctl.signal }); clearTimeout(t);
+    if (!r.ok) return null;
+    const text = await r.text();
+    if (text.length < 300) return null;
+    const img = text.match(/!\[[^\]]*\]\((https:\/\/[^)\s]+\.(?:jpe?g|png|webp)[^)\s]*)\)/i)?.[1] || "";
+    // keep the recipe card: the end of long pages matters more than the blog intro
+    return { text: text.length > 40000 ? text.slice(0, 8000) + "\n[…]\n" + text.slice(-32000) : text, img };
+  } catch { return null; }
+}
 async function importRecipe(url) {
   url = String(url || "").trim();
   if (!okUrl(url)) { toast("Colle le lien complet de la recette (https://…)."); return $("#recUrl")?.focus(); }
   if (!S.settings.apiKey) return toast("Ajoute ta clé API OpenRouter dans Profil pour importer des recettes.");
   openDish(null);
-  const d = DD; d.url = url; d.aiOpen = false; d.msg = `📖 Claude lit la recette sur ${hostOf(url)}… (20 à 40 secondes)`; renderDishEd();
+  const d = DD; d.url = url; d.aiOpen = false; d.top = true; d.busy = true; d.msg = `📖 Lecture de la recette sur ${hostOf(url)}…`; renderDishEd();
   try {
-    const r = await (await AI()).importRecipe(S.settings.apiKey, { url, types: DISH_TYPES.map(t => t[0]), prefs: S.settings.prefs });
-    const photo = await photoFromUrl(r.image);
+    const pg = await readPage(url);
+    if (DD !== d) return;
+    d.msg = `✨ Claude prépare la liste d'ingrédients… (10 à 30 secondes)`; renderDishEd();
+    const r = await (await AI()).importRecipe(S.settings.apiKey, { url, page: pg?.text, types: DISH_TYPES.map(t => t[0]), prefs: S.settings.prefs });
+    const photo = await photoFromUrl(r.image || pg?.img);
     if (DD !== d) return; // editor closed meanwhile
     d.name = r.name; d.serv = Math.max(1, r0(r.servings)) || 1; d.portion = r.portion; d.ings = r.ingredients.map(ingFromClaude);
     d.types = (r.types || []).filter(dishType); if (photo) d.photo = photo;
     d.msg = `${r.comment} Vérifie les quantités puis enregistre.`;
     REC.url = "";
-  } catch (e) { if (DD !== d) return; d.msg = await aiMessage(e); }
-  renderDishEd();
+  } catch (e) { if (DD !== d) return; d.msg = "⚠️ " + await aiMessage(e); }
+  d.busy = false; renderDishEd();
 }
 // opened from Android "Partager → Recompo": ?url=… or a link inside ?text=…
 function sharedRecipe() {
@@ -1144,7 +1160,7 @@ function renderDishEd() {
       <textarea id="dAiText" placeholder="${hasIngs ? "Ex. j'ajoute 100 g de feta, 3 œufs au lieu de 4" : "Ex. ma quiche poireaux-saumon : 1 pâte brisée, 3 œufs, 20 cl de crème, 200 g de saumon fumé, 2 poireaux, 50 g de gruyère. On la coupe en 6."}"></textarea>
       <div class="row"><label class="btn sm" for="dAiPhoto">📷 Photo</label><input type="file" id="dAiPhoto" accept="image/*" hidden><span class="note" id="dAiPhotoName" style="flex:1 1 80px"></span><button class="btn primary sm" data-act="dd-ai">${hasIngs ? "Appliquer" : "Créer la liste"}</button></div>
     </details>`;
-  el.innerHTML = `
+  el.innerHTML = `${DD.top && DD.msg ? `<p class="dtop ${DD.busy ? "busy" : ""}" role="status">${DD.busy ? `<span class="spin" aria-hidden="true"></span>` : ""}<span>${esc(DD.msg)}</span></p>` : ""}
     <div class="dphoto">${DD.photo ? `<img src="${DD.photo}" alt="Photo du plat"><div class="dphoto-b"><label class="btn sm" for="dPhotoCam">📷 Reprendre</label><label class="btn sm" for="dPhoto">🖼️ Galerie</label><button class="btn sm" data-act="dd-photo-del">Retirer</button></div>`
       : `<div class="dphoto-adds"><label class="dphoto-add" for="dPhotoCam">📷 Prendre une photo</label><label class="dphoto-add" for="dPhoto">🖼️ Depuis la galerie</label></div>`}<input type="file" id="dPhoto" accept="image/*" hidden><input type="file" id="dPhotoCam" accept="image/*" capture="environment" hidden></div>
     <input type="text" id="dName" class="dname" value="${esc(DD.name)}" placeholder="Nom du plat" aria-label="Nom du plat">
@@ -1175,7 +1191,7 @@ function renderDishEd() {
           <button class="btn primary sm" data-act="dd-unit-ok" data-i="${i}">OK</button><button class="btn ghost sm" data-act="dd-unit-cancel">Annuler</button></div>` : ""}</div>`).join("")}
       <button class="ing-add" data-act="dd-add-ing">＋ Ajouter un ingrédient</button></div>`}
     ${!isProduct && hasIngs ? aiBox(DD.aiOpen) : ""}
-    ${DD.msg ? `<p class="note">${esc(DD.msg)}</p>` : ""}
+    ${DD.msg && !DD.top ? `<p class="note">${esc(DD.msg)}</p>` : ""}
     ${DD.url ? `<a class="linkbtn" href="${esc(DD.url)}" target="_blank" rel="noopener">🔗 Voir la recette sur ${esc(hostOf(DD.url))}</a>` : ""}
     ${!isProduct && (hasIngs || legacy) ? `<div class="boost">${DD.imp ? dishImpHtml() : `<div class="boost-h"><span class="boost-i">💪</span><span><b>Booster les protéines</b><br><span class="muted small">Claude garde ta recette et propose 1 à 3 astuces discrètes (graines, skyr, pain complet…).</span></span></div>
       <button class="btn boost-b" data-act="dd-imp">Voir les astuces de Claude</button>`}</div>` : ""}

@@ -605,3 +605,9 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .linkbtn { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer }
 .idea-form { display: grid; gap: 10px; margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--sunk) }
 .idea-form .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+
+/* recipe import status, at the top of the dish editor */
+.dtop { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); font-size: .9rem; font-weight: 600 }
+.dtop .spin { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 99px; border: 3px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: dspin .8s linear infinite }
+@keyframes dspin { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { .dtop .spin { animation-duration: 2.4s } }

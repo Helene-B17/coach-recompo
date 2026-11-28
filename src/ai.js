@@ -159,9 +159,13 @@ ${profileLine(prefs)}`;
   return ask(apiKey, await withImages(files, prompt), NewDishSchema, { signal });
 }
 
-export async function importRecipe(apiKey, { url, types, prefs, signal }) {
+export async function importRecipe(apiKey, { url, page, types, prefs, signal }) {
   const schema = NewDishSchema.extend({ ok: z.boolean(), image: z.string(), types: z.array(z.enum(types)) });
-  const prompt = `Tu es diététicien. Lis la recette publiée à cette adresse avec ton outil de lecture de page web : ${url}
+  // the app reads the page itself when it can (more reliable than a fetch tool through OpenRouter)
+  const src = page
+    ? `Tu es diététicien. Voici le texte de la page de recette ${url} (entre les balises) :\n<page>\n${page}\n</page>`
+    : `Tu es diététicien. Lis la recette publiée à cette adresse avec ton outil de lecture de page web : ${url}`;
+  const prompt = `${src}
 Rends :
 ok : false si la page ne peut pas être lue ou ne contient pas de recette (alors laisse le reste vide) ;
 name : le nom de la recette en français, court ; servings : le nombre de portions indiqué par la recette ; portion : description d'une portion (ex. "1 part (1/4 du plat)") ;
@@ -172,7 +176,7 @@ comment : une phrase courte en français sur les protéines du plat, avec une as
 Ne recopie pas les étapes de préparation.
 ${profileLine(prefs)}`;
   // OpenRouter's own fetch tool (Anthropic's web_fetch does not go through OpenRouter)
-  const r = await ask(apiKey, prompt, schema, { signal, tools: [{ type: "openrouter:web_fetch", parameters: { max_uses: 3 } }] });
+  const r = await ask(apiKey, prompt, schema, page ? { signal } : { signal, tools: [{ type: "openrouter:web_fetch", parameters: { max_uses: 3 } }] });
   if (!r.ok || !r.ingredients.length) throw new AiError("fetch");
   return r;
 }
