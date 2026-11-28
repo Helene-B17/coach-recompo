@@ -390,3 +390,34 @@ details.ai-box summary { cursor: pointer; list-style: none }
 details.ai-box summary::-webkit-details-marker { display: none }
 details.ai-box summary::after { content: " ▾"; color: var(--muted) }
 details.ai-box[open] summary::after { content: " ▴" }
+
+/* ---- dish editor v2 ---- */
+.dname { font-family: var(--display); font-size: 1.25rem !important; font-weight: 700; background: transparent !important; border: 0 !important; border-bottom: 2px solid var(--line) !important; border-radius: 0 !important; padding: 6px 2px !important }
+.dname:focus { border-bottom-color: var(--accent) !important; outline: none }
+.ds-top { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); height: 44px }
+.stepper button { width: 36px; height: 100%; border: 0; background: none; font-size: 1.15rem; font-weight: 700; color: var(--accent) }
+.stepper span { min-width: 26px; text-align: center; font-weight: 700 }
+.ds-row { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center }
+.ds-k { display: grid; line-height: 1.1 }
+.ds-k b { font-family: var(--display); font-size: 1.9rem; font-weight: 800 }
+.ds-k span, .ds-m span span { font-size: .72rem }
+.ds-m { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; text-align: center }
+.ds-m b { font-size: .95rem }
+.ing-h { display: flex; align-items: baseline; justify-content: space-between; margin-top: 4px }
+.ing { grid-template-columns: 1fr auto 58px 28px }
+.ing-x { width: 28px; height: 28px; border: 0; border-radius: 99px; background: none; color: var(--muted); font-size: .85rem }
+.ing-x:active { background: var(--sunk); color: var(--fat) }
+.ing-add { margin-top: 6px; border: 1.5px dashed var(--line); background: none; border-radius: 10px; padding: 11px; font-weight: 600; color: var(--accent) }
+.ai-edit { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; background: var(--surface) }
+.ai-edit summary { cursor: pointer; list-style: none; display: grid; gap: 2px; font-weight: 600 }
+.ai-edit summary::-webkit-details-marker { display: none }
+.ai-edit[open] summary { margin-bottom: 4px }
+.ai-edit textarea { min-height: 64px }
+.boost { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--prot) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--prot) 30%, var(--line)) }
+.boost-h { display: grid; grid-template-columns: 36px 1fr; gap: 10px; align-items: center }
+.boost-i { width: 36px; height: 36px; border-radius: 99px; display: grid; place-items: center; background: color-mix(in srgb, var(--prot) 18%, transparent); font-size: 1.1rem }
+.boost-b { background: var(--prot); color: #fff; border-color: var(--prot) }
+.boost .impbox { background: transparent; border: 0; padding: 0 }
+.dfoot { position: sticky; bottom: -20px; margin: 4px -16px -20px; padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; justify-content: space-between; z-index: 2 }
+.dfoot .btn.primary { flex: 1 1 auto; padding: 12px }

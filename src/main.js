@@ -802,49 +802,51 @@ function showDish() {
 function renderDishSum() {
   const el = $("#dishSum"); if (!el) return;
   const v = dishVals(), t = DD.ings.length ? ingTotal(DD.ings) : null;
-  el.innerHTML = `<div class="ds-k"><b class="num">${r0(v.kcal)}</b><span class="muted small">kcal / portion</span></div>
-    <div class="ds-m"><span><b class="num" style="color:var(--prot)">${fr(v.p)} g</b><span class="muted small">protéines</span></span><span><b class="num" style="color:var(--carb)">${fr(v.g)} g</b><span class="muted small">glucides</span></span><span><b class="num" style="color:var(--fat)">${fr(v.l)} g</b><span class="muted small">lipides</span></span><span><b class="num" style="color:var(--ok)">${String(r1(v.fv)).replace(".", ",")}</b><span class="muted small">fruits/lég.</span></span></div>
+  const m = (val, unit, lab, c) => `<span><b class="num" style="color:${c}">${fr(val)}${unit}</b><span class="muted">${lab}</span></span>`;
+  el.innerHTML = `<div class="ds-row"><div class="ds-k"><b class="num">${r0(v.kcal)}</b><span class="muted">kcal / part</span></div>
+    <div class="ds-m">${m(v.p, " g", "prot.", "var(--prot)")}${m(v.g, " g", "gluc.", "var(--carb)")}${m(v.l, " g", "lip.", "var(--fat)")}${m(v.fv, "", "fruits/lég.", "var(--ok)")}</div></div>
     ${macroStack(v.p, v.g, v.l)}
-    ${t ? `<span class="muted small num">Recette entière : ${r0(t.kcal)} kcal · ${r0(t.p)} g de protéines, partagée en ${DD.serv} portion${DD.serv > 1 ? "s" : ""}.</span>` : ""}`;
+    ${t ? `<span class="muted small num">Recette entière : ${r0(t.kcal)} kcal · ${r0(t.p)} g de protéines${DD.serv > 1 ? `, ÷ ${DD.serv} parts` : ""}</span>` : ""}`;
   DD.ings.forEach((it, i) => { const k = $("#ingk" + i); if (k) k.textContent = r0(ingVals(it).kcal) + " kcal"; });
 }
 function renderDishEd() {
   const el = $("#dishEd"); if (!el || !DD) return;
-  const isProduct = !!DD.ean && !DD.ings.length, legacy = !DD.ings.length && !DD.ean && !!DD.id;
+  const isProduct = !!DD.ean && !DD.ings.length, legacy = !DD.ings.length && !DD.ean && !!DD.id, hasIngs = DD.ings.length > 0;
+  const aiBox = (open) => `<details class="ai-edit" ${open ? "open" : ""}><summary>${hasIngs ? "✏️ Modifier la recette avec Claude" : "📝 Créer la recette avec Claude"}<span class="muted small">${hasIngs ? "Tu dictes un changement, Claude ajuste les ingrédients" : "Recette en vrac ou photo : Claude fait la liste"}</span></summary>
+      <textarea id="dAiText" placeholder="${hasIngs ? "Ex. j'ajoute 100 g de feta, 3 œufs au lieu de 4" : "Ex. ma quiche poireaux-saumon : 1 pâte brisée, 3 œufs, 20 cl de crème, 200 g de saumon fumé, 2 poireaux, 50 g de gruyère. On la coupe en 6."}"></textarea>
+      <div class="row"><label class="btn sm" for="dAiPhoto">📷 Photo</label><input type="file" id="dAiPhoto" accept="image/*" hidden><span class="note" id="dAiPhotoName" style="flex:1 1 80px"></span><button class="btn primary sm" data-act="dd-ai">${hasIngs ? "Appliquer" : "Créer la liste"}</button></div>
+    </details>`;
   el.innerHTML = `
-    <div class="field"><label for="dName">Nom du plat</label><input type="text" id="dName" value="${esc(DD.name)}" placeholder="Quiche poireaux-saumon"></div>
-    ${isProduct ? "" : `<div class="row ds-serv"><span><b>Portions</b><br><span class="muted small">en combien de parts se partage la recette</span></span>
-      <span class="water"><button data-act="dd-serv" data-d="-1" aria-label="Une portion de moins">−</button><span class="num">${DD.serv}</span><button data-act="dd-serv" data-d="1" aria-label="Une portion de plus">+</button></span></div>`}
-    <div class="field"><label for="dPortion">Une portion, c'est…</label><input type="text" id="dPortion" value="${esc(DD.portion)}" placeholder="${isProduct ? "1 pot (125 g)" : `1 part (1/${DD.serv})`}"></div>
-    <div class="dsum" id="dishSum"></div>
+    <input type="text" id="dName" class="dname" value="${esc(DD.name)}" placeholder="Nom du plat" aria-label="Nom du plat">
+    <div class="ds-top">
+      <div class="field"><label for="dPortion">Une portion, c'est…</label><input type="text" id="dPortion" value="${esc(DD.portion)}" placeholder="${isProduct ? "1 pot (125 g)" : `1 part (1/${DD.serv})`}"></div>
+      ${isProduct ? "" : `<div class="field"><label>Parts</label><div class="stepper"><button data-act="dd-serv" data-d="-1" aria-label="Une part de moins">−</button><span class="num">${DD.serv}</span><button data-act="dd-serv" data-d="1" aria-label="Une part de plus">+</button></div></div>`}
+    </div>
+    <div class="dsum" id="dishSum" ${hasIngs || isProduct || legacy ? "" : "hidden"}></div>
     ${isProduct || legacy ? `<div class="form-grid">
       ${[["kcal", "kcal / portion", 1], ["p", "Protéines (g)", 0.1], ["g", "Glucides (g)", 0.1], ["l", "Lipides (g)", 0.1], ["fv", "Fruits et légumes (portions)", 0.5]].map(([k, l, st]) => `<div class="field"><label for="dm_${k}">${l}</label><input type="number" id="dm_${k}" data-mk="${k}" step="${st}" min="0" inputmode="decimal" value="${DD.manual[k] || 0}"></div>`).join("")}
     </div>` : ""}
-    ${legacy ? `<p class="note">Ce plat a été créé avant les ingrédients : ses valeurs sont saisies à la main. Ajoute ses ingrédients (ou laisse Claude le décomposer) pour qu'elles se calculent toutes seules.</p>
+    ${legacy ? `<p class="note">Ce plat a été créé avant les ingrédients : ses valeurs sont saisies à la main. Ajoute ses ingrédients pour qu'elles se calculent toutes seules${DD.recipe ? ", ou laisse Claude le décomposer" : ""}.</p>
       ${DD.recipe ? `<button class="btn soft sm" data-act="dd-split" style="justify-self:start">✨ Décomposer en ingrédients avec Claude</button>` : ""}` : ""}
-    ${isProduct ? "" : `<div class="card-h"><h3>Ingrédients${DD.ings.length ? ` (${DD.ings.length})` : ""}</h3><span class="muted small">pour la recette entière</span></div>
+    ${!isProduct && !hasIngs && !legacy ? aiBox(true) : ""}
+    ${isProduct ? "" : `<div class="ing-h"><h3>Ingrédients${hasIngs ? ` <span class="muted">(${DD.ings.length})</span>` : ""}</h3><span class="muted small">recette entière</span></div>
     <div class="inglist">${DD.ings.map((it, i) => `<div class="ing">
         <span class="ing-n"><b>${esc(it.name)}</b><span class="muted small">${it.unit === "g" ? `${r0(it.b.kcal * 100)} kcal / 100 g` : esc(it.portion)}</span></span>
         <span class="ing-q"><input type="number" data-ing="${i}" value="${r1(it.amount)}" step="${it.unit === "g" ? 5 : 0.25}" min="0" inputmode="decimal" aria-label="Quantité de ${esc(it.name)}"><span class="muted small">${it.unit === "g" ? "g" : "×"}</span></span>
         <span class="ing-k num muted small" id="ingk${i}"></span>
-        <button class="btn ghost sm danger" data-act="dd-del-ing" data-i="${i}" aria-label="Retirer ${esc(it.name)}">✕</button></div>`).join("")
-      || `<p class="muted small">Ajoute les ingrédients de la recette entière (pâte, œufs, crème…), puis indique en combien de portions elle se partage. Les valeurs se calculent toutes seules.</p>`}</div>
-    <button class="btn soft wide" data-act="dd-add-ing">+ Ajouter un ingrédient</button>`}
-    ${isProduct ? "" : `<details class="ai-box" ${DD.aiOpen ? "open" : ""}><summary><b>✨ ${DD.ings.length ? "Modifier avec Claude" : "Créer avec Claude"}</b></summary>
-      <p class="muted small">${DD.ings.length ? "Dis ce qui change (« j'ajoute 100 g de feta », « 3 œufs au lieu de 4 »), Claude met à jour la liste." : "Décris ta recette en vrac ou prends-la en photo : Claude crée la liste d'ingrédients avec les quantités. Tu n'as plus qu'à vérifier."}</p>
-      <textarea id="dAiText" placeholder="${DD.ings.length ? "Ex. j'ajoute 100 g de feta" : "Ex. ma quiche poireaux-saumon : 1 pâte brisée, 3 œufs, 20 cl de crème, 200 g de saumon fumé, 2 poireaux, 50 g de gruyère. On la coupe en 6."}"></textarea>
-      <div class="row"><label class="btn sm" for="dAiPhoto">Photo…</label><input type="file" id="dAiPhoto" accept="image/*" hidden><span class="note" id="dAiPhotoName" style="flex:1 1 120px"></span><button class="btn primary sm" data-act="dd-ai">${DD.ings.length ? "Mettre à jour" : "Créer la liste"}</button></div>
-    </details>`}
+        <button class="ing-x" data-act="dd-del-ing" data-i="${i}" aria-label="Retirer ${esc(it.name)}">✕</button></div>`).join("")}
+      <button class="ing-add" data-act="dd-add-ing">＋ Ajouter un ingrédient</button></div>`}
+    ${!isProduct && hasIngs ? aiBox(DD.aiOpen) : ""}
     ${DD.msg ? `<p class="note">${esc(DD.msg)}</p>` : ""}
-    <div class="actions"><button class="btn primary" data-act="dd-save">Enregistrer le plat</button>${DD.id ? `<button class="btn ghost danger" data-act="dish-del" data-id="${esc(DD.id)}">Supprimer</button>` : ""}</div>
-    ${isProduct ? "" : `<div class="imp">${DD.imp ? dishImpHtml() : `<button class="btn soft wide" data-act="dd-imp">✨ Version améliorée par Claude</button>
-      <span class="muted small">Claude garde ta recette mais propose 1 à 3 astuces pour ajouter des protéines « invisibles ».</span>`}</div>`}`;
+    ${!isProduct && (hasIngs || legacy) ? `<div class="boost">${DD.imp ? dishImpHtml() : `<div class="boost-h"><span class="boost-i">💪</span><span><b>Booster les protéines</b><br><span class="muted small">Claude garde ta recette et propose 1 à 3 astuces discrètes (graines, skyr, pain complet…).</span></span></div>
+      <button class="btn boost-b" data-act="dd-imp">Voir les astuces de Claude</button>`}</div>` : ""}
+    <div class="dfoot"><button class="btn primary" data-act="dd-save">Enregistrer</button>${DD.id ? `<button class="btn ghost danger sm" data-act="dish-del" data-id="${esc(DD.id)}">Supprimer le plat</button>` : ""}</div>`;
   $("#dName").oninput = e => { DD.name = e.target.value; };
   $("#dPortion").oninput = e => { DD.portion = e.target.value; };
   $$("#dishEd [data-mk]").forEach(inp => inp.oninput = () => { DD.manual[inp.dataset.mk] = Math.max(0, num(inp.value)); renderDishSum(); });
   $$("#dishEd [data-ing]").forEach(inp => inp.oninput = () => { DD.ings[num(inp.dataset.ing)].amount = Math.max(0, num(inp.value)); renderDishSum(); });
   const ph = $("#dAiPhoto"); if (ph) ph.onchange = e => { $("#dAiPhotoName").textContent = e.target.files[0] ? "Photo jointe" : ""; };
-  const det = $("#dishEd details"); if (det) det.ontoggle = () => { DD.aiOpen = det.open; };
+  const det = $("#dishEd details.ai-edit"); if (det && hasIngs) det.ontoggle = () => { DD.aiOpen = det.open; };
   renderDishSum();
 }
 function dishImpHtml() {
@@ -854,7 +856,7 @@ function dishImpHtml() {
   const before = dishVals(), after = per(ingTotal(r.ings), Math.max(1, r.servings));
   return `<div class="impbox"><b>✨ ${esc(r.name)}</b>${beforeAfter({ k: before.kcal, p: before.p, fv: before.fv }, { k: after.kcal, p: after.p, fv: after.fv })}${changesHtml(r.changes)}
     <p class="muted small">${esc(r.comment)}</p>
-    <div class="actions"><button class="btn primary sm" data-act="dd-imp-new">Créer ce nouveau plat</button><button class="btn sm" data-act="dd-imp-use">Remplacer cette recette</button><button class="btn ghost sm" data-act="dd-imp-close">Fermer</button></div></div>`;
+    <div class="actions"><button class="btn primary sm" data-act="dd-imp-use">Appliquer à ma recette</button><button class="btn sm" data-act="dd-imp-new">En faire un nouveau plat</button><button class="btn ghost sm" data-act="dd-imp">Autres astuces</button><button class="btn ghost sm" data-act="dd-imp-close">Fermer</button></div></div>`;
 }
 async function dishAi(mode) {
   const text = mode === "split" ? `${DD.name} : ${DD.recipe}` : $("#dAiText").value.trim(), file = mode === "split" ? null : $("#dAiPhoto").files[0];
