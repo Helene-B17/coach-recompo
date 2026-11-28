@@ -911,3 +911,11 @@ h2 > .ico, .rem-h > .ico { color: var(--accent); margin-right: 7px }
 .fold summary h2 { margin: 0; display: inline-flex; align-items: center; gap: 6px }
 .fold[open] summary .chev { transform: rotate(180deg) }
 .fold > :not(summary) + * { margin-top: 0 }
+
+/* favourites + default entries */
+.drow-r { display: inline-flex; align-items: center; gap: 2px }
+.drow .sess-fav { margin-left: 0 }
+.fav-s { color: #E0A100 }
+.iq-h { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.ms-def[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)) }
+.drow-r .plus { flex: 0 0 auto; width: 40px; height: 40px; min-width: 40px; padding: 0 }

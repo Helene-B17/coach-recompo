@@ -442,19 +442,53 @@ function renderMeals() {
     const sh = MEAL_SHARE[m], mk = r0(tg.kcal * sh), kr = mk ? sub.k / mk : 0, C = 2 * Math.PI * 25;
     const ring = `<svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="25" fill="none" stroke="var(--sunk)" stroke-width="4"/>${kcalArcs(28, 25, 4, kr)}</svg>`;
     const mm = (l, v, target, c) => { const t2 = r0(target); return `<span><span class="bar mini">${macFill(v, t2, c, l !== "P")}</span><small class="num"><b style="color:${c}">${l}</b> ${r0(v)}/${t2}</small></span>`; };
-    const quick = m === "pdj" && !es.length && S.foods.pdj ? `<button class="linkbtn" data-act="quick" data-id="pdj" data-meal="pdj">+ Mon petit-déj habituel</button>` : "";
     return `<div class="mrow2" data-act="open-meal" data-meal="${m}" role="button" tabindex="0" aria-label="Détail ${esc(label)}">
       <span class="mring">${ring}${top ? `<img class="mic mic-photo" src="${esc(photos.get(top.name.toLowerCase()))}" alt="">` : `<span class="mic" aria-hidden="true">${MEAL_ICON[m]}</span>`}</span>
       <span class="mtx"><b>${label}</b>
         <span class="muted small num">${r0(sub.k)} / ${mk} kcal</span>
         ${es.length ? `<span class="mmac" aria-label="Protéines ${r0(sub.p)} sur ${r0(tg.p * sh)} g, glucides ${r0(sub.g)} sur ${r0(tg.g * sh)} g, lipides ${r0(sub.l)} sur ${r0(tg.l * sh)} g">${mm("P", sub.p, tg.p * sh, "var(--prot)")}${mm("G", sub.g, tg.g * sh, "var(--carb)")}${mm("L", sub.l, tg.l * sh, "var(--fat)")}</span>` : ""}
-        ${names ? `<span class="muted small ell">${esc(names)}</span>` : quick}
+        ${names ? `<span class="muted small ell">${(es.some(isDef) ? "📌 " : "")}${esc(names)}</span>` : ""}
         ${planItems(S.date, m).map((x, i) => !x.done && S.foods[x.id] ? `<button class="linkbtn plan-l" data-act="plan-eat" data-k="${S.date}" data-meal="${m}" data-i="${i}">📅 + ${esc(S.foods[x.id].name)}${x.q !== 1 ? ` ×${fr(x.q)}` : ""} <span class="muted">(prévu)</span></button>` : "").join("")}
       </span>
       <button class="plus" data-act="open-add" data-meal="${m}" aria-label="Ajouter au ${esc(label.toLowerCase())}">+</button>
     </div>`;
   }).join("");
 }
+
+/* ---------- default entries: noted by themselves at this meal each new day, until switched off ---------- */
+const mealDefs = () => S.settings.mealDefs || {};
+const lc = x => String(x || "").toLowerCase();
+const isDef = e => (mealDefs()[e.meal] || []).some(x => lc(x.name) === lc(e.name));
+function toggleDef(id) {
+  const d = ensureDay(), e = d.entries.find(x => x.id === id); if (!e) return;
+  const all = { ...mealDefs() }, cur = all[e.meal] || [], on = !isDef(e);
+  if (on) { const { id: _i, auto: _a, ...snap } = e; all[e.meal] = [...cur, snap]; } else all[e.meal] = cur.filter(x => lc(x.name) !== lc(e.name));
+  if (!all[e.meal].length) delete all[e.meal];
+  S.settings.mealDefs = all;
+  if (S.date === TODAY()) d.defDone = { ...(d.defDone || {}), [e.meal]: 1 };
+  save(); renderAll();
+  toast(on ? `Chaque jour, ${e.name} sera noté au ${mealLabel(e.meal).toLowerCase()}. Retouche 📌 pour arrêter.` : `${e.name} n'est plus noté par défaut`);
+}
+function applyDefaults() {
+  const k = TODAY(), defs = Object.entries(mealDefs()).filter(([, l]) => l.length); if (!defs.length) return;
+  let d = S.days[k], ch = false;
+  for (const [m, list] of defs) {
+    if (d?.defDone?.[m]) continue;
+    if (d && (d.entries.some(e => e.meal === m) || d.skip?.[m])) { d.defDone = { ...(d.defDone || {}), [m]: 1 }; ch = true; continue; }
+    d = ensureDay(k); d.defDone = { ...(d.defDone || {}), [m]: 1 }; ch = true;
+    for (const x of list) {
+      // a dish takes its current values (it may have been edited since)
+      const f = Object.values(S.foods).find(f => lc(f.name) === lc(x.name));
+      d.entries.push({ ...x, ...(f ? { kcal: r0(f.kcal), p: r1(f.p), g: r1(f.g), l: r1(f.l), fv: r1(f.fv || 0), portion: x.portion || f.portion || "" } : {}), id: uid(), meal: m, auto: 1 });
+    }
+  }
+  if (ch) save();
+}
+
+/* ---------- favourite dishes and foods (by name, so they match everywhere) ---------- */
+const favFoods = () => S.settings.favFoods || [];
+const isFavF = n => favFoods().includes(lc(n));
+const foodStar = n => `<button class="sess-fav" data-act="food-fav" data-n="${esc(n)}" aria-pressed="${isFavF(n)}" aria-label="${isFavF(n) ? "Retirer des favoris" : "Mettre en favori"}">${isFavF(n) ? "★" : "☆"}</button>`;
 
 /* ---------- meal detail sheet ---------- */
 let openMealId = null;
@@ -535,13 +569,13 @@ function renderMealSheet() {
         ${macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty)}
         ${MS.open === e.id ? entryIngs(e) : ""}
         <div class="ms-ctl">${entryCtl(e)}
+          <button class="btn sm ms-def" data-act="ms-def" data-id="${e.id}" aria-pressed="${isDef(e)}">📌 ${isDef(e) ? "Par défaut" : "Mettre par défaut"}</button>
           <button class="btn ghost sm danger" data-act="del-entry" data-id="${e.id}">Supprimer</button></div>
         ${entryPack(e)}
       </div>`).join("") : `<p class="muted small">Rien pour l'instant.</p>`}</div>
     <div class="actions">
       <button class="btn primary sm" data-act="open-add" data-meal="${m}">+ Ajouter</button>
       <button class="btn sm" data-act="scan" data-meal="${m}">Code-barre</button>
-      ${m === "pdj" ? ["pdj", "pdjw"].filter(k => S.foods[k]).map(k => `<button class="btn soft sm" data-act="quick" data-id="${k}" data-meal="pdj">${k === "pdj" ? "Petit-déj habituel" : "+ whey"}</button>`).join("") : ""}
       ${yHas ? `<button class="btn ghost sm" data-act="copy-y" data-meal="${m}">Comme hier</button>` : ""}
     </div>
     ${es.length ? `<div class="imp">
@@ -1327,9 +1361,10 @@ function renderDishes() {
   const use = dishUsage(), q = norm(DS.q.trim());
   let list = Object.entries(S.foods).map(([id, f]) => ({ id, f, n: use[f.name.toLowerCase()] || 0, prod: !!f.ean }));
   const present = DISH_TYPES.filter(([t]) => list.some(x => typesOf(x.f).includes(t))), untyped = list.some(x => !typesOf(x.f).length);
-  if (DS.f !== "all" && !present.some(([t]) => t === DS.f) && !(DS.f === "none" && untyped)) DS.f = "all";
-  $("#dishFilter").innerHTML = present.length ? [["all", "Tous", ""], ...present, ...(untyped ? [["none", "Non classés", ""]] : [])].map(([t, l, i]) => `<button class="chip" data-df="${t}" aria-pressed="${DS.f === t}">${i ? i + " " : ""}${l}</button>`).join("") : "";
-  if (DS.f === "none") list = list.filter(x => !typesOf(x.f).length); else if (DS.f !== "all") list = list.filter(x => typesOf(x.f).includes(DS.f));
+  const anyFav = list.some(x => isFavF(x.f.name));
+  if (DS.f !== "all" && !(DS.f === "fav" && anyFav) && !present.some(([t]) => t === DS.f) && !(DS.f === "none" && untyped)) DS.f = "all";
+  $("#dishFilter").innerHTML = present.length ? [["all", "Tous", ""], ...(anyFav ? [["fav", "Favoris", "⭐"]] : []), ...present, ...(untyped ? [["none", "Non classés", ""]] : [])].map(([t, l, i]) => `<button class="chip" data-df="${t}" aria-pressed="${DS.f === t}">${i ? i + " " : ""}${l}</button>`).join("") : "";
+  if (DS.f === "fav") list = list.filter(x => isFavF(x.f.name)); else if (DS.f === "none") list = list.filter(x => !typesOf(x.f).length); else if (DS.f !== "all") list = list.filter(x => typesOf(x.f).includes(DS.f));
   if (q) list = list.filter(x => norm(x.f.name).includes(q));
   if (DS.sort === "pn") list.sort((a, b) => (pnStatus(a.f) ?? 99) - (pnStatus(b.f) ?? 99) || a.f.name.localeCompare(b.f.name)); else
   list.sort(DS.sort === "az" ? (a, b) => a.f.name.localeCompare(b.f.name) : DS.sort === "prot" ? (a, b) => b.f.p - a.f.p : (a, b) => b.n - a.n || a.f.name.localeCompare(b.f.name));
@@ -1339,7 +1374,7 @@ function renderDishes() {
       <span class="dtx"><b>${esc(f.name)}</b><span class="muted small">${typesOf(f).length ? typesOf(f).map(t => dishType(t)[1]).join(", ") + " · " : ""}${esc(f.portion)}${prod ? " · produit" : ""}${n ? ` · ${n} fois` : ""}</span>
         <span class="small num"><b>${r0(f.kcal)} kcal</b> · <span style="color:var(--prot);font-weight:700">${r0(f.p)} g protéines</span></span>
         ${(m => m === null ? "" : `<span class="pn-badge ${m ? "" : "ok"}">${ic("fridge")}${m ? `il manque ${m} ingrédient${m > 1 ? "s" : ""}` : "tu as tout"}</span>`)(pnStatus(f))}</span>
-      <button class="plus" data-act="dish-to-meal" data-id="${esc(id)}" aria-label="Ajouter ${esc(f.name)} à un repas">+</button>
+      <span class="drow-r">${foodStar(f.name)}<button class="plus" data-act="dish-to-meal" data-id="${esc(id)}" aria-label="Ajouter ${esc(f.name)} à un repas">+</button></span>
     </div>`).join("")
     : `<p class="muted small">${total ? "Aucun plat ne correspond." : "Aucun plat pour l'instant. Touche « Créer un plat » : tu peux simplement décrire ta recette ou la prendre en photo, Claude remplit la fiche."}</p>`;
 }
@@ -1738,15 +1773,15 @@ function renderBase() {
   if (BS.view === "menu") renderMenu();
   renderPantry();
   const sel = $("#baseCat");
-  if (!sel.options.length) sel.innerHTML = `<option value="all">Toutes</option>` + BASE_CATS.map(([c, l]) => `<option value="${c}">${l}</option>`).join("");
+  if (!sel.options.length) sel.innerHTML = `<option value="all">Toutes</option><option value="fav">⭐ Favoris</option>` + BASE_CATS.map(([c, l]) => `<option value="${c}">${l}</option>`).join("");
   const q = norm(BS.q.trim()), all = baseFoods(true);
-  let list = all.filter(f => !f.hidden && (BS.cat === "all" || f.cat === BS.cat) && (!q || norm(f.name).includes(q)));
+  let list = all.filter(f => !f.hidden && (BS.cat === "all" || (BS.cat === "fav" ? isFavF(f.name) : f.cat === BS.cat)) && (!q || norm(f.name).includes(q)));
   list.sort((a, b) => a.name.localeCompare(b.name));
   const hidden = all.filter(f => f.hidden);
   const row = f => `<div class="drow" data-act="base-edit" data-id="${esc(f.id)}" role="button" tabindex="0">
       <span class="dtx"><b>${esc(f.name)}${f.custom ? ` <span class="tag">ajouté</span>` : f.edited ? ` <span class="tag">modifié</span>` : ""}</b><span class="muted small">${esc(f.portion)} · ${esc((CATS.find(c => c[0] === f.cat) || ["", ""])[1])}</span>
         <span class="small num"><b>${r0(f.kcal)} kcal</b> · <span style="color:var(--prot);font-weight:700">${r1(f.p)} g protéines</span></span></span>
-      <span class="chev" aria-hidden="true">›</span></div>`;
+      ${foodStar(f.name)}</div>`;
   $("#baseList").innerHTML = (list.length ? list.map(row).join("") : `<p class="muted small">Aucun aliment ne correspond.</p>`)
     + (hidden.length ? `<button class="linkbtn" data-act="base-show-hidden" style="margin-top:10px">${BS.showHidden ? "Cacher" : "Voir"} les ${hidden.length} aliment${hidden.length > 1 ? "s" : ""} masqué${hidden.length > 1 ? "s" : ""}</button>` + (BS.showHidden ? hidden.map(f => `<div class="drow muted-row"><span class="dtx"><b>${esc(f.name)}</b><span class="muted small">${esc(f.portion)}</span></span><button class="btn soft sm" data-act="base-unhide" data-id="${esc(f.id)}">Réafficher</button></div>`).join("") : "") : "");
 }
@@ -1793,7 +1828,7 @@ function openBase(id) {
     save(); closeModal(); renderAll(); toast("Aliment enregistré");
   };
 }
-function renderAll() { renderPnAlert(); renderMealNudge(); renderHeader(); renderDishes(); renderBase(); renderBanner(); renderRecap(); renderSum(); renderIdeas(); renderMeals(); renderMealSheet(); renderMove(); renderWeek(); renderProfile(); }
+function renderAll() { applyDefaults(); renderPnAlert(); renderMealNudge(); renderHeader(); renderDishes(); renderBase(); renderBanner(); renderRecap(); renderSum(); renderIdeas(); renderMeals(); renderMealSheet(); renderMove(); renderWeek(); renderProfile(); }
 
 /* ---------- modal plumbing ---------- */
 let onClose = null;
@@ -1819,7 +1854,7 @@ const sheet = (title, body, extraHead = "") => `<div class="sheet" role="dialog"
 let addState = { meal: "dej", cat: "recent", q: "" };
 const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe").replace(/([a-z])\1+/g, "$1");
 function openAdd(meal) {
-  addState = { meal, cat: habitFoods(meal).length ? "hab" : recentFoods().length ? "recent" : "prot", q: "" };
+  addState = { meal, cat: allFoods().some(f => isFavF(f.name)) ? "fav" : habitFoods(meal).length ? "hab" : recentFoods().length ? "recent" : "prot", q: "" };
   openModal(sheet("Ajouter · " + mealLabel(meal), `<div id="foodList" class="est"></div>`,
     `<div class="row"><input type="search" id="foodSearch" placeholder="Chercher : skyr, quiche, lentilles…" autocomplete="off" style="flex:3 1 200px"><button class="btn soft" data-act="scan" data-meal="${meal}" style="flex:0 0 auto">Code-barre</button></div><div class="cats" id="foodCats"></div>`).replace('class="sheet"', 'class="sheet tall"'));
   const s = $("#foodSearch"); s.addEventListener("input", () => { addState.q = s.value; addState.sel = null; renderFoodList(); });
@@ -1828,13 +1863,15 @@ function openAdd(meal) {
 function renderFoodList() {
   const q = norm(addState.q.trim());
   const hab = habitFoods(addState.meal);
-  $("#foodCats").innerHTML = [...(hab.length ? [["hab", "⭐ Habituels"]] : []), ...CATS].map(([c, l]) => `<button class="chip" data-act="cat" data-cat="${c}" aria-pressed="${!q && addState.cat === c}">${l}</button>`).join("");
+  const favL = allFoods().filter(f => isFavF(f.name));
+  $("#foodCats").innerHTML = [...(favL.length ? [["fav", "⭐ Favoris"]] : []), ...(hab.length ? [["hab", "🕘 Habituels"]] : []), ...CATS].map(([c, l]) => `<button class="chip" data-act="cat" data-cat="${c}" aria-pressed="${!q && addState.cat === c}">${l}</button>`).join("");
   let list;
-  if (!q && addState.cat === "hab") list = hab;
+  if (!q && addState.cat === "fav") list = favL;
+  else if (!q && addState.cat === "hab") list = hab;
   else if (q) { const seen = new Set(); list = [...recentFoods(), ...allFoods()].filter(f => { const n = norm(f.name); if (!n.includes(q) || seen.has(n)) return false; seen.add(n); return true; }); }
   else list = addState.cat === "recent" ? recentFoods() : allFoods().filter(f => f.cat === addState.cat);
   $("#foodList").innerHTML = (!q && addState.cat === "hab" && list.length ? `<p class="muted small hab-h">Ce que tu prends souvent au ${esc(mealLabel(addState.meal).toLowerCase())} ces dernières semaines</p>` : "") + (list.length ? list.slice(0, 80).map(f => `<button class="food" data-act="pick" data-id="${esc(f.id)}">
-      <span><div class="nm">${esc(f.name)}</div><div class="mac">${esc(f.portion)} · <b>P ${r1(f.p)}</b> · G ${r1(f.g)} · L ${r1(f.l)}${f.times ? ` · <span class="hab-n">${f.times} fois</span>` : ""}</div></span>
+      <span><div class="nm">${isFavF(f.name) ? `<span class="fav-s" aria-label="Favori">★</span> ` : ""}${esc(f.name)}</div><div class="mac">${esc(f.portion)} · <b>P ${r1(f.p)}</b> · G ${r1(f.g)} · L ${r1(f.l)}${f.times ? ` · <span class="hab-n">${f.times} fois</span>` : ""}</div></span>
       <span class="k num">${r0(f.kcal)} kcal<span class="plus">+</span></span></button>`).join("")
     : `<p class="muted small">${addState.cat === "mes" && !q ? "Pas encore de plat enregistré." : addState.cat === "recent" && !q ? "Tes aliments récents apparaîtront ici." : "Rien trouvé. Crée ce plat, scanne le code-barre, ou décris-le dans « Raconte ton repas »."}</p>`)
     + `<button class="btn soft sm" data-act="new-dish-from-add" style="justify-self:start;margin-top:8px">Créer un plat${q ? " « " + esc(addState.q.trim()) + " »" : ""}</button>`;
@@ -1855,7 +1892,7 @@ function renderPickQty() {
   const pu = !P.ml && P.g0 ? [parseUnit(f.portion), ...(f.units || [])].find(u => u && u.g > 0 && !/^(portion|bol|verre|part)$/i.test(u.n)) : null;
   el.innerHTML = `<div class="iq">
     <button class="linkbtn" data-act="pick-back">← Retour à la liste</button>
-    <b class="iq-n">${esc(f.name)}</b>
+    <span class="iq-h"><b class="iq-n">${esc(f.name)}</b>${foodStar(f.name)}</span>
     <span class="muted small">${P.g0 ? `${r0(f.kcal / P.g0 * 100)} kcal / 100 ${U} · portion ${esc(f.portion)}` : esc(f.portion)}</span>
     ${P.g0 ? `<div class="iq-row"><input type="number" id="pkQ" class="num" value="${r0(P.amt)}" min="0" step="${P.ml ? 10 : 5}" inputmode="decimal" aria-label="Quantité"><button class="unit-t" data-act="pick-unit" aria-label="Changer l'unité, actuellement ${P.ml ? "millilitres" : "grammes"}">${U} ⇄</button></div>
       <div class="chips">${P.ml ? [[150, "petit verre"], [200, "verre"], [250, "grand verre"], [300, "bol"]].map(([v, l]) => `<button class="chip sm" data-act="pick-set" data-v="${v}" aria-pressed="${near(v)}">${l} ${v} ml</button>`).join("") : ""}
@@ -2547,6 +2584,10 @@ document.addEventListener("click", e => {
       return toast(`${f.name} ajouté · ${P.g0 ? r0(P.amt) + (P.ml ? " ml" : " g") : "×" + fr(P.amt)}`);
     }
     case "new-dish-from-add": return openDish(null, addState.q.trim());
+    case "ms-def": return toggleDef(b.dataset.id);
+    case "food-fav": { const n = lc(b.dataset.n), cur = favFoods(); S.settings.favFoods = cur.includes(n) ? cur.filter(x => x !== n) : [...cur, n]; save();
+      renderDishes(); renderBase(); if ($("#foodList")) addState.sel ? renderPickQty() : renderFoodList();
+      return toast(isFavF(n) ? `${b.dataset.n} : ajouté à tes favoris ⭐` : `${b.dataset.n} : retiré des favoris`); }
     case "quick": { const f = S.foods[b.dataset.id]; if (f) { addEntry(b.dataset.meal, f); toast(f.name + " ajouté"); } return; }
     case "idea": { const x = ideaAll().find(y => y.id === b.dataset.id); if (x) { addEntry(b.dataset.meal, { name: x.n, portion: x.q, kcal: x.kcal, p: x.p, g: x.g, l: x.l, fv: x.fv || 0 }); toast(x.n + " ajouté au " + mealLabel(b.dataset.meal).toLowerCase()); } return; }
     case "idea-meal": IDX.meal = b.dataset.m; IDX.spin = 0; return renderIdeas();
