@@ -72,7 +72,7 @@ function defaultMeal() { const h = new Date().getHours(); return h < 10 ? "pdj" 
 const mealLabel = m => MEALS.find(x => x[0] === m)[1];
 function allFoods() {
   const mine = Object.entries(S.foods).map(([id, f]) => ({ ...f, id: "mes:" + id, cat: "mes" }));
-  return [...mine, ...FOODS];
+  return [...mine, ...FOODS.filter(f => !S.foods[f.id])];
 }
 function recentFoods() {
   const seen = new Set(), out = [];
@@ -663,7 +663,7 @@ document.addEventListener("click", e => {
     case "cat": addState.cat = b.dataset.cat; addState.q = ""; $("#foodSearch").value = ""; return renderFoodList();
     case "pick": { const f = findFood(b.dataset.id); if (f) { addEntry(addState.meal, f); toast(f.name + " ajouté"); } return; }
     case "new-dish-from-add": return openDish(null, addState.q.trim());
-    case "quick": case "idea": { const f = FOODS.find(x => x.id === b.dataset.id); if (f) { addEntry(b.dataset.meal, f); toast(f.name + " ajouté"); } return; }
+    case "quick": case "idea": { const f = (a === "quick" && S.foods[b.dataset.id]) || FOODS.find(x => x.id === b.dataset.id); if (f) { addEntry(b.dataset.meal, f); toast(f.name + " ajouté"); } return; }
     case "copy-y": { const y = S.days[addDays(S.date, -1)]; y.entries.filter(x => x.meal === b.dataset.meal).forEach(x => addEntry(x.meal, x, x.qty)); return toast("Repas d'hier recopié"); }
     case "qty": {
       const dd = ensureDay(), en = dd.entries.find(x => x.id === b.dataset.id); if (!en) return;
@@ -748,6 +748,14 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && S.
 
 /* ---------- boot ---------- */
 load();
+if (!S.settings.seededPdj) {
+  const RECIPE = "1 bol de lait demi-écrémé (250 ml), 1 c. à soupe de Poulain Grand Arôme, 1 c. à soupe de cacao Van Houten 100 %, 2 carrés de chocolat aux épices, 2 tranches de brioche La Boulangère, 30 g de pâte à tartiner U";
+  for (const id of ["pdj", "pdjw"]) {
+    const f = FOODS.find(x => x.id === id);
+    if (f && !S.foods[id]) S.foods[id] = { name: f.name, portion: f.portion, kcal: f.kcal, p: f.p, g: f.g, l: f.l, serv: 1, recipe: id === "pdj" ? RECIPE : RECIPE + ", 15 g de whey chocolat" };
+  }
+  S.settings.seededPdj = true; save();
+}
 applyTheme();
 S.tab = "jour"; // always open on Assiette; a banner points to Profil while it is empty
 S.wasToday = true;
