@@ -700,6 +700,7 @@ function openBase(id) {
     <div class="form-grid">
       <div class="field"><label for="bName">Nom</label><input type="text" id="bName" value="${esc(f?.name || "")}"></div>
       <div class="field"><label for="bPortion">Portion</label><input type="text" id="bPortion" value="${esc(f?.portion || "100 g")}"></div>
+      <div class="field"><label for="bGr">Poids de la portion (g)</label><input type="number" id="bGr" inputmode="numeric" min="0" placeholder="facultatif" value="${f ? f.grams || "" : 100}"></div>
       <div class="field"><label for="bCat">Catégorie</label><select id="bCat">${BASE_CATS.map(([c, l]) => `<option value="${c}" ${(f?.cat || "prot") === c ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       <div class="field"><label for="bK">kcal / portion</label><input type="number" id="bK" inputmode="numeric" value="${f ? r0(f.kcal) : ""}"></div>
       <div class="field"><label for="bP">Protéines (g)</label><input type="number" id="bP" step="0.1" inputmode="decimal" value="${f ? f.p : ""}"></div>
@@ -724,6 +725,7 @@ function openBase(id) {
   $("#bSave").onclick = () => {
     const name = $("#bName").value.trim(); if (!name) { $("#bName").focus(); return; }
     const rec = { name: name.slice(0, 120), portion: $("#bPortion").value.trim().slice(0, 80) || "1 portion", cat: $("#bCat").value, kcal: r0($("#bK").value), p: r1($("#bP").value), g: r1($("#bG").value), l: r1($("#bL").value), fv: Math.max(0, r1($("#bFv").value)) };
+    const gr = r0(num($("#bGr").value)); rec.grams = gr > 0 ? gr : 0;
     if (orig) S.base[id] = rec; else S.base[id || "b" + uid()] = { ...rec, custom: true };
     save(); closeModal(); renderAll(); toast("Aliment enregistré");
   };
@@ -752,7 +754,7 @@ const sheet = (title, body, extraHead = "") => `<div class="sheet" role="dialog"
 
 /* ---------- add food ---------- */
 let addState = { meal: "dej", cat: "recent", q: "" };
-const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe").replace(/([a-z])\1+/g, "$1");
 function openAdd(meal) {
   addState = { meal, cat: recentFoods().length ? "recent" : "prot", q: "" };
   openModal(sheet("Ajouter · " + mealLabel(meal), `<div id="foodList" class="est"></div>`,
@@ -784,6 +786,7 @@ const fr = n => String(r1(n)).replace(".", ",");
 const per = (t, n) => ({ kcal: t.kcal / n, p: t.p / n, g: t.g / n, l: t.l / n, fv: t.fv / n });
 function ingFromFood(f) {
   if (f.per100) return { name: f.name, unit: "g", amount: num(f.grams, 100), b: { kcal: f.per100.kcal / 100, p: f.per100.p / 100, g: f.per100.g / 100, l: f.per100.l / 100, fv: 0 } };
+  if (f.grams > 0) { const k = 1 / f.grams; return { name: f.name, unit: "g", amount: f.grams, b: { kcal: f.kcal * k, p: f.p * k, g: f.g * k, l: f.l * k, fv: (f.fv || 0) * k } }; }
   return { name: f.name, unit: "x", amount: 1, portion: f.portion || "1 portion", b: { kcal: f.kcal, p: f.p, g: f.g, l: f.l, fv: f.fv || 0 } };
 }
 const ingFromClaude = x => ({ name: String(x.name).slice(0, 80), unit: "g", amount: Math.max(0, r0(x.grams)), b: { kcal: x.kcal100 / 100, p: x.p100 / 100, g: x.g100 / 100, l: x.l100 / 100, fv: Math.max(0, x.fv100 || 0) / 100 } });
@@ -923,6 +926,39 @@ function openIngPicker() {
   $("#ingSearch").addEventListener("input", e => { ING.q = e.target.value; renderIngList(); });
   renderIngList();
 }
+function openIngNew() {
+  const nm = ING.q.trim(), cats = CATS.filter(([c]) => c !== "recent" && c !== "mes" && c !== "plat");
+  let html = sheet("Nouvel ingrédient", `
+    <p class="muted small">Recopie les valeurs <b>pour 100 g</b> (au dos du paquet, ou sur ciqual.anses.fr). L'ingrédient est aussi gardé dans tes aliments de base.</p>
+    <div class="field"><label for="inName">Nom</label><input type="text" id="inName" value="${esc(nm.charAt(0).toUpperCase() + nm.slice(1))}" placeholder="Ex. Brocoli"></div>
+    <span class="label">Pour 100 g</span>
+    <div class="form-grid">
+      <div class="field"><label for="inK">kcal</label><input type="number" id="inK" inputmode="decimal" min="0"></div>
+      <div class="field"><label for="inP">Protéines (g)</label><input type="number" id="inP" step="0.1" inputmode="decimal" min="0"></div>
+      <div class="field"><label for="inG">Glucides (g)</label><input type="number" id="inG" step="0.1" inputmode="decimal" min="0"></div>
+      <div class="field"><label for="inL">Lipides (g)</label><input type="number" id="inL" step="0.1" inputmode="decimal" min="0"></div>
+    </div>
+    <div class="form-grid">
+      <div class="field"><label for="inQ">Quantité dans la recette (g)</label><input type="number" id="inQ" step="5" inputmode="numeric" min="0" value="100"></div>
+      <div class="field"><label for="inCat">Catégorie</label><select id="inCat">${cats.map(([c, l]) => `<option value="${c}">${l}</option>`).join("")}</select></div>
+    </div>
+    <label class="row small" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" id="inFv" style="flex:0 0 auto;width:20px;height:20px"> <span>C'est un fruit ou un légume (compte dans les 5 par jour)</span></label>
+    <div class="actions"><button class="btn primary" id="inAdd">Ajouter au plat</button></div>`);
+  html = html.replace('data-act="close"', 'data-act="dd-add-ing"').replace('aria-label="Fermer">✕', 'aria-label="Retour aux ingrédients">←');
+  openModal(html);
+  $("#inCat").value = "veg"; $("#inFv").checked = true;
+  $("#inCat").onchange = () => { $("#inFv").checked = $("#inCat").value === "veg"; };
+  $(nm ? "#inK" : "#inName").focus();
+  $("#inAdd").onclick = () => {
+    const name = $("#inName").value.trim(); if (!name) return $("#inName").focus();
+    if ($("#inK").value === "") return $("#inK").focus();
+    const v = { kcal: Math.max(0, num($("#inK").value)), p: Math.max(0, num($("#inP").value)), g: Math.max(0, num($("#inG").value)), l: Math.max(0, num($("#inL").value)), fv: $("#inFv").checked ? 1.1 : 0 };
+    const q = Math.max(0, r0(num($("#inQ").value, 100)));
+    S.base["b" + uid()] = { name: name.slice(0, 120), portion: "100 g", grams: 100, cat: $("#inCat").value, kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), fv: v.fv, custom: true };
+    DD.ings.push({ name: name.slice(0, 80), unit: "g", amount: q, b: { kcal: v.kcal / 100, p: v.p / 100, g: v.g / 100, l: v.l / 100, fv: v.fv / 100 } });
+    save(); showDish(); toast(name + " ajouté au plat");
+  };
+}
 function ingSources() {
   const products = Object.entries(S.foods).filter(([, f]) => f.ean).map(([id, f]) => ({ ...f, id: "mes:" + id, cat: "produits" }));
   const dishes = Object.entries(S.foods).filter(([id, f]) => !f.ean && id !== DD?.id).map(([id, f]) => ({ ...f, id: "mes:" + id, cat: "plats" }));
@@ -933,10 +969,12 @@ function renderIngList() {
   $("#ingCats").innerHTML = cats.map(([c, l]) => `<button class="chip" data-act="ing-cat" data-cat="${c}" aria-pressed="${!ING.q && ING.cat === c}">${l}</button>`).join("");
   const q = norm(ING.q.trim()), all = ingSources();
   const list = all.filter(f => q ? norm(f.name).includes(q) : ING.cat === "all" || f.cat === ING.cat).sort((a, b) => a.name.localeCompare(b.name));
-  $("#ingList").innerHTML = list.length ? list.slice(0, 120).map(f => `<button class="food" data-act="ing-pick" data-id="${esc(f.id)}">
-      <span><div class="nm">${esc(f.name)}</div><div class="mac">${esc(f.per100 ? "100 g" : f.portion)} · <b>P ${r1(f.per100 ? f.per100.p : f.p)}</b> · G ${r1(f.per100 ? f.per100.g : f.g)} · L ${r1(f.per100 ? f.per100.l : f.l)}</div></span>
-      <span class="k num">${r0(f.per100 ? f.per100.kcal : f.kcal)} kcal<span class="plus">+</span></span></button>`).join("")
-    : `<p class="muted small">Rien trouvé. Utilise « Ajouter avec Claude » au-dessus, ou crée l'aliment dans Plats → Aliments de base.</p>`;
+  const h = f => f.per100 || (f.grams > 0 ? { kcal: f.kcal * 100 / f.grams, p: f.p * 100 / f.grams, g: f.g * 100 / f.grams, l: f.l * 100 / f.grams } : null);
+  const create = `<button class="ing-add" data-act="ing-new">＋ Créer « ${esc(ING.q.trim() || "un ingrédient")} »</button>`;
+  $("#ingList").innerHTML = (list.length ? list.slice(0, 150).map(f => { const c = h(f) || f; return `<button class="food" data-act="ing-pick" data-id="${esc(f.id)}">
+      <span><div class="nm">${esc(f.name)}</div><div class="mac">${h(f) ? "pour 100 g" : esc(f.portion)} · <b>P ${r1(c.p)}</b> · G ${r1(c.g)} · L ${r1(c.l)}</div></span>
+      <span class="k num">${r0(c.kcal)} kcal<span class="plus">+</span></span></button>`; }).join("")
+    : `<p class="muted small">Rien trouvé pour « ${esc(ING.q.trim())} ». Crée-le ci-dessous avec les valeurs du paquet (pour 100 g), ou utilise Claude au-dessus.</p>`) + create;
 }
 
 /* ---------- barcode / label scan ---------- */
@@ -1205,6 +1243,7 @@ document.addEventListener("click", e => {
     case "dd-del-ing": DD.ings.splice(num(b.dataset.i), 1); return renderDishEd();
     case "dd-add-ing": return openIngPicker();
     case "ing-back": return showDish();
+    case "ing-new": return openIngNew();
     case "ing-cat": ING.cat = b.dataset.cat; ING.q = ""; $("#ingSearch").value = ""; return renderIngList();
     case "ing-pick": { const f = ingSources().find(x => x.id === b.dataset.id); if (!f) return; DD.ings.push(ingFromFood(f)); showDish(); return toast(f.name + " ajouté"); }
     case "ing-ai": {
@@ -1299,7 +1338,7 @@ if (!S.settings.seededPdj) {
   S.settings.seededPdj = true; save();
 }
 if (!S.settings.pdjIngs) { // give the usual breakfasts their ingredient list (same totals: 589 / 647 kcal)
-  const mk = list => list.map(([id, q]) => { const f = FOODS.find(x => x.id === id); return { ...ingFromFood(f), amount: q }; });
+  const mk = list => list.map(([id, q]) => { const f = FOODS.find(x => x.id === id), it = ingFromFood(f); return { ...it, amount: it.unit === "g" ? q * f.grams : q }; });
   const base = [["lait", 1], ["poulain", 1], ["vanh", 1], ["chocep", 1], ["brioche", 2], ["patetart", 2]];
   if (S.foods.pdj && !S.foods.pdj.ings?.length) S.foods.pdj.ings = mk(base);
   if (S.foods.pdjw && !S.foods.pdjw.ings?.length) S.foods.pdjw.ings = mk([...base, ["whey", 1]]);
