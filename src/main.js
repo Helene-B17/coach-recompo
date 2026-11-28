@@ -756,7 +756,7 @@ const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 function openAdd(meal) {
   addState = { meal, cat: recentFoods().length ? "recent" : "prot", q: "" };
   openModal(sheet("Ajouter · " + mealLabel(meal), `<div id="foodList" class="est"></div>`,
-    `<div class="row"><input type="search" id="foodSearch" placeholder="Chercher : skyr, quiche, lentilles…" autocomplete="off" style="flex:3 1 200px"><button class="btn soft" data-act="scan" data-meal="${meal}" style="flex:0 0 auto">Code-barre</button></div><div class="cats" id="foodCats"></div>`));
+    `<div class="row"><input type="search" id="foodSearch" placeholder="Chercher : skyr, quiche, lentilles…" autocomplete="off" style="flex:3 1 200px"><button class="btn soft" data-act="scan" data-meal="${meal}" style="flex:0 0 auto">Code-barre</button></div><div class="cats" id="foodCats"></div>`).replace('class="sheet"', 'class="sheet tall"'));
   const s = $("#foodSearch"); s.addEventListener("input", () => { addState.q = s.value; renderFoodList(); });
   renderFoodList();
 }
@@ -919,7 +919,7 @@ function openIngPicker() {
   openModal(sheet("Ajouter un ingrédient", `<div id="ingList" class="est"></div>`,
     `<div class="row"><input type="search" id="ingSearch" placeholder="Chercher : œufs, crème, saumon…" autocomplete="off" style="flex:3 1 180px"><button class="btn soft" data-act="scan" data-meal="ing" style="flex:0 0 auto">Code-barre</button></div>
      <div class="cats" id="ingCats"></div>
-     <div class="row"><input type="text" id="ingAi" placeholder="Pas dans la liste ? Ex. 30 g de graines de courge" style="flex:3 1 180px"><button class="btn soft sm" data-act="ing-ai" style="flex:0 0 auto">Ajouter avec Claude</button></div>`).replace('data-act="close"', 'data-act="ing-back"').replace('aria-label="Fermer">✕', 'aria-label="Retour au plat">←'));
+     <div class="row"><input type="text" id="ingAi" placeholder="Pas dans la liste ? Ex. 30 g de graines de courge" style="flex:3 1 180px"><button class="btn soft sm" data-act="ing-ai" style="flex:0 0 auto">Ajouter avec Claude</button></div>`).replace('data-act="close"', 'data-act="ing-back"').replace('aria-label="Fermer">✕', 'aria-label="Retour au plat">←').replace('class="sheet"', 'class="sheet tall"'));
   $("#ingSearch").addEventListener("input", e => { ING.q = e.target.value; renderIngList(); });
   renderIngList();
 }

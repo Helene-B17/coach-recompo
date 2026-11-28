@@ -431,3 +431,6 @@ details.ai-box[open] summary::after { content: " ▴" }
 .dphoto-b { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px }
 .dphoto-b .btn { background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(4px) }
 .dphoto-add { display: block; text-align: center; padding: 14px; border: 1.5px dashed var(--line); border-radius: 14px; color: var(--accent); font-weight: 600; cursor: pointer }
+
+/* search sheets keep a fixed height: no jumping while typing, search stays above the keyboard */
+.sheet.tall { height: 92dvh }
