@@ -720,3 +720,30 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .rc-d { text-align: right; font-weight: 700; font-size: .85rem; color: var(--muted) }
 .rc-d.up { color: var(--ok) }
 .rc-d.down { color: var(--warn) }
+
+/* weekly menu */
+#platsView { grid-template-columns: repeat(4, 1fr) }
+.mday { border-top: 1px solid var(--line); padding: 10px 0 4px; display: grid; gap: 2px }
+.mday-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap }
+.mday-h > b { text-transform: capitalize }
+.mmeal { display: grid; grid-template-columns: 26px 1fr 34px; align-items: center; gap: 6px; min-height: 36px }
+.mm-l { font-size: 1.05rem; text-align: center }
+.mm-items { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0 }
+.mm-add { width: 32px; height: 32px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--accent); font-size: 1.1rem; font-weight: 700; padding: 0 }
+.pchip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); font-size: .82rem; font-weight: 600; max-width: 100% }
+.pchip button { border: 0; background: none; color: var(--muted); padding: 2px 6px; font-size: .75rem }
+.pchip.done { opacity: .55; text-decoration: line-through }
+.plan-l { font-size: .85rem }
+/* shopping list */
+.shop-h { margin: 14px 0 4px; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted) }
+.shop { display: grid }
+.shop-i { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 9px 2px; border-bottom: 1px solid var(--line); cursor: pointer }
+.shop-i input { width: 20px; height: 20px; accent-color: var(--accent) }
+.shop-i.done span, .shop-i.done b { opacity: .45; text-decoration: line-through }
+
+/* reminders */
+.rems { display: grid; gap: 2px }
+.rem { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line) }
+.rem:last-child { border-bottom: 0 }
+.rem > span { display: grid; min-width: 0 }
+.rem input[type=time] { width: 92px; padding: 6px 6px }

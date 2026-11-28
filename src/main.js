@@ -303,6 +303,8 @@ const HELP = {
     <p>2. Tu peux relire et corriger le fichier dans n'importe quel éditeur de texte : chaque recette a ses infos, ses astuces et un tableau d'ingrédients (valeurs pour 100 g).</p>
     <p>3. Envoie-toi le fichier (Drive, mail…), puis choisis-le ici. L'app le lit elle-même : <b>aucun token</b> utilisé.</p>
     <p>Une recette qui porte le même nom qu'un de tes plats le remplace, si tu la coches.</p>`,
+  menu: "Prévois tes plats sur les 7 prochains jours avec ＋ (choisis le nombre de parts). Le jour venu, ils apparaissent sur l'Assiette : un toucher les ajoute au repas. 🛒 Liste de courses additionne les ingrédients des plats prévus (selon les parts), rangés par rayon ; coche au fur et à mesure, copie ou partage la liste.",
+  rem: "Une app installée depuis un site ne peut pas sonner seule à heure fixe. Les rappels passent donc par <b>Google Agenda</b> : choisis l'heure, touche 📅 Agenda, puis <b>Enregistrer</b>. L'événement se répète (tous les jours ou certains jours) et Agenda t'envoie la notification. Astuce : dans l'événement, règle la notification sur « au moment de l'événement ». Pour arrêter, supprime l'événement dans Agenda (« tous les événements »).",
   rec: "Ouvre un site, choisis une recette, puis <b>Partager → Recompo</b> (ou copie son lien ici). L'app lit la page, Claude prépare le plat avec ses ingrédients : tu vérifies, puis tu enregistres.<br><br>Recompo n'apparaît pas dans Partager ? Il faut l'app <b>installée</b> depuis Chrome (menu ⋮ → <b>Installer l'application</b>, pas « Ajouter un raccourci »). Si elle était déjà installée, désinstalle-la puis réinstalle-la : Android ne découvre le partage qu'à l'installation. Tes données restent dans Chrome, mais fais une sauvegarde avant, par sécurité.",
   baseai: "Écris l'aliment et la portion (« 1 pot de skyr Siggi's 140 g », « 100 g de pois chiches cuits »), Claude donne les valeurs.",
   imp: "Claude garde ton repas mais propose 1 à 3 astuces pour ajouter des protéines « invisibles ».",
@@ -427,6 +429,7 @@ function renderMeals() {
         <span class="muted small num">${r0(sub.k)} / ${mk} kcal</span>
         ${es.length ? `<span class="mmac" aria-label="Protéines ${r0(sub.p)} sur ${r0(tg.p * sh)} g, glucides ${r0(sub.g)} sur ${r0(tg.g * sh)} g, lipides ${r0(sub.l)} sur ${r0(tg.l * sh)} g">${mm("P", sub.p, tg.p * sh, "var(--prot)")}${mm("G", sub.g, tg.g * sh, "var(--carb)")}${mm("L", sub.l, tg.l * sh, "var(--fat)")}</span>` : ""}
         ${names ? `<span class="muted small ell">${esc(names)}</span>` : quick}
+        ${planItems(S.date, m).map((x, i) => !x.done && S.foods[x.id] ? `<button class="linkbtn plan-l" data-act="plan-eat" data-k="${S.date}" data-meal="${m}" data-i="${i}">📅 + ${esc(S.foods[x.id].name)}${x.q !== 1 ? ` ×${fr(x.q)}` : ""} <span class="muted">(prévu)</span></button>` : "").join("")}
       </span>
       <button class="plus" data-act="open-add" data-meal="${m}" aria-label="Ajouter au ${esc(label.toLowerCase())}">+</button>
     </div>`;
@@ -1011,6 +1014,36 @@ function renderRecap() {
     <p class="hh-msg">🎯 Pour la semaine prochaine : <b>${esc(next)}</b>.</p>
     <button class="btn sm" data-act="recap-open" data-k="${wk[0]}">Voir le détail</button>`;
 }
+
+/* ---------- reminders: a website can't ring at a set time by itself, so they are recurring Google Agenda events ---------- */
+const REMS = [
+  ["pdj", "☕ Noter mon petit-déj", "08:30", "FREQ=DAILY", "Note ton petit-déjeuner dans Recompo."],
+  ["dej", "🥗 Noter mon déjeuner", "13:30", "FREQ=DAILY", "Note ton déjeuner dans Recompo."],
+  ["diner", "🍲 Noter mon dîner", "20:30", "FREQ=DAILY", "Note ton dîner dans Recompo, et regarde tes protéines du jour."],
+  ["renfo", "💪 Mini-séance renfo", "18:30", "FREQ=WEEKLY;BYDAY=MO,WE,FR", "10 minutes de renfo : ouvre Recompo → Bouger. Lundi, mercredi, vendredi."],
+  ["pesee", "⚖️ Me peser", "08:00", "FREQ=WEEKLY;BYDAY=MO", "Pesée du lundi matin : Recompo → Profil → Mon poids aujourd'hui."],
+];
+function renderReminders() {
+  const el = $("#remCard"); if (!el) return;
+  const t = S.settings.remTimes || {};
+  el.innerHTML = `<div class="card-h"><h2>Rappels${helpQ("rem")}</h2></div>
+    <div class="rems">${REMS.map(([id, l, def, rule]) => `<div class="rem"><span><b>${l}</b><span class="muted small">${/WEEKLY;BYDAY=MO,WE,FR/.test(rule) ? "lun., mer., ven." : /BYDAY=MO$/.test(rule) ? "chaque lundi" : "tous les jours"}</span></span>
+      <input type="time" value="${esc(t[id] || def)}" data-rem="${id}" aria-label="Heure du rappel ${esc(l)}"><button class="btn sm" data-act="rem-add" data-id="${id}">📅 Agenda</button></div>`).join("")}</div>`;
+  el.onchange = e => { const i = e.target.closest("[data-rem]"); if (i) { S.settings.remTimes = { ...(S.settings.remTimes || {}), [i.dataset.rem]: i.value }; save(); } };
+}
+function remLink(id) {
+  const [, l, def, rule, details] = REMS.find(r => r[0] === id), hm = ((S.settings.remTimes || {})[id] || def).split(":");
+  // first occurrence: from tomorrow, the first day that matches the rule (local time zone of the phone)
+  const DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"], by = (rule.match(/BYDAY=([A-Z,]+)/) || [])[1]?.split(",");
+  let k0 = addDays(TODAY(), 1); while (by && !by.includes(DAYS[dateOf(k0).getDay()])) k0 = addDays(k0, 1);
+  const d = dateOf(k0), p = n => String(n).padStart(2, "0");
+  const start = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}T${p(+hm[0])}${p(+hm[1])}00`;
+  const e = new Date(d.getFullYear(), d.getMonth(), d.getDate(), +hm[0], +hm[1] + 5);
+  const end = `${e.getFullYear()}${p(e.getMonth() + 1)}${p(e.getDate())}T${p(e.getHours())}${p(e.getMinutes())}00`;
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Paris";
+  const q = new URLSearchParams({ action: "TEMPLATE", text: l.replace(/^\S+\s/, "") + " · Recompo", details: details + "\nhttps://helene-b17.github.io/coach-recompo/", dates: `${start}/${end}`, ctz: tz, recur: "RRULE:" + rule });
+  return "https://calendar.google.com/calendar/render?" + q.toString();
+}
 /* ---------- badges & celebrations ---------- */
 // All computed from the history, so they survive a restore. S.settings.badges keeps the date each was first seen.
 function badgeList() {
@@ -1107,7 +1140,7 @@ function renderProfile() {
       ${ib.cibleMg || ib.cibleMuscle ? `<p>L'objectif n'est pas de maigrir mais de <b>changer la composition</b> : <b>${esc(ib.cibleMg)} kg de gras et +${esc(ib.cibleMuscle)} kg de muscle</b>. Trois leviers : <b>des protéines tous les jours (${tg.p} g)</b>, <b>du renforcement 3 fois par semaine</b> même court, et un déficit calorique léger seulement.</p>` : ""}`;
   }
   const ms = [...(ib && ib.date ? [{ id: "ib", date: ib.date, poids: ib.poids, tgc: ib.tgc, mms: ib.mms, ref: true }] : []), ...Object.entries(S.measures).map(([id, m]) => ({ id, ...m }))].sort((a, b) => b.date.localeCompare(a.date));
-  renderWeightCard();
+  renderWeightCard(); renderReminders();
   const mv = v => v ? esc(fr(num(v))) : "–";
   $("#measures").innerHTML = ms.length ? `<table class="mtable"><thead><tr><th>Date</th><th>Poids<br><span>kg</span></th><th>Gras<br><span>%</span></th><th>Muscle<br><span>kg</span></th><th>Taille<br><span>cm</span></th><th></th></tr></thead><tbody>${ms.map(m => `<tr><td class="num">${esc(dateOf(m.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" }))}</td><td class="num">${mv(m.poids)}</td><td class="num">${mv(m.tgc)}</td><td class="num">${mv(m.mms)}</td><td class="num">${mv(m.taille)}</td><td>${m.ref ? `<span class="mref" title="Bilan de départ">★</span>` : `<button class="btn ghost sm" data-act="del-measure" data-id="${esc(m.id)}" aria-label="Supprimer">✕</button>`}</td></tr>`).join("")}</tbody></table>` : "";
   $("#keyStatus").textContent = S.settings.apiKey ? "Clé enregistrée sur ce téléphone." : "Pas encore de clé : les fonctions Claude sont désactivées.";
@@ -1277,13 +1310,102 @@ function sharedRecipe() {
   importRecipe(found);
 }
 
+
+/* ---------- weekly menu & shopping list (Plats → Menu) ----------
+   S.settings.plan = { "YYYY-MM-DD": { dej: [{ id, q, done }] } } — id is a dish of "Mes plats", q = portions. */
+const MENU = { off: 0, pick: null, q: 1, s: "" };
+const planDay = k => (S.settings.plan || {})[k] || {};
+const planItems = (k, m) => planDay(k)[m] || [];
+function planSet(k, m, items) {
+  const plan = { ...(S.settings.plan || {}) }, d = { ...(plan[k] || {}) };
+  if (items.length) d[m] = items; else delete d[m];
+  if (Object.keys(d).length) plan[k] = d; else delete plan[k];
+  // forget plans older than 2 weeks
+  const old = addDays(TODAY(), -14); for (const x of Object.keys(plan)) if (x < old) delete plan[x];
+  S.settings.plan = plan; save();
+}
+const menuDays = () => Array.from({ length: 7 }, (_, i) => addDays(TODAY(), MENU.off * 7 + i));
+function renderMenu() {
+  const el = $("#menuCard"); if (!el) return;
+  const days = menuDays(), n = days.reduce((a, k) => a + MEALS.reduce((b, [m]) => b + planItems(k, m).filter(x => !x.done).length, 0), 0);
+  const dLab = k => k === TODAY() ? "Aujourd'hui" : k === addDays(TODAY(), 1) ? "Demain" : dateOf(k).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" });
+  el.innerHTML = `<div class="card-h"><h2>Menu de la semaine${helpQ("menu")}</h2></div>
+    <div class="hnav"><button data-act="menu-prev" aria-label="Semaine précédente" ${MENU.off <= 0 ? "disabled" : ""}>‹</button><b>${esc(dateOf(days[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))} – ${esc(dateOf(days[6]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}</b><button data-act="menu-next" aria-label="Semaine suivante" ${MENU.off >= 3 ? "disabled" : ""}>›</button></div>
+    <div class="pl-act"><button class="btn primary pl-main" data-act="shop-open" ${n ? "" : "disabled"}>🛒 Liste de courses${n ? ` · ${n} plat${n > 1 ? "s" : ""}` : ""}</button></div>
+    ${days.map(k => {
+      const tot = MEALS.reduce((a, [m]) => planItems(k, m).reduce((b, x) => { const f = S.foods[x.id]; return f ? { k: b.k + f.kcal * x.q, p: b.p + f.p * x.q } : b; }, a), { k: 0, p: 0 });
+      return `<div class="mday"><div class="mday-h"><b>${esc(dLab(k))}</b>${tot.k ? `<span class="muted small num">≈ ${r0(tot.k)} kcal · <b style="color:var(--prot)">${r0(tot.p)} g prot.</b></span>` : ""}</div>
+        ${MEALS.map(([m, l]) => { const items = planItems(k, m);
+          return `<div class="mmeal"><span class="mm-l" title="${esc(l)}">${MEAL_ICON[m]}</span><span class="mm-items">${items.map((x, i) => { const f = S.foods[x.id];
+            return `<span class="pchip ${x.done ? "done" : ""}">${x.done ? "✓ " : ""}${esc(f ? f.name : "Plat supprimé")}${x.q !== 1 ? ` <b class="num">×${fr(x.q)}</b>` : ""}<button data-act="plan-del" data-k="${k}" data-meal="${m}" data-i="${i}" aria-label="Retirer">✕</button></span>`; }).join("") || `<span class="muted small">${esc(l)}</span>`}</span>
+            <button class="mm-add" data-act="plan-pick" data-k="${k}" data-meal="${m}" aria-label="Prévoir un plat pour ${esc(l.toLowerCase())} ${esc(dLab(k))}">＋</button></div>`; }).join("")}</div>`;
+    }).join("")}`;
+}
+function openPlanPick(k, m) {
+  MENU.pick = { k, m }; MENU.q = 1; MENU.s = "";
+  const label = `${k === TODAY() ? "Aujourd'hui" : dateOf(k).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" })} · ${mealLabel(m)}`;
+  openModal(sheet(label, `<div id="planList" class="est"></div>`, `<div class="row"><input type="search" id="planSearch" placeholder="Chercher un plat…" autocomplete="off" style="flex:1 1 160px"></div>
+    <div class="chips" id="planQ" role="group" aria-label="Portions">${[0.5, 1, 1.5, 2, 3, 4].map(q => `<button class="chip sm num" data-q="${q}" aria-pressed="${q === 1}">${fr(q)} part${q > 1 ? "s" : ""}</button>`).join("")}</div>`).replace('class="sheet"', 'class="sheet tall"'));
+  $("#planSearch").oninput = e => { MENU.s = e.target.value; renderPlanList(); };
+  $("#planQ").onclick = e => { const c = e.target.closest("[data-q]"); if (!c) return; MENU.q = num(c.dataset.q); $$("#planQ .chip").forEach(x => x.setAttribute("aria-pressed", String(x === c))); };
+  renderPlanList();
+}
+function renderPlanList() {
+  const q = norm(MENU.s.trim()), use = dishUsage();
+  const list = Object.entries(S.foods).filter(([, f]) => !q || norm(f.name).includes(q)).sort((a, b) => (use[b[1].name.toLowerCase()] || 0) - (use[a[1].name.toLowerCase()] || 0) || a[1].name.localeCompare(b[1].name));
+  $("#planList").innerHTML = list.length ? list.slice(0, 80).map(([id, f]) => `<button class="food" data-act="plan-add" data-id="${esc(id)}">
+      <span><div class="nm">${esc(f.name)}</div><div class="mac">${esc(f.portion || "1 part")} · <b>P ${r1(f.p)}</b>${f.ings?.length ? ` · ${f.ings.length} ingrédients` : ""}</div></span><span class="k num">${r0(f.kcal)} kcal<span class="plus">+</span></span></button>`).join("")
+    : `<p class="muted small">Aucun plat. Crée ou importe tes plats dans « Mes plats ».</p>`;
+}
+// shopping list: ingredients of the planned dishes not eaten yet, scaled to the portions, summed by name
+function shopList() {
+  const items = new Map(), noIngs = [];
+  const catOf = it => { const f = it.src ? baseFoods(true).find(x => x.id === it.src) : findBaseFood(it.name); return f?.cat || "autre"; };
+  for (const k of menuDays()) for (const [m] of MEALS) for (const x of planItems(k, m)) {
+    if (x.done) continue;
+    const f = S.foods[x.id]; if (!f) continue;
+    if (!f.ings?.length) { noIngs.push(`${f.name}${x.q !== 1 ? " ×" + fr(x.q) : ""}`); continue; }
+    const k2 = x.q / Math.max(1, num(f.serv, 1));
+    for (const it of f.ings) {
+      const kind = it.unit !== "g" ? "x" : it.ml ? "ml" : "g", key = norm(it.name) + "|" + kind;
+      const cur = items.get(key) || { name: it.name, kind, amt: 0, u: it.u, portion: it.portion, cat: catOf(it) };
+      cur.amt += kind === "ml" ? it.amount / (it.dens || 1) * k2 : it.amount * k2;
+      items.set(key, cur);
+    }
+  }
+  return { list: [...items.entries()].map(([key, v]) => ({ key, ...v })), noIngs };
+}
+const qtyTxt = v => v.kind === "x" ? `${fr(v.amt)} × ${v.portion || "portion"}`
+  : v.kind === "ml" ? (v.amt >= 1000 ? `${fr(v.amt / 1000)} l` : `${r0(v.amt)} ml`)
+  : v.u ? `${fr(Math.round(v.amt / v.u.g * 2) / 2)} ${esc(v.u.n)} (${r0(v.amt)} g)` : v.amt >= 1000 ? `${fr(v.amt / 1000)} kg` : `${r0(v.amt)} g`;
+function openShop() {
+  openModal(sheet("Liste de courses", `<div id="shopBody"></div>`).replace('class="sheet"', 'class="sheet tall"'));
+  renderShop();
+}
+function renderShop() {
+  const el = $("#shopBody"); if (!el) return;
+  const { list, noIngs } = shopList(), done = S.settings.shopDone || {}, CL = Object.fromEntries(CATS);
+  const groups = {}; for (const v of list) (groups[v.cat] ||= []).push(v);
+  const order = ["veg", "leg", "fec", "prot", "lait", "gras", "epi", "pdj", "snack", "boisson", "plat", "autre"];
+  const left = list.filter(v => !done[v.key]).length;
+  el.innerHTML = `<p class="muted small">Pour les plats prévus du ${esc(dateOf(menuDays()[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))} au ${esc(dateOf(menuDays()[6]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}, pas encore mangés. ${left} article${left > 1 ? "s" : ""} à prendre.</p>
+    <div class="row" style="gap:8px"><button class="btn sm" data-act="shop-copy">📋 Copier</button>${navigator.share ? `<button class="btn sm" data-act="shop-share">📤 Partager</button>` : ""}<button class="btn ghost sm" data-act="shop-reset">Tout décocher</button></div>
+    ${Object.keys(groups).sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(c => `<h3 class="shop-h">${esc(c === "autre" ? "Autres" : CL[c] || c)}</h3>
+      <div class="shop">${groups[c].sort((a, b) => a.name.localeCompare(b.name)).map(v => `<label class="shop-i ${done[v.key] ? "done" : ""}"><input type="checkbox" data-shop="${esc(v.key)}" ${done[v.key] ? "checked" : ""}><span>${esc(v.name)}</span><b class="num">${qtyTxt(v)}</b></label>`).join("")}</div>`).join("")}
+    ${noIngs.length ? `<p class="note">Sans liste d'ingrédients (à prévoir à part) : ${noIngs.map(esc).join(", ")}.</p>` : ""}
+    ${list.length ? "" : `<p class="muted small">Rien à acheter : ajoute des plats avec ingrédients au menu.</p>`}`;
+  el.onchange = e => { const c = e.target.closest("[data-shop]"); if (!c) return; S.settings.shopDone = { ...(S.settings.shopDone || {}), [c.dataset.shop]: c.checked }; if (!c.checked) delete S.settings.shopDone[c.dataset.shop]; save(); renderShop(); };
+}
+const shopText = () => { const { list } = shopList(), done = S.settings.shopDone || {};
+  return "🛒 Courses\n" + list.filter(v => !done[v.key]).sort((a, b) => a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name)).map(v => `- ${v.name} : ${qtyTxt(v).replace(/&amp;/g, "&")}`).join("\n"); };
 /* ---------- base foods (Plats tab, second view) ---------- */
 const BS = { view: "mine", q: "", cat: "all", showHidden: false };
 const BASE_CATS = CATS.filter(([c]) => c !== "recent" && c !== "mes");
 function renderBase() {
   $$("#platsView button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pv === BS.view)));
-  $("#baseCard").hidden = BS.view !== "base"; $("#mineCard").hidden = BS.view !== "mine"; $("#recCard").hidden = BS.view !== "rec";
+  $("#baseCard").hidden = BS.view !== "base"; $("#mineCard").hidden = BS.view !== "mine"; $("#recCard").hidden = BS.view !== "rec"; $("#menuCard").hidden = BS.view !== "menu";
   if (BS.view === "rec") renderRecipes();
+  if (BS.view === "menu") renderMenu();
   const sel = $("#baseCat");
   if (!sel.options.length) sel.innerHTML = `<option value="all">Toutes</option>` + BASE_CATS.map(([c, l]) => `<option value="${c}">${l}</option>`).join("");
   const q = norm(BS.q.trim()), all = baseFoods(true);
@@ -2228,6 +2350,20 @@ document.addEventListener("click", e => {
     case "del-dish": if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Supprimer ?"; return; } delete S.foods[b.dataset.id]; save(); return renderAll();
     case "recap-close": { const k = weekKeys(new Date().getDay() === 1 ? addDays(TODAY(), -7) : TODAY())[0]; S.settings.recapSeen = k; save(); return renderRecap(); }
     case "recap-open": H.mode = "week"; H.anchor = b.dataset.k; S.tab = "semaine"; renderHeader(); renderWeek(); return window.scrollTo(0, 0);
+    case "menu-prev": MENU.off = Math.max(0, MENU.off - 1); return renderMenu();
+    case "menu-next": MENU.off = Math.min(3, MENU.off + 1); return renderMenu();
+    case "plan-pick": return openPlanPick(b.dataset.k, b.dataset.meal);
+    case "plan-add": { const P = MENU.pick; if (!P) return; planSet(P.k, P.m, [...planItems(P.k, P.m), { id: b.dataset.id, q: MENU.q }]); closeModal(); renderMenu(); renderMeals(); return toast(`${S.foods[b.dataset.id]?.name || "Plat"} prévu`); }
+    case "plan-del": { const items = [...planItems(b.dataset.k, b.dataset.meal)]; items.splice(num(b.dataset.i), 1); planSet(b.dataset.k, b.dataset.meal, items); renderMenu(); return renderMeals(); }
+    case "plan-eat": {
+      const items = planItems(b.dataset.k, b.dataset.meal).map(x => ({ ...x })), x = items[num(b.dataset.i)], f = x && S.foods[x.id]; if (!f) return;
+      x.done = true; planSet(b.dataset.k, b.dataset.meal, items); addEntry(b.dataset.meal, f, x.q); return toast(`${f.name} ajouté`);
+    }
+    case "shop-open": return openShop();
+    case "shop-reset": S.settings.shopDone = {}; save(); return renderShop();
+    case "shop-copy": navigator.clipboard?.writeText(shopText()).then(() => toast("Liste copiée"), () => toast("Copie impossible")); return;
+    case "shop-share": navigator.share?.({ title: "Courses", text: shopText() }).catch(() => {}); return;
+    case "rem-add": window.open(remLink(b.dataset.id), "_blank", "noopener"); return;
     case "badge": { const x = badgeList().find(y => y.id === b.dataset.id); if (x) toast(`${x.icon} ${x.name} : ${x.desc}${x.got ? " ✓" : ` (${x.cur}/${x.goal})`}`); return; }
     case "wc": WC.k = b.dataset.k; return renderWeightCard();
     case "q-weigh": { const v = num($("#qW").value); if (!(v >= 20 && v <= 300)) { toast("Indique ton poids en kg."); return $("#qW").focus(); }

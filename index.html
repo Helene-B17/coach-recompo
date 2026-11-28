@@ -91,8 +91,9 @@
 
     <!-- PLATS -->
     <section class="panel" id="tab-plats" hidden>
-      <div class="seg two" id="platsView"><button data-pv="base" aria-pressed="false"><b>Aliments de base</b></button><button data-pv="mine" aria-pressed="true"><b>Mes plats</b></button><button data-pv="rec" aria-pressed="false"><b>Recettes</b></button></div>
+      <div class="seg two" id="platsView"><button data-pv="base" aria-pressed="false"><b>Aliments de base</b></button><button data-pv="mine" aria-pressed="true"><b>Mes plats</b></button><button data-pv="rec" aria-pressed="false"><b>Recettes</b></button><button data-pv="menu" aria-pressed="false"><b>Menu</b></button></div>
       <div class="card" id="recCard" hidden></div>
+      <div class="card" id="menuCard" hidden></div>
       <div class="card" id="baseCard" hidden>
         <div class="card-h"><h2>Aliments de base<button class="help-q" data-act="help" data-h="base" aria-label="Explication">?</button></h2></div>
         <div class="pl-act"><button class="btn primary pl-main" data-act="base-new"><span aria-hidden="true">＋</span> Ajouter un aliment</button></div>
@@ -184,6 +185,7 @@
         <div class="row"><input type="password" id="sKey" placeholder="sk-or-…" autocomplete="off" style="flex:3 1 220px"><button class="btn soft" id="testKey" style="flex:0 0 auto">Enregistrer et tester</button></div>
         <div class="note" id="keyStatus"></div>
       </div>
+      <div class="card" id="remCard"></div>
       <div class="card">
         <h2>Sauvegarde<button class="help-q" data-act="help" data-h="backup" aria-label="Explication">?</button></h2>
         <div class="bk">
