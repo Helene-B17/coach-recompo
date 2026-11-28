@@ -1,0 +1,133 @@
+// Claude calls, made from the phone with the user's own API key.
+// The key never leaves this device except to api.anthropic.com.
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { z } from "zod";
+
+const MODEL = "claude-opus-5-5";
+
+export class AiError extends Error {
+  constructor(code, message) { super(message || code); this.code = code; }
+}
+
+let client = null, clientKey = null;
+function getClient(apiKey) {
+  if (!apiKey) throw new AiError("no_key");
+  if (!client || clientKey !== apiKey) {
+    // Personal app: the key is typed by its owner and stored on her phone only.
+    client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 2, timeout: 120_000 });
+    clientKey = apiKey;
+  }
+  return client;
+}
+
+async function ask(apiKey, content, schema, { effort = "low", signal } = {}) {
+  const c = getClient(apiKey);
+  try {
+    const res = await c.beta.messages.parse({
+      model: MODEL,
+      max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort, format: betaZodOutputFormat(schema) },
+      messages: [{ role: "user", content }],
+    }, { signal });
+    if (res.stop_reason === "refusal") throw new AiError("refusal");
+    if (res.stop_reason === "max_tokens" || !res.parsed_output) throw new AiError("parse");
+    return res.parsed_output;
+  } catch (e) {
+    if (e instanceof AiError) throw e;
+    if (e instanceof Anthropic.APIUserAbortError) throw new AiError("cancelled");
+    if (e instanceof Anthropic.AuthenticationError) throw new AiError("auth");
+    if (e instanceof Anthropic.PermissionDeniedError) throw new AiError("auth");
+    if (e instanceof Anthropic.RateLimitError) throw new AiError("rate");
+    if (e instanceof Anthropic.BadRequestError) throw new AiError("bad_request", e.message);
+    if (e instanceof Anthropic.APIConnectionError) throw new AiError("offline");
+    if (e instanceof Anthropic.APIError) throw new AiError("api", e.message);
+    throw new AiError("parse", e && e.message);
+  }
+}
+
+export function aiMessage(e) {
+  switch (e && e.code) {
+    case "no_key": return "Ajoute ta clé API Claude dans Profil → Réglages pour utiliser cette fonction.";
+    case "auth": return "Clé API refusée. Vérifie-la dans Profil → Réglages.";
+    case "rate": return "Trop de demandes ou crédit épuisé. Réessaie dans quelques minutes.";
+    case "offline": return "Pas de connexion internet. Réessaie quand tu es en ligne.";
+    case "refusal": return "Claude n'a pas pu répondre à cette demande. Reformule-la.";
+    case "cancelled": return "";
+    case "parse": return "Réponse incomplète. Réessaie.";
+    default: return "Claude n'a pas répondu. Réessaie dans un instant.";
+  }
+}
+
+/* ---------- images: downscale on the phone before sending ---------- */
+async function toImageBlock(file) {
+  const bmp = await createImageBitmap(file);
+  const max = 1568, k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+  const data = cv.toDataURL("image/jpeg", 0.85).split(",")[1];
+  return { type: "image", source: { type: "base64", media_type: "image/jpeg", data } };
+}
+async function withImages(files, text) {
+  const imgs = [];
+  for (const f of (files || []).slice(0, 4)) imgs.push(await toImageBlock(f));
+  return [...imgs, { type: "text", text }];
+}
+
+/* ---------- schemas ---------- */
+const Item = z.object({ name: z.string(), portion: z.string(), kcal: z.number(), p: z.number(), g: z.number(), l: z.number() });
+const MealSchema = z.object({ items: z.array(Item), comment: z.string() });
+const LabelSchema = z.object({
+  name: z.string(), kcal: z.number(), p: z.number(), g: z.number(), l: z.number(),
+  portion_g: z.number(), source: z.enum(["etiquette", "estimation"]), note: z.string(),
+});
+const DishSchema = z.object({ kcal: z.number(), p: z.number(), g: z.number(), l: z.number(), comment: z.string() });
+const IdeasSchema = z.object({ ideas: z.array(z.object({ titre: z.string(), description: z.string(), kcal: z.number(), p: z.number() })) });
+
+const profileLine = prefs => `Profil de l'utilisatrice : ${prefs || "femme adulte, objectif recomposition corporelle (moins de gras, plus de muscle), priorité aux protéines."}`;
+
+/* ---------- features ---------- */
+export async function estimateMeal(apiKey, { text, files, prefs, signal }) {
+  const prompt = `Tu es diététicien. Estime les apports de ce que j'ai mangé. Si la quantité n'est pas précisée, prends une portion française typique pour une femme adulte. Sépare les aliments distincts.
+${files && files.length ? "Une photo du repas est jointe." : ""}
+Description : """${text || "voir la photo"}"""
+Pour chaque aliment : name (nom court en français), portion (quantité estimée), kcal, p (protéines g), g (glucides g), l (lipides g), valeurs pour la portion indiquée, arrondies.
+comment : une phrase courte et bienveillante en français, avec une astuce protéines si utile.
+${profileLine(prefs)}`;
+  return ask(apiKey, await withImages(files, prompt), MealSchema, { signal });
+}
+
+export async function readLabel(apiKey, { files, signal }) {
+  const prompt = `Ces photos montrent l'emballage d'un produit alimentaire vendu en France (tableau nutritionnel, devant du paquet ou code-barre).
+Lis le tableau nutritionnel pour 100 g (ou 100 ml) : kcal, p (protéines g), g (glucides g), l (lipides g).
+Si le tableau n'est pas lisible, identifie le produit (marque, nom) et donne des valeurs typiques avec source "estimation" ; sinon source "etiquette".
+name : nom court du produit avec la marque. portion_g : portion habituelle en grammes (celle du paquet si indiquée). note : une phrase courte en français, par exemple sur la teneur en protéines.`;
+  return ask(apiKey, await withImages(files, prompt), LabelSchema, { signal });
+}
+
+export async function estimateDish(apiKey, { name, recipe, servings, signal }) {
+  const prompt = `Tu es diététicien. Voici une recette maison${name ? " (" + name + ")" : ""} pour ${servings} portions :
+"""${recipe}"""
+Calcule les valeurs nutritionnelles pour UNE portion : kcal, p (protéines g), g (glucides g), l (lipides g).
+comment : une phrase en français sur la teneur en protéines et une astuce simple pour l'augmenter, sans soja.`;
+  return ask(apiKey, prompt, DishSchema, { signal });
+}
+
+export async function suggestMeals(apiKey, { prefs, eaten, kcalLeft, protLeft, mealLabel, dishes, signal }) {
+  const prompt = `${profileLine(prefs)}
+Aujourd'hui j'ai déjà mangé : ${eaten || "rien"}.
+Il me reste environ ${kcalLeft} kcal et ${protLeft} g de protéines pour la journée. Prochain repas : ${mealLabel}.
+${dishes ? "Mes plats maison habituels : " + dishes + "." : ""}
+Propose 3 idées simples et réalistes pour ce repas (préparation courte, ingrédients de supermarché français), qui aident à combler les protéines sans dépasser les calories.
+Pour chaque idée : titre, description (une ou deux phrases), kcal, p (protéines g).`;
+  const r = await ask(apiKey, prompt, IdeasSchema, { effort: "medium", signal });
+  return r.ideas.slice(0, 3);
+}
+
+export async function testKey(apiKey) {
+  await ask(apiKey, "Réponds avec ok = true.", z.object({ ok: z.boolean() }));
+  return true;
+}
