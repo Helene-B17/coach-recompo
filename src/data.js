@@ -1,7 +1,8 @@
 // Reference data shipped with the app. No personal data here: the profile
 // (InBody, weight, API key) lives only in the phone's storage.
 
-const F = (id, name, portion, kcal, p, g, l, cat) => ({ id, name, portion, kcal, p, g, l, cat });
+// fv = portions of fruit & vegetables (PNNS: 1 portion = 80-100 g; potatoes and pulses don't count).
+const F = (id, name, portion, kcal, p, g, l, cat, fv = 0) => ({ id, name, portion, kcal, p, g, l, cat, fv });
 // Composed dishes copied once into "Mes plats" (editable there), not base foods.
 const PDJ_RECIPE = "1 bol de lait demi-écrémé (250 ml), 1 c. à soupe de Poulain Grand Arôme, 1 c. à soupe de cacao Van Houten 100 %, 2 carrés de chocolat aux épices, 2 tranches de brioche La Boulangère, 30 g de pâte à tartiner U";
 export const STARTER_DISHES = {
@@ -49,24 +50,34 @@ export const FOODS = [
   F("pdt", "Pommes de terre", "200 g", 160, 4, 34, 0.2, "fec"),
   F("painc", "Pain complet", "1 tranche (35 g)", 85, 3.2, 15, 1, "fec"),
   F("baguette", "Baguette", "¼ (60 g)", 165, 5.5, 34, 0.8, "fec"),
-  F("legumes", "Légumes cuits", "portion 200 g", 60, 3, 9, 0.5, "veg"),
-  F("salade", "Salade verte + vinaigrette", "1 c. à soupe d'huile", 100, 1, 2, 10, "veg"),
-  F("soupe", "Soupe de légumes", "bol 300 ml", 90, 3, 14, 2.5, "veg"),
+  F("legumes", "Légumes cuits", "portion 200 g", 60, 3, 9, 0.5, "veg", 2),
+  F("salade", "Salade verte + vinaigrette", "1 c. à soupe d'huile", 100, 1, 2, 10, "veg", 1),
+  F("soupe", "Soupe de légumes", "bol 300 ml", 90, 3, 14, 2.5, "veg", 2),
+  F("crudites", "Crudités (carottes râpées, tomates…)", "100 g", 35, 1, 6, 0.3, "veg", 1),
+  F("legsurg", "Poêlée de légumes surgelés", "200 g", 110, 4, 14, 3.5, "veg", 2),
+  F("ratatouille", "Ratatouille", "200 g", 130, 2.5, 12, 7, "veg", 2),
+  F("haricotsv", "Haricots verts", "150 g", 45, 2.7, 6, 0.3, "veg", 1.5),
   F("quichel", "Quiche lorraine", "1 part (150 g)", 400, 13, 25, 28, "plat"),
-  F("quichev", "Quiche légumes-fromage", "1 part (150 g)", 360, 12, 24, 24, "plat"),
+  F("quichev", "Quiche légumes-fromage", "1 part (150 g)", 360, 12, 24, 24, "plat", 0.5),
   F("pizza", "Pizza margherita", "½ pizza", 400, 16, 50, 14, "plat"),
   F("huile", "Huile d'olive", "1 c. à soupe", 90, 0, 0, 10, "gras"),
   F("beurre", "Beurre", "10 g", 75, 0, 0, 8.2, "gras"),
   F("creme", "Crème fraîche", "2 c. à soupe (30 g)", 90, 0.7, 1, 9, "gras"),
-  F("banane", "Banane", "1 moyenne", 105, 1.3, 27, 0.4, "snack"),
-  F("pomme", "Pomme", "1 moyenne", 80, 0.4, 19, 0.3, "snack"),
-  F("compote", "Compote", "100 g", 70, 0.3, 16, 0.1, "snack"),
+  F("banane", "Banane", "1 moyenne", 105, 1.3, 27, 0.4, "snack", 1),
+  F("pomme", "Pomme", "1 moyenne", 80, 0.4, 19, 0.3, "snack", 1),
+  F("compote", "Compote sans sucre ajouté", "100 g", 55, 0.3, 12, 0.1, "snack", 1),
+  F("clementines", "Clémentines", "2 fruits", 70, 1.2, 16, 0.3, "snack", 1),
+  F("orange", "Orange", "1 moyenne", 70, 1.3, 15, 0.2, "snack", 1),
+  F("fruitsrouges", "Fruits rouges (frais ou surgelés)", "100 g", 45, 1, 8, 0.4, "snack", 1),
+  F("kiwi", "Kiwis", "2 fruits", 90, 1.7, 20, 0.8, "snack", 1),
+  F("abricotsecs", "Abricots secs", "30 g (4 fruits)", 80, 1, 17, 0.2, "snack", 1),
   F("amandes", "Amandes", "20 g (une poignée)", 120, 4.2, 1.8, 10.5, "snack"),
   F("cacahuete", "Beurre de cacahuète", "1 c. à soupe (15 g)", 92, 3.8, 2.4, 7.5, "snack"),
   F("chocnoir", "Chocolat noir", "2 carrés (10 g)", 55, 0.8, 3.5, 4.2, "snack"),
   F("biscuits", "Petits-beurre", "2 biscuits", 70, 1.2, 12, 2, "snack"),
   F("barreprot", "Barre protéinée", "1 barre (45 g)", 180, 15, 15, 6, "snack"),
   F("chips", "Chips", "30 g", 160, 2, 15, 10, "snack"),
+  F("jus", "Jus d'orange 100 % pur jus", "verre 15 cl", 65, 1, 14, 0.2, "boisson", 1),
   F("vin", "Vin", "verre 12 cl", 85, 0, 3, 0, "boisson"),
   F("biere", "Bière", "25 cl", 105, 1, 9, 0, "boisson"),
   F("soda", "Soda", "canette 33 cl", 140, 0, 35, 0, "boisson"),
@@ -153,6 +164,6 @@ export const sessSec = s => s.steps.reduce((a, x) => a + x[1], 0);
 export const isRest = k => !!EX[k]?.rest;
 
 export const DEFAULTS = {
-  weight: 60, bmr: 1300, factor: 1.35, deficit: 100, protPerKg: 1.6, fatPct: 30, actShare: 80, waterGoal: 8, waterShow: true, waterMl: 250, moveGoal: 30,
+  weight: 60, bmr: 1300, factor: 1.35, deficit: 100, protPerKg: 1.6, fatPct: 30, actShare: 80, waterGoal: 8, waterShow: true, waterMl: 250, moveGoal: 30, fvShow: true, fvGoal: 5,
   apiKey: "", prefs: "", inbody: null, theme: "light",
 };

@@ -37,6 +37,7 @@
       <div class="card" id="sum"></div>
       <div class="card meals" id="meals"></div>
       <div class="card" id="water"></div>
+      <div class="card" id="fv"></div>
       <div class="card" id="claudeCard">
         <div class="card-h"><h2>Raconte ton repas</h2><span class="label">Estimation par Claude</span></div>
         <p class="muted small">Écris comme tu parlerais : « une grosse assiette de pâtes au pesto avec du parmesan et une pomme ». Tu peux joindre une photo de l'assiette.</p>
@@ -146,6 +147,11 @@
           <button class="chip" data-theme-pick="dark" aria-pressed="false">Sombre</button>
           <button class="chip" data-theme-pick="auto" aria-pressed="false">Comme le téléphone</button>
         </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>Fruits et légumes</h2><label class="switch"><input type="checkbox" id="fvShow"><span>Afficher sur Assiette</span></label></div>
+        <div class="form-grid" id="fvOpts"><div class="field"><label for="fvGoal">Objectif (portions / jour)</label><input type="number" id="fvGoal" min="1" max="15" step="1" inputmode="numeric"></div></div>
+        <p class="muted small">Repère officiel français : au moins 5 portions de 80 à 100 g par jour. Les portions sont comptées toutes seules à partir de tes repas ; pour tes plats maison, indique le nombre de portions dans la fiche du plat (ou laisse Claude le calculer).</p>
       </div>
       <div class="card">
         <div class="card-h"><h2>Eau</h2><label class="switch"><input type="checkbox" id="wShow"><span>Afficher sur Assiette</span></label></div>

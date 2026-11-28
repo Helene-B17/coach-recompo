@@ -78,7 +78,7 @@ async function withImages(files, text) {
 }
 
 /* ---------- schemas ---------- */
-const Item = z.object({ name: z.string(), portion: z.string(), kcal: z.number(), p: z.number(), g: z.number(), l: z.number() });
+const Item = z.object({ name: z.string(), portion: z.string(), kcal: z.number(), p: z.number(), g: z.number(), l: z.number(), fv: z.number() });
 const MealSchema = z.object({ items: z.array(Item), comment: z.string() });
 const LabelSchema = z.object({
   name: z.string(), kcal: z.number(), p: z.number(), g: z.number(), l: z.number(),
@@ -87,11 +87,12 @@ const LabelSchema = z.object({
 const DishSchema = z.object({ kcal: z.number(), p: z.number(), g: z.number(), l: z.number(), comment: z.string() });
 const NewDishSchema = z.object({
   name: z.string(), portion: z.string(), servings: z.number(), recipe: z.string(),
-  kcal: z.number(), p: z.number(), g: z.number(), l: z.number(), comment: z.string(),
+  kcal: z.number(), p: z.number(), g: z.number(), l: z.number(), fv: z.number(), comment: z.string(),
 });
 const ActSchema = z.object({ kcal: z.number(), comment: z.string() });
 const IdeasSchema = z.object({ ideas: z.array(z.object({ titre: z.string(), description: z.string(), kcal: z.number(), p: z.number() })) });
 
+const FV_RULE = `fv : nombre de portions de fruits et légumes au sens du PNNS, au demi près (1 portion = 80 à 100 g de fruits ou légumes frais, surgelés, en conserve, en soupe ou en compote sans sucre ajouté ; un verre de jus compte 1 au maximum ; les pommes de terre et les légumes secs comme les lentilles ne comptent pas ; 0 si aucun)`;
 const profileLine = prefs => `Profil de l'utilisatrice : ${prefs || "femme adulte, objectif recomposition corporelle (moins de gras, plus de muscle), priorité aux protéines."}`;
 
 /* ---------- features ---------- */
@@ -100,6 +101,7 @@ export async function estimateMeal(apiKey, { text, files, prefs, signal }) {
 ${files && files.length ? "Une photo du repas est jointe." : ""}
 Description : """${text || "voir la photo"}"""
 Pour chaque aliment : name (nom court en français), portion (quantité estimée), kcal, p (protéines g), g (glucides g), l (lipides g), valeurs pour la portion indiquée, arrondies.
+${FV_RULE}.
 comment : une phrase courte et bienveillante en français, avec une astuce protéines si utile.
 ${profileLine(prefs)}`;
   return ask(apiKey, await withImages(files, prompt), MealSchema, { signal });
@@ -128,6 +130,7 @@ Si des quantités manquent, prends une recette française typique. Rends :
 name : nom court du plat en français ; portion : description d'une portion (ex. "1 part (1/6 de quiche)") ;
 servings : nombre de portions de la recette ; recipe : liste des ingrédients avec quantités, séparés par des virgules ;
 kcal, p (protéines g), g (glucides g), l (lipides g) pour UNE portion, arrondis ;
+${FV_RULE}, pour UNE portion ;
 comment : une phrase courte en français sur les protéines, avec une astuce simple pour en ajouter si utile (pas de soja).
 ${profileLine(prefs)}`;
   return ask(apiKey, await withImages(files, prompt), NewDishSchema, { signal });
@@ -152,11 +155,12 @@ Rends kcal (nombre entier réaliste, ni optimiste ni pessimiste) et comment : un
 }
 
 export async function estimateFood(apiKey, { text, cats, signal }) {
-  const schema = z.object({ name: z.string(), portion: z.string(), cat: z.enum(cats.map(c => c[0])), kcal: z.number(), p: z.number(), g: z.number(), l: z.number() });
+  const schema = z.object({ name: z.string(), portion: z.string(), cat: z.enum(cats.map(c => c[0])), kcal: z.number(), p: z.number(), g: z.number(), l: z.number(), fv: z.number() });
   const prompt = `Tu es diététicien. Donne les valeurs nutritionnelles de cet aliment, pour la portion indiquée (sinon une portion française habituelle) :
 """${text}"""
 Utilise les valeurs des tables françaises (Ciqual) ou de l'étiquette du produit s'il s'agit d'une marque connue.
-Rends : name (nom court en français, avec la marque si citée), portion (ex. "1 pot (140 g)"), cat (catégorie parmi : ${cats.map(c => c[0] + " = " + c[1]).join(", ")}), kcal, p (protéines g), g (glucides g), l (lipides g), arrondis.`;
+Rends : name (nom court en français, avec la marque si citée), portion (ex. "1 pot (140 g)"), cat (catégorie parmi : ${cats.map(c => c[0] + " = " + c[1]).join(", ")}), kcal, p (protéines g), g (glucides g), l (lipides g), arrondis.
+${FV_RULE}.`;
   return ask(apiKey, prompt, schema, { signal });
 }
 

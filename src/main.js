@@ -55,8 +55,9 @@ const saveDay = () => save();
 // Net calories (above resting), like sports watches: the resting part is already in the daily target.
 const actKcal = (met, min) => r0(Math.max(0, met - 1) * 3.5 * S.settings.weight / 200 * min);
 function totals(d) {
-  const t = { kcal: 0, p: 0, g: 0, l: 0 };
-  for (const e of d.entries) { const q = num(e.qty, 1); t.kcal += e.kcal * q; t.p += e.p * q; t.g += e.g * q; t.l += e.l * q; }
+  const t = { kcal: 0, p: 0, g: 0, l: 0, fv: d.fvAdj || 0 };
+  for (const e of d.entries) { const q = num(e.qty, 1); t.kcal += e.kcal * q; t.p += e.p * q; t.g += e.g * q; t.l += e.l * q; t.fv += (e.fv || 0) * q; }
+  t.fv = Math.max(0, t.fv);
   return t;
 }
 function targets(d) {
@@ -86,14 +87,14 @@ function recentFoods() {
   for (const k of Object.keys(S.days).sort().reverse()) {
     for (const e of [...(S.days[k].entries || [])].reverse()) {
       const key = e.name.toLowerCase(); if (seen.has(key)) continue; seen.add(key);
-      out.push({ id: "rec:" + key, name: e.name, portion: e.portion, kcal: e.kcal, p: e.p, g: e.g, l: e.l, cat: "recent" });
+      out.push({ id: "rec:" + key, name: e.name, portion: e.portion, kcal: e.kcal, p: e.p, g: e.g, l: e.l, fv: e.fv || 0, cat: "recent" });
       if (out.length >= 20) return out;
     }
   }
   return out;
 }
 function addEntry(meal, f, qty = 1) {
-  ensureDay().entries.push({ id: uid(), meal, name: String(f.name).slice(0, 120), portion: String(f.portion || "").slice(0, 120), qty, kcal: r0(f.kcal), p: r1(f.p), g: r1(f.g), l: r1(f.l) });
+  ensureDay().entries.push({ id: uid(), meal, name: String(f.name).slice(0, 120), portion: String(f.portion || "").slice(0, 120), qty, kcal: r0(f.kcal), p: r1(f.p), g: r1(f.g), l: r1(f.l), fv: r1(f.fv || 0) });
   saveDay(); renderAll();
 }
 function logAct(name, min, met, type, actId) {
@@ -131,7 +132,7 @@ function renderSum() {
       ${col("Glucides", t.g, tg.g, "var(--carb)")}
       ${col("Lipides", t.l, tg.l, "var(--fat)")}
     </div>`;
-  renderWater();
+  renderWater(); renderFv();
 }
 function renderWater() {
   const card = $("#water"); card.hidden = S.settings.waterShow === false; if (card.hidden) return;
@@ -139,6 +140,24 @@ function renderWater() {
   const glass = i => `<button class="glass ${i < n ? "on" : ""}" data-act="water-set" data-n="${i === n - 1 ? i : i + 1}" aria-label="${i + 1} verre${i ? "s" : ""}"><svg viewBox="0 0 24 24"><path class="w" d="M6.6 9h10.8l-1.2 12H7.8z"/><path d="M5 3h14l-2 18H7z"/></svg></button>`;
   $("#water").innerHTML = `<div class="card-h"><h2>Eau</h2><span class="muted small num">${n} / ${goal} verres · ${String(r1(n * ml / 1000)).replace(".", ",")} / ${String(r1(goal * ml / 1000)).replace(".", ",")} L</span></div>
     <div class="glasses">${Array.from({ length: slots }, (_, i) => glass(i)).join("")}${n >= goal ? `<button class="glass more" data-act="water" data-d="1" aria-label="Un verre de plus">+</button>` : ""}</div>`;
+}
+
+const FV_ICONS = ["🍎", "🥕", "🥦", "🍓", "🍅", "🍐", "🥒", "🍊", "🫐", "🥬"];
+let fvHelp = false;
+function renderFv() {
+  const card = $("#fv"); card.hidden = S.settings.fvShow === false; if (card.hidden) return;
+  const d = day(), n = totals(d).fv, goal = S.settings.fvGoal || 5, slots = Math.max(goal, Math.ceil(n));
+  const fromMeals = r1(n - (d.fvAdj || 0));
+  card.innerHTML = `<div class="card-h"><h2>Fruits et légumes</h2><span class="muted small num">${String(r1(n)).replace(".", ",")} / ${goal} portions${n >= goal ? " ✓" : ""}</span></div>
+    <div class="fvrow">${Array.from({ length: slots }, (_, i) => { const f = Math.max(0, Math.min(1, n - i)); return `<span class="fvs ${f >= 1 ? "on" : f > 0 ? "half" : ""}" aria-hidden="true">${FV_ICONS[i % FV_ICONS.length]}</span>`; }).join("")}</div>
+    <div class="row fvctl"><span class="muted small" style="flex:1 1 160px">${fromMeals > 0 ? `${String(fromMeals).replace(".", ",")} comptée${fromMeals > 1 ? "s" : ""} depuis tes repas.` : "Compté automatiquement depuis tes repas."} Un fruit mangé sans le noter ?</span>
+      <span class="water"><button data-act="fv" data-d="-0.5" aria-label="Une demi-portion de moins">−</button><span class="num">½</span><button data-act="fv" data-d="0.5" aria-label="Une demi-portion de plus">+</button></span>
+      <button class="btn soft sm" data-act="fv" data-d="1">+1 portion</button></div>
+    <button class="linkbtn" data-act="fv-help">${fvHelp ? "Masquer" : "Qu'est-ce qui compte ?"}</button>
+    ${fvHelp ? `<div class="fvhelp small"><p><b>1 portion = 80 à 100 g</b>, soit à peu près la taille d'un poing : une pomme, 2 clémentines, une poignée de fruits rouges, un bol de soupe (½ à 2 portions selon la taille), une assiette de crudités, une demi-assiette de légumes cuits.</p>
+      <p><b>Ça compte</b> : frais, surgelés ou en conserve, crus ou cuits, en soupe, en compote sans sucre ajouté. Un verre de jus 100 % pur jus compte pour une seule portion par jour au maximum.</p>
+      <p><b>Ça ne compte pas</b> : les pommes de terre (ce sont des féculents) et les légumes secs comme les lentilles ou les pois chiches (excellents pour les protéines, mais comptés à part).</p>
+      <p class="muted">Repère du Programme national nutrition santé (mangerbouger.fr) : au moins 5 portions par jour, de préférence plus de légumes que de fruits.</p></div>` : ""}`;
 }
 
 /* ---------- render: protein ideas (bottom of the page) ---------- */
@@ -368,7 +387,7 @@ function dayStats(k) {
   return {
     k, d, t, tg, mins, goal, logged, renfo: d.acts.some(isRenfo),
     kOk: logged && kr >= 0.85 && kr <= 1.08, over: logged && kr > 1.08,
-    pOk: logged && t.p >= tg.p * 0.9, mOk: mins >= goal,
+    pOk: logged && t.p >= tg.p * 0.9, mOk: mins >= goal, fv: t.fv, fvGoal: S.settings.fvGoal || 5, fvOk: t.fv >= (S.settings.fvGoal || 5),
     kr: Math.min(1, kr), pr: tg.p ? Math.min(1, t.p / tg.p) : 0, mr: Math.min(1, mins / goal),
   };
 }
@@ -401,7 +420,7 @@ function streak() {
 }
 function renderWeek() {
   const keys = periodKeys(), today = TODAY(), sts = keys.map(dayStats), past = sts.filter(s => s.k <= today);
-  const isWeek = H.mode === "week", canNext = keys.at(-1) < today;
+  const isWeek = H.mode === "week", canNext = keys.at(-1) < today, logged = past.filter(s => s.logged), nl = logged.length || 1;
   const title = isWeek ? `${dateOf(keys[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} – ${dateOf(keys[6]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`
     : dateOf(keys[0]).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
   $$("#histMode button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.hm === H.mode)));
@@ -420,7 +439,7 @@ function renderWeek() {
     <div class="hlegend"><span><b style="background:var(--accent)"></b>Calories dans la cible</span><span><b style="background:var(--warn)"></b>Calories au-dessus</span><span><b style="background:var(--prot)"></b>Protéines</span><span><b style="background:var(--move)"></b>Bouger ${S.settings.moveGoal || 30} min</span><span><span class="star">★</span> tout atteint</span></div>
     <p class="muted small">Un anneau plein = objectif atteint. Touche un jour pour voir le détail.</p>`;
 
-  const n = past.length || 1, logged = past.filter(s => s.logged), nl = logged.length || 1;
+  const n = past.length || 1;
   const wkN = isWeek ? 1 : Math.max(1, Math.ceil(past.length / 7));
   const renfoDays = past.filter(s => s.renfo).length, renfoGoal = 3 * wkN;
   const goal = (icon, label, v, of, color, hint) => `<div class="hgoal"><span class="hg-i" style="background:color-mix(in srgb, ${color} 16%, transparent);color:${color}">${icon}</span>
@@ -434,7 +453,8 @@ function renderWeek() {
     ${goal("🍽️", "Calories dans la cible", past.filter(s => s.kOk).length, past.length, "var(--accent)", `entre 85 et 108 % de l'objectif · ${past.filter(s => s.over).length} jour(s) au-dessus`)}
     ${goal("🥚", "Protéines", past.filter(s => s.pOk).length, past.length, "var(--prot)", "au moins 90 % de l'objectif")}
     ${goal("👟", `Bouger ${S.settings.moveGoal || 30} min`, past.filter(s => s.mOk).length, past.length, "var(--move)", "toutes activités confondues")}
-    ${goal("💪", "Renforcement", renfoDays, renfoGoal, "var(--fat)", `objectif 3 jours par semaine`)}`;
+    ${goal("💪", "Renforcement", renfoDays, renfoGoal, "var(--fat)", `objectif 3 jours par semaine`)}
+    ${S.settings.fvShow !== false ? goal("🥦", `${S.settings.fvGoal || 5} fruits et légumes`, past.filter(s => s.fvOk).length, past.length, "var(--ok)", `en moyenne ${String(r1(logged.reduce((a, s) => a + s.fv, 0) / nl)).replace(".", ",")} portions par jour noté`) : ""}`;
 
   const avgK = r0(logged.reduce((a, s) => a + s.t.kcal, 0) / nl), avgP = r0(logged.reduce((a, s) => a + s.t.p, 0) / nl), tgK = r0(logged.reduce((a, s) => a + s.tg.kcal, 0) / nl) || targets(day()).kcal;
   const totMin = past.reduce((a, s) => a + s.mins, 0), totKcalAct = past.reduce((a, s) => a + s.d.acts.reduce((b, x) => b + (x.kcal || 0), 0), 0);
@@ -459,6 +479,7 @@ function openHistDay(k) {
     <div class="hd-top">${rings(st, 120)}${perfect(st) ? `<span class="hd-perfect">★ Journée parfaite</span>` : ""}</div>
     ${row(st.kOk, st.over ? "var(--warn)" : "var(--accent)", "Calories", `${r0(st.t.kcal)} / ${st.tg.kcal} kcal`, st.over ? "au-dessus" : st.logged ? "en dessous" : "rien de noté")}
     ${row(st.pOk, "var(--prot)", "Protéines", `${r0(st.t.p)} / ${st.tg.p} g`, st.logged ? `il manquait ${r0(st.tg.p - st.t.p)} g` : "rien de noté")}
+    ${S.settings.fvShow !== false ? row(st.fvOk, "var(--ok)", "Fruits et légumes", `${String(r1(st.fv)).replace(".", ",")} / ${st.fvGoal} portions`, st.logged ? `encore ${String(r1(st.fvGoal - st.fv)).replace(".", ",")}` : "rien de noté") : ""}
     ${row(st.mOk, "var(--move)", "Bouger", `${st.mins} / ${st.goal} min${st.renfo ? " · 💪 renfo" : ""}`, st.mins ? `encore ${st.goal - st.mins} min` : "pas d'activité")}
     ${meals ? `<h3>Repas</h3><div class="hd-meals">${meals}</div>` : ""}
     ${d.acts.length ? `<h3>Activités</h3><div class="hd-meals">${d.acts.map(a => `<div class="hd-meal"><span>${actIcon(a)} ${esc(a.detail || a.name)}</span><span class="num">${a.min} min · ${a.kcal} kcal</span></div>`).join("")}</div>` : ""}
@@ -507,7 +528,7 @@ darkQuery.addEventListener("change", applyTheme);
 function fillSettings() {
   const s = S.settings, set = (id, v) => { const el = $(id); if (el && document.activeElement !== el) el.value = v ?? ""; };
   set("#sWeight", s.weight); set("#sBmr", s.bmr); set("#sFactor", s.factor); set("#sDeficit", s.deficit);
-  set("#sProt", s.protPerKg); set("#sFat", s.fatPct); set("#sAct", s.actShare); set("#wGoal", s.waterGoal); set("#wMl", s.waterMl); $("#wShow").checked = s.waterShow !== false; renderWaterSettings(); set("#sPrefs", s.prefs);
+  set("#sProt", s.protPerKg); set("#sFat", s.fatPct); set("#sAct", s.actShare); set("#wGoal", s.waterGoal); set("#wMl", s.waterMl); $("#wShow").checked = s.waterShow !== false; renderWaterSettings(); renderFvSettings(); set("#sPrefs", s.prefs);
   set("#sKey", s.apiKey);
 }
 function renderWaterSettings() {
@@ -515,6 +536,14 @@ function renderWaterSettings() {
   $("#wOpts").hidden = $("#wMlChips").hidden = s.waterShow === false;
   $$("#wMlChips .chip").forEach(c => c.setAttribute("aria-pressed", String(num(c.dataset.ml) === ml)));
   $("#wSum").textContent = s.waterShow === false ? "Le suivi de l'eau est masqué." : `Objectif : ${s.waterGoal} × ${ml} ml = ${String(r1(s.waterGoal * ml / 1000)).replace(".", ",")} L par jour.`;
+}
+function renderFvSettings() {
+  const s = S.settings;
+  $("#fvShow").checked = s.fvShow !== false; $("#fvGoal").value = s.fvGoal || 5; $("#fvOpts").hidden = s.fvShow === false;
+}
+function saveFv() {
+  const s = S.settings; s.fvShow = $("#fvShow").checked; s.fvGoal = Math.min(15, Math.max(1, r0(num($("#fvGoal").value, s.fvGoal))));
+  save(); renderFvSettings(); renderFv(); renderWeek();
 }
 function saveWater() {
   const s = S.settings;
@@ -598,6 +627,7 @@ function openBase(id) {
       <div class="field"><label for="bP">Protéines (g)</label><input type="number" id="bP" step="0.1" inputmode="decimal" value="${f ? f.p : ""}"></div>
       <div class="field"><label for="bG">Glucides (g)</label><input type="number" id="bG" step="0.1" inputmode="decimal" value="${f ? f.g : ""}"></div>
       <div class="field"><label for="bL">Lipides (g)</label><input type="number" id="bL" step="0.1" inputmode="decimal" value="${f ? f.l : ""}"></div>
+      <div class="field"><label for="bFv">Fruits et légumes (portions)</label><input type="number" id="bFv" step="0.5" min="0" inputmode="decimal" value="${f ? f.fv || 0 : 0}"></div>
     </div>
     <div class="note" id="bMsg">${orig && f.edited ? `Valeurs d'origine : ${esc(orig.portion)}, ${orig.kcal} kcal, P ${orig.p} · G ${orig.g} · L ${orig.l} g.` : ""}</div>
     <div class="actions"><button class="btn primary" id="bSave">Enregistrer</button>
@@ -608,14 +638,14 @@ function openBase(id) {
     const btn = $("#bAi"); btn.disabled = true; $("#bMsg").textContent = "Claude cherche les valeurs…";
     try {
       const r = await (await AI()).estimateFood(S.settings.apiKey, { text, cats: BASE_CATS });
-      $("#bName").value = r.name; $("#bPortion").value = r.portion; $("#bCat").value = r.cat; $("#bK").value = r0(r.kcal); $("#bP").value = r1(r.p); $("#bG").value = r1(r.g); $("#bL").value = r1(r.l);
+      $("#bName").value = r.name; $("#bPortion").value = r.portion; $("#bCat").value = r.cat; $("#bK").value = r0(r.kcal); $("#bP").value = r1(r.p); $("#bG").value = r1(r.g); $("#bL").value = r1(r.l); $("#bFv").value = r1(r.fv);
       $("#bMsg").textContent = "Vérifie puis enregistre.";
     } catch (e) { $("#bMsg").textContent = await aiMessage(e); }
     btn.disabled = false;
   };
   $("#bSave").onclick = () => {
     const name = $("#bName").value.trim(); if (!name) { $("#bName").focus(); return; }
-    const rec = { name: name.slice(0, 120), portion: $("#bPortion").value.trim().slice(0, 80) || "1 portion", cat: $("#bCat").value, kcal: r0($("#bK").value), p: r1($("#bP").value), g: r1($("#bG").value), l: r1($("#bL").value) };
+    const rec = { name: name.slice(0, 120), portion: $("#bPortion").value.trim().slice(0, 80) || "1 portion", cat: $("#bCat").value, kcal: r0($("#bK").value), p: r1($("#bP").value), g: r1($("#bG").value), l: r1($("#bL").value), fv: Math.max(0, r1($("#bFv").value)) };
     if (orig) S.base[id] = rec; else S.base[id || "b" + uid()] = { ...rec, custom: true };
     save(); closeModal(); renderAll(); toast("Aliment enregistré");
   };
@@ -688,6 +718,7 @@ function openDish(id, presetName) {
       <div class="field"><label for="dP">Protéines (g)</label><input type="number" id="dP" step="0.1" inputmode="decimal" value="${f ? f.p : ""}"></div>
       <div class="field"><label for="dG">Glucides (g)</label><input type="number" id="dG" step="0.1" inputmode="decimal" value="${f ? f.g : ""}"></div>
       <div class="field"><label for="dL">Lipides (g)</label><input type="number" id="dL" step="0.1" inputmode="decimal" value="${f ? f.l : ""}"></div>
+      <div class="field"><label for="dFv">Fruits et légumes (portions)</label><input type="number" id="dFv" step="0.5" min="0" inputmode="decimal" value="${f ? f.fv || 0 : ""}" placeholder="0"></div>
     </div>
     <div class="actions"><button class="btn primary" id="dSave">Enregistrer le plat</button>${f ? `<button class="btn ghost danger" data-act="dish-del" data-id="${esc(id)}">Supprimer</button>` : ""}</div>`));
   $("#dAiPhoto").onchange = e => { const x = e.target.files[0]; $("#dAiPhotoName").textContent = x ? "Photo jointe" : ""; };
@@ -695,11 +726,11 @@ function openDish(id, presetName) {
     const text = $("#dAiText").value.trim(), file = $("#dAiPhoto").files[0];
     if (!text && !file) { $("#dMsg").textContent = "Décris le plat ou joins une photo."; $("#dAiText").focus(); return; }
     const btn = $("#dAi"); btn.disabled = true; $("#dMsg").textContent = "Claude prépare la fiche…";
-    const current = $("#dName").value.trim() ? { name: $("#dName").value, portion: $("#dPortion").value, recipe: $("#dRecipe").value, servings: num($("#dServ").value, 4), kcal: num($("#dK").value), p: num($("#dP").value), g: num($("#dG").value), l: num($("#dL").value) } : null;
+    const current = $("#dName").value.trim() ? { name: $("#dName").value, portion: $("#dPortion").value, recipe: $("#dRecipe").value, servings: num($("#dServ").value, 4), kcal: num($("#dK").value), p: num($("#dP").value), g: num($("#dG").value), l: num($("#dL").value), fv: num($("#dFv").value) } : null;
     try {
       const r = await (await AI()).createDish(S.settings.apiKey, { text, files: file ? [file] : [], current, prefs: S.settings.prefs });
       $("#dName").value = r.name; $("#dPortion").value = r.portion; $("#dRecipe").value = r.recipe; $("#dServ").value = r.servings;
-      $("#dK").value = r0(r.kcal); $("#dP").value = r1(r.p); $("#dG").value = r1(r.g); $("#dL").value = r1(r.l);
+      $("#dK").value = r0(r.kcal); $("#dP").value = r1(r.p); $("#dG").value = r1(r.g); $("#dL").value = r1(r.l); $("#dFv").value = r1(r.fv);
       $("#dMsg").textContent = r.comment + " Vérifie puis enregistre.";
       $("#dAiText").value = ""; $("#dAiPhoto").value = ""; $("#dAiPhotoName").textContent = "";
     } catch (e) { $("#dMsg").textContent = await aiMessage(e); }
@@ -717,7 +748,7 @@ function openDish(id, presetName) {
   $("#dSave").onclick = () => {
     const name = $("#dName").value.trim(); if (!name) { $("#dName").focus(); return; }
     const nid = id || "d" + uid();
-    S.foods[nid] = { ...(f || {}), name: name.slice(0, 120), portion: $("#dPortion").value.trim().slice(0, 80) || "1 portion", kcal: r0($("#dK").value), p: r1($("#dP").value), g: r1($("#dG").value), l: r1($("#dL").value), recipe: $("#dRecipe").value.slice(0, 3000), serv: num($("#dServ").value, 4) };
+    S.foods[nid] = { ...(f || {}), name: name.slice(0, 120), portion: $("#dPortion").value.trim().slice(0, 80) || "1 portion", kcal: r0($("#dK").value), p: r1($("#dP").value), g: r1($("#dG").value), l: r1($("#dL").value), fv: Math.max(0, r1($("#dFv").value)), recipe: $("#dRecipe").value.slice(0, 3000), serv: num($("#dServ").value, 4) };
     save(); closeModal(); renderAll(); toast("Plat enregistré");
   };
 }
@@ -857,7 +888,7 @@ async function estimate() {
   estCtl = new AbortController();
   try {
     const r = await (await AI()).estimateMeal(S.settings.apiKey, { text, files: file ? [file] : [], prefs: S.settings.prefs, signal: estCtl.signal });
-    estItems = r.items.slice(0, 15).map(x => ({ name: String(x.name).slice(0, 120), portion: String(x.portion).slice(0, 120), kcal: r0(x.kcal), p: r1(x.p), g: r1(x.g), l: r1(x.l) }));
+    estItems = r.items.slice(0, 15).map(x => ({ name: String(x.name).slice(0, 120), portion: String(x.portion).slice(0, 120), kcal: r0(x.kcal), p: r1(x.p), g: r1(x.g), l: r1(x.l), fv: Math.max(0, r1(x.fv || 0)) }));
     renderEst(r.comment);
   } catch (e) { out.innerHTML = `<p class="note">${esc(await aiMessage(e))}</p>`; }
   btn.disabled = false;
@@ -928,6 +959,8 @@ document.addEventListener("click", e => {
     }
     case "open-meal": return openMeal(b.dataset.meal);
     case "del-entry": { const dd = ensureDay(); dd.entries = dd.entries.filter(x => x.id !== b.dataset.id); saveDay(); return renderAll(); }
+    case "fv": { const dd = ensureDay(); const cur = totals(dd).fv; dd.fvAdj = r1((dd.fvAdj || 0) + Math.max(num(b.dataset.d), -cur)); saveDay(); renderFv(); return renderWeek(); }
+    case "fv-help": fvHelp = !fvHelp; return renderFv();
     case "water-set": { const dd = ensureDay(); dd.water = Math.max(0, num(b.dataset.n)); saveDay(); return renderWater(); }
     case "water": { const dd = ensureDay(); dd.water = Math.max(0, (dd.water || 0) + num(b.dataset.d)); saveDay(); return renderSum(); }
     case "log-open": return openLog(null);
@@ -1006,6 +1039,8 @@ $("#addMeasure").onclick = () => {
   save(); fillSettings(); renderAll(); toast("Mesure ajoutée");
 };
 $("#wShow").onchange = saveWater;
+$("#fvShow").onchange = saveFv;
+$("#fvGoal").onchange = saveFv;
 $("#wGoal").onchange = saveWater;
 $("#wMl").onchange = saveWater;
 $("#wMlChips").onclick = e => { const c = e.target.closest("[data-ml]"); if (!c) return; $("#wMl").value = c.dataset.ml; saveWater(); };
