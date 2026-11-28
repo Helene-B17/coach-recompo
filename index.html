@@ -180,10 +180,12 @@
       </div>
       <div class="card">
         <h2>Sauvegarde<button class="help-q" data-act="help" data-h="backup" aria-label="Explication">?</button></h2>
-        <div class="actions">
-          <button class="btn primary sm" id="exportBtn">Télécharger une sauvegarde</button>
-          <label class="btn sm" for="importFile">Restaurer un fichier…</label>
-          <input type="file" id="importFile" accept="application/json,.json" hidden>
+        <div class="bk">
+          <div class="bk-r"><button class="btn primary sm" id="exportBtn">⬇️ Tout exporter</button><button class="help-q" data-act="help" data-h="expall" aria-label="Ce que contient ce fichier">?</button></div>
+          <div class="bk-r"><button class="btn sm" data-act="exp-dishes">🍽️ Exporter mes plats</button><button class="help-q" data-act="help" data-h="expdish" aria-label="Ce que contient ce fichier">?</button></div>
+          <div class="bk-r"><button class="btn sm" data-act="exp-md">📝 Mes plats en fichier de recettes</button><button class="help-q" data-act="help" data-h="expmd" aria-label="Ce que contient ce fichier">?</button></div>
+          <div class="bk-r"><label class="btn sm" for="importFile">📂 Restaurer un fichier…</label><button class="help-q" data-act="help" data-h="restore" aria-label="Ce que contient ce fichier">?</button></div>
+          <input type="file" id="importFile" accept="application/json,.json,.md,.markdown,.txt,text/markdown,text/plain" hidden>
         </div>
         <div class="note" id="backupStatus"></div>
       </div>

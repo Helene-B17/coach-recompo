@@ -183,6 +183,21 @@ const HELP = {
   sport: () => S.settings.sportOn !== false ? `Coché : les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif, et les glucides et lipides permis augmentent avec. Les protéines restent fixes.`
     : "Décoché : ton objectif reste le même que tu bouges ou non. Le sport creuse ton déficit au lieu de t'autoriser à manger plus.",
   key: "Sert à « Raconte ton repas », à la lecture d'étiquettes, aux recettes importées et aux idées de repas. Crée une clé sur openrouter.ai (menu Keys, après avoir ajouté quelques dollars de crédit) et colle-la ici. Elle commence par sk-or-. Elle reste sur ce téléphone et n'est jamais incluse dans les sauvegardes.",
+  expall: () => { const c = backupCounts(); return `<p><b>Tout exporter</b> crée un fichier <b>coach-recompo-tout-…json</b> avec :</p>
+    <ul><li><b>l'historique</b> : ${c.days} jour${c.days > 1 ? "s" : ""} noté${c.days > 1 ? "s" : ""} (repas, quantités, activités, eau, fruits et légumes ajoutés à la main) ;</li>
+    <li><b>tes plats</b> : ${c.dishes}, avec ingrédients, photos et astuces ;</li>
+    <li><b>les aliments de base</b> que tu as ajoutés ou modifiés (${c.base}), et ceux que tu as masqués ;</li>
+    <li><b>tes bilans corporels</b> (${c.measures}) ;</li>
+    <li><b>ton profil et tes réglages</b> : poids, métabolisme, objectifs, option sport, fruits et légumes, eau, thème, préférences pour Claude, tes idées protéinées et celles retirées.</li></ul>
+    <p>La <b>clé Claude n'est jamais incluse</b>. C'est le fichier à garder pour changer de téléphone.</p>`; },
+  expdish: () => { const c = backupCounts(); return `<p><b>Exporter mes plats</b> crée un fichier <b>coach-recompo-plats-…json</b> avec seulement tes ${c.dishes} plats (ingrédients, parts, types, photos, liens, astuces) et les aliments de base que tu as ajoutés ou modifiés (ils servent d'ingrédients).</p>
+    <p>Ni historique, ni profil, ni bilans. Pratique pour partager tes recettes ou les copier sur un autre téléphone sans écraser ses données.</p>`; },
+  expmd: `<p>Crée un fichier <b>recettes-recompo-….md</b> au format du modèle d'import : chaque plat avec ses infos, ses astuces et son tableau d'ingrédients (valeurs pour 100 g).</p>
+    <p>Tu peux l'ouvrir sur ton ordinateur, le relire, le donner à Claude pour corriger ou ajouter des recettes, puis le réimporter (Mes plats → 📥 Importer). Les photos prises avec le téléphone n'y sont pas, seuls leurs liens web le sont.</p>`,
+  restore: `<p>Choisis un fichier exporté par l'app :</p>
+    <ul><li><b>Tout</b> : ajoute les jours, plats, aliments et bilans du fichier. Un jour ou un plat déjà présent est remplacé par celui du fichier ; le reste est gardé. Les réglages sont repris du fichier, ta clé Claude est gardée.</li>
+    <li><b>Plats</b> : ajoute ou remplace seulement les plats et aliments de base. Ton historique et ton profil ne bougent pas.</li>
+    <li><b>Fichier de recettes (.md)</b> : ouvre l'import de recettes, avec un aperçu avant d'importer.</li></ul>`,
   backup: "Tes données restent sur ce téléphone. Fais une sauvegarde de temps en temps : elle te permet de tout récupérer si tu changes de téléphone ou vides Chrome.",
   ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Elles changent chaque jour, et 🔄 en propose d'autres.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (tu peux tout réafficher en bas). <b>＋ Ajouter une idée</b> crée les tiennes.`,
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>, même courts. Un jour se coche tout seul dès que tu enregistres une activité marquée « renfo » : une mini-séance « muscle », des haltères, du pilates, ou un cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). La marche et le vélo comptent dans tes minutes mais pas ici.`,
@@ -1608,20 +1623,70 @@ async function suggest() {
 }
 
 /* ---------- backup ---------- */
-function exportData() {
-  const { apiKey, ...settings } = S.settings;
-  const data = { app: "coach-recompo", version: 1, exportedAt: new Date().toISOString(), days: S.days, foods: S.foods, measures: S.measures, base: S.base, settings };
-  const blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
+function backupCounts() {
+  return { days: Object.values(S.days).filter(d => d.entries?.length || d.acts?.length).length, dishes: Object.keys(S.foods).length,
+    base: Object.values(S.base).filter(o => !o.hidden || Object.keys(o).length > 2).length, measures: Object.keys(S.measures).length };
+}
+function downloadFile(name, text, type) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = `coach-recompo-${TODAY()}.json`;
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  S.lastBackup = TODAY(); save(); renderAll(); toast("Sauvegarde téléchargée");
+}
+function exportData() {
+  const { apiKey, ...settings } = S.settings;
+  const data = { app: "coach-recompo", kind: "tout", version: 1, exportedAt: new Date().toISOString(), days: S.days, foods: S.foods, measures: S.measures, base: S.base, settings };
+  downloadFile(`coach-recompo-tout-${TODAY()}.json`, JSON.stringify(data, null, 1), "application/json");
+  S.lastBackup = TODAY(); save(); renderAll(); toast("Sauvegarde complète téléchargée");
+}
+function exportDishes() {
+  const n = Object.keys(S.foods).length; if (!n) return toast("Aucun plat à exporter.");
+  const data = { app: "coach-recompo", kind: "plats", version: 1, exportedAt: new Date().toISOString(), foods: S.foods, base: S.base };
+  downloadFile(`coach-recompo-plats-${TODAY()}.json`, JSON.stringify(data, null, 1), "application/json");
+  toast(`${n} plat${n > 1 ? "s" : ""} exporté${n > 1 ? "s" : ""}`);
+}
+// dishes → the Markdown recipe format (public/recettes-modele.md), so they can be edited on a computer and re-imported
+function dishesToMd() {
+  const typeLabel = { pdj: "petit-déj", repas: "plat", entree: "entrée", dessert: "dessert", gouter: "goûter", autre: "autre" };
+  const n1 = x => String(Math.round(x * 10) / 10).replace(".", ",");
+  const cell = s => String(s).replace(/\|/g, "/").replace(/\n/g, " ");
+  const tip = c => `- ${c.type === "remplacement" ? "Remplacement" : "Ajout"} : ${c.avant ? `${c.avant} → ` : ""}${c.apres}${c.gainP ? ` (+${n1(c.gainP)} g prot.)` : ""}${c.pourquoi ? ` — ${c.pourquoi}` : ""}`;
+  const dishes = Object.values(S.foods).filter(f => f.ings?.length).sort((a, b) => a.name.localeCompare(b.name));
+  const body = dishes.map(f => {
+    const rows = f.ings.map(it => {
+      if (it.unit !== "g") {
+        // counted by the portion: find its weight in the label ("1 tranche (28 g)", "bol 250 ml"), else write the portion as a 100 g unit
+        const m = String(it.portion || "").match(/\(\s*(\d+(?:[.,]\d+)?)\s*(g|ml)\s*\)|(\d+(?:[.,]\d+)?)\s*(g|ml)\b/i);
+        const pg = m ? num((m[1] || m[3]).replace(",", ".")) : 0, isMl = m && /ml/i.test(m[2] || m[4]), k = pg > 0 ? 100 / pg : 1;
+        const q = pg > 0 ? `${n1(it.amount * pg)} ${isMl ? "ml" : "g"}` : `${n1(it.amount)} portion (${n1(it.amount * 100)} g)`;
+        return `| ${cell(it.name)} | ${q} | ${Math.round(it.b.kcal * k)} | ${n1(it.b.p * k)} | ${n1(it.b.g * k)} | ${n1(it.b.l * k)} | ${n1((it.b.fv || 0) * k)} |`;
+      }
+      const d = it.ml ? it.dens || 1 : 1, q = it.ml ? `${n1(it.amount / d)} ml` : it.u ? `${n1(it.amount / it.u.g)} ${it.u.n} (${n1(it.amount)} g)` : `${n1(it.amount)} g`;
+      return `| ${cell(it.name)} | ${q} | ${Math.round(it.b.kcal * 100 * d)} | ${n1(it.b.p * 100 * d)} | ${n1(it.b.g * 100 * d)} | ${n1(it.b.l * 100 * d)} | ${n1((it.b.fv || 0) * 100 * d)} |`;
+    });
+    return [`## ${f.name}`, `Portions : ${f.serv || 1}`, f.portion ? `Une part : ${f.portion}` : "", typesOf(f).length ? `Type : ${typesOf(f).map(t => typeLabel[t] || t).join(", ")}` : "",
+      f.url ? `Lien : ${f.url}` : "", /^https:/.test(f.photo || "") ? `Photo : ${f.photo}` : "",
+      f.tips?.length ? `\nAstuces :\n${f.tips.map(tip).join("\n")}` : "",
+      `\n| Ingrédient | Quantité | kcal | Prot. | Gluc. | Lip. | Fruits/lég. |\n|---|---|---|---|---|---|---|\n${rows.join("\n")}`].filter(Boolean).join("\n");
+  });
+  return { n: dishes.length, text: `# Mes recettes Recompo\n\nExport du ${fmtDate(TODAY())}. Format et consigne pour Claude : https://helene-b17.github.io/coach-recompo/recettes-modele.md\n\n---\n\n${body.join("\n\n")}\n` };
+}
+function exportMd() {
+  const { n, text } = dishesToMd(); if (!n) return toast("Aucun plat avec des ingrédients à exporter.");
+  downloadFile(`recettes-recompo-${TODAY()}.md`, text, "text/markdown");
+  toast(`${n} recette${n > 1 ? "s" : ""} exportée${n > 1 ? "s" : ""}`);
 }
 async function importData(file) {
+  const text = await file.text();
+  if (/\.(md|markdown|txt)$/i.test(file.name) || /^\s*#/.test(text)) { openImport(); return readImport(text); }
   try {
-    const o = JSON.parse(await file.text());
+    const o = JSON.parse(text);
     if (o.app !== "coach-recompo") throw new Error("format");
+    if (o.kind === "plats") {
+      const n = Object.keys(o.foods || {}).length;
+      Object.assign(S.foods, o.foods || {}); Object.assign(S.base, o.base || {});
+      save(); renderAll(); return toast(`${n} plat${n > 1 ? "s" : ""} restauré${n > 1 ? "s" : ""}`);
+    }
     Object.assign(S.days, o.days || {}); Object.assign(S.foods, o.foods || {}); Object.assign(S.measures, o.measures || {}); Object.assign(S.base, o.base || {});
     const key = S.settings.apiKey;
     S.settings = { ...DEFAULTS, ...S.settings, ...(o.settings || {}), apiKey: key };
@@ -1799,6 +1864,8 @@ document.addEventListener("click", e => {
     case "dd-imp-keep": DD.tips = DD.imp.changes || []; DD.imp = null; renderDishEd(); return toast("Astuces gardées : enregistre le plat");
     case "dd-tips-del": DD.tips = []; return renderDishEd();
     case "imp-open": return openImport();
+    case "exp-dishes": return exportDishes();
+    case "exp-md": return exportMd();
     case "imp-read": return readImport($("#impText").value);
     case "imp-all": IMPR.sel = IMPR.sel.size === IMPR.list.length ? new Set() : new Set(IMPR.list.map((_, i) => i)); return renderImport();
     case "imp-go": return runImport();

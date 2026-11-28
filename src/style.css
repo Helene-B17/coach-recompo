@@ -626,3 +626,9 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .dtips { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, var(--surface)) }
 .ms-ings .dtips { grid-column: 1 / -1; margin-top: 6px }
 .dtips-h { display: flex; justify-content: space-between; align-items: center }
+
+/* backup options */
+.bk { display: grid; gap: 8px; margin: 4px 0 8px }
+.bk-r { display: flex; align-items: center; gap: 2px }
+.bk-r .btn { flex: 0 1 auto }
+.helppop ul { margin: 6px 0; padding-left: 18px; display: grid; gap: 4px }
