@@ -277,7 +277,10 @@ const ICO = {
   bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 21a2 2 0 0 0 4 0"/>',
 };
 const ic = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
+const FOLD = {};
 const HELP = {
+  start: () => { const ib = S.settings.inbody || {}, tg = targets(day());
+    return `Ton bilan InBody de départ : il sert de référence pour suivre ton évolution, et son poids et son métabolisme servent à calculer tes besoins.${ib.cibleMg || ib.cibleMuscle ? `<br><br>L'objectif n'est pas de maigrir mais de <b>changer la composition</b> : <b>${esc(ib.cibleMg)} kg de gras et +${esc(ib.cibleMuscle)} kg de muscle</b>. Trois leviers : <b>des protéines tous les jours (${tg.p} g)</b>, <b>du renforcement 3 fois par semaine</b> même court, et un déficit calorique léger seulement.` : ""}`; },
   meal: "Écris comme tu parlerais : « une grosse assiette de pâtes au pesto avec du parmesan et une pomme ». Tu peux joindre une photo de l'assiette. Claude estime les calories et les macros, tu vérifies avant d'ajouter.",
   suggest: "Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.",
   sess: "Touche une séance pour voir chaque exercice expliqué. Le minuteur affiche aussi la consigne pendant l'effort et bipe à chaque changement.",
@@ -969,9 +972,9 @@ function renderWeek() {
     <h2>Objectifs ${isWeek ? "de la semaine" : isQ ? "des 3 mois" : "du mois"}</h2>
     ${goal("🍽️", "Calories dans la cible", past.filter(s => s.kOk).length, past.length, "var(--accent)", `entre 85 et 108 % · ${past.filter(s => s.over).length} jour${past.filter(s => s.over).length > 1 ? "s" : ""} au-dessus`, s => s.kOk)}
     ${goal("🥚", "Protéines", past.filter(s => s.pOk).length, past.length, "var(--prot)", "au moins 80 % de l'objectif", s => s.pOk)}
+    ${fvOn ? goal("🥦", `${S.settings.fvGoal || 5} fruits et légumes`, past.filter(s => s.fvOk).length, past.length, "var(--ok)", `en moyenne ${String(r1(logged.reduce((a, s) => a + s.fv, 0) / nl)).replace(".", ",")} portions par jour noté`, s => s.fvOk) : ""}
     ${goal("👟", `Bouger ${S.settings.moveGoal || 30} min`, past.filter(s => s.mOk).length, past.length, "var(--move)", "toutes activités confondues", s => s.mOk)}
-    ${goal("💪", "Renforcement", renfoDays, renfoGoal, "var(--danger)", `objectif 3 jours par semaine`, isWeek ? null : s => s.renfo)}
-    ${fvOn ? goal("🥦", `${S.settings.fvGoal || 5} fruits et légumes`, past.filter(s => s.fvOk).length, past.length, "var(--ok)", `en moyenne ${String(r1(logged.reduce((a, s) => a + s.fv, 0) / nl)).replace(".", ",")} portions par jour noté`, s => s.fvOk) : ""}`;
+    ${goal("💪", "Renforcement", renfoDays, renfoGoal, "var(--danger)", `objectif 3 jours par semaine`, isWeek ? null : s => s.renfo)}`;
 
   const avgK = r0(logged.reduce((a, s) => a + s.t.kcal, 0) / nl), avgP = r0(logged.reduce((a, s) => a + s.t.p, 0) / nl), tgK = r0(logged.reduce((a, s) => a + s.tg.kcal, 0) / nl) || targets(day()).kcal;
   const totMin = past.reduce((a, s) => a + s.mins, 0), totKcalAct = past.reduce((a, s) => a + s.d.acts.reduce((b, x) => b + (x.kcal || 0), 0), 0);
@@ -1231,8 +1234,7 @@ function renderProfile() {
       <div><button class="btn primary sm" data-act="ib-save">Enregistrer le bilan</button></div>`;
   } else {
     const stat = (lab, val, st, cls) => `<div class="stat"><span class="label">${lab}</span><b class="num">${val}</b>${st ? `<span class="st ${cls}">${st}</span>` : ""}</div>`;
-    card.innerHTML = `<div class="card-h"><h2>Ton point de départ</h2><button class="btn ghost sm" data-act="ib-edit">Modifier</button></div>
-      <span class="muted small">Bilan du ${esc(ib.date ? fmtDate(ib.date) : "–")}${ib.score ? ` · score ${esc(ib.score)}/100` : ""}</span>
+    card.innerHTML = `<details class="fold" ${FOLD.start ? "open" : ""} data-fold="start"><summary><span><h2>Ton point de départ${helpQ("start")}</h2><span class="muted small">Bilan du ${esc(ib.date ? fmtDate(ib.date) : "–")}${ib.score ? ` · score ${esc(ib.score)}/100` : ""}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
       <div class="stats">
         ${stat("Poids", esc(ib.poids) + " kg")}
         ${ib.tgc ? stat("Masse grasse", esc(ib.tgc) + " %", ib.tgc > 32 ? "élevée" : ib.tgc > 28 ? "un peu haute" : "dans la norme", ib.tgc > 28 ? "hi" : "ok") : ""}
@@ -1241,7 +1243,7 @@ function renderProfile() {
         ${ib.bmr ? stat("Métabolisme de base", esc(ib.bmr) + " kcal") : ""}
         ${ib.eau ? stat("Eau corporelle", esc(ib.eau) + " L") : ""}
       </div>
-      ${ib.cibleMg || ib.cibleMuscle ? `<p>L'objectif n'est pas de maigrir mais de <b>changer la composition</b> : <b>${esc(ib.cibleMg)} kg de gras et +${esc(ib.cibleMuscle)} kg de muscle</b>. Trois leviers : <b>des protéines tous les jours (${tg.p} g)</b>, <b>du renforcement 3 fois par semaine</b> même court, et un déficit calorique léger seulement.</p>` : ""}`;
+      <button class="btn ghost sm" data-act="ib-edit" style="justify-self:start">Modifier le bilan</button></details>`;
   }
   const ms = [...(ib && ib.date ? [{ id: "ib", date: ib.date, poids: ib.poids, tgc: ib.tgc, mms: ib.mms, ref: true }] : []), ...Object.entries(S.measures).map(([id, m]) => ({ id, ...m }))].sort((a, b) => b.date.localeCompare(a.date));
   renderWeightCard(); renderReminders();
@@ -1251,6 +1253,8 @@ function renderProfile() {
   // localStorage holds about 5 million characters per site in Chrome; photos take most of it
   const used = (() => { try { return (localStorage.getItem(LS_KEY) || "").length; } catch { return 0; } })(), pct = Math.min(100, used / 5e6 * 100);
   const nPh = Object.values(S.foods).filter(f => f.photo).length;
+  $("#backupSum").textContent = S.lastBackup ? "Dernière : " + fmtDate(S.lastBackup) : "Aucune sauvegarde pour l'instant";
+  $("#needsSum").textContent = `${tg.kcal} kcal · ${tg.p} g de protéines aujourd'hui`;
   $("#backupStatus").innerHTML = `${esc(S.lastBackup ? "Dernière sauvegarde : " + fmtDate(S.lastBackup) : "Aucune sauvegarde pour l'instant.")}
     <div class="store"><div class="bar mini"><i style="width:${pct.toFixed(1)}%;background:${pct > 80 ? "var(--danger)" : pct > 60 ? "var(--warn)" : "var(--ok)"}"></i></div>
     <span class="small">Espace utilisé : <b class="num">${pct < 1 ? "moins de 1" : Math.round(pct)} %</b>${nPh ? ` · ${nPh} photo${nPh > 1 ? "s" : ""} de plats, rangées à part` : ""}${pct > 60 ? " · pense à exporter tes données" : ""}</span></div>`;
@@ -2009,7 +2013,7 @@ function renderDishEd() {
     const file = e.target.files[0]; if (!file) return;
     try { DD.photo = await dishThumb(file); renderDishEd(); } catch { toast("Impossible de lire cette photo."); }
   };
-  const ph = $("#dAiPhoto"); if (ph) ph.onchange = e => { $("#dAiPhotoName").textContent = e.target.files[0] ? "Photo jointe" : ""; };
+  const aiPh = $("#dAiPhoto"); if (aiPh) aiPh.onchange = e => { $("#dAiPhotoName").textContent = e.target.files[0] ? "Photo jointe" : ""; };
   const det = $("#dishEd details.ai-edit"); if (det && hasIngs) det.ontoggle = () => { DD.aiOpen = det.open; };
   renderDishSum();
 }
@@ -2508,6 +2512,8 @@ async function importData(file) {
 }
 
 /* ---------- events ---------- */
+document.addEventListener("click", e => { if (e.target.closest("summary .help-q")) e.preventDefault(); }, true);
+document.addEventListener("toggle", e => { const d = e.target; if (d.dataset?.fold) FOLD[d.dataset.fold] = d.open; }, true);
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act, d = day();

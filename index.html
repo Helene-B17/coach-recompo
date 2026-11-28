@@ -148,8 +148,7 @@
       </div>
       <div class="card" id="inbody"></div>
       <h3 class="psec">Mes objectifs</h3>
-      <div class="card">
-        <div class="card-h"><h2>Mes besoins du jour<button class="help-q" data-act="help" data-h="needs" aria-label="Explication">?</button></h2></div>
+      <div class="card"><details class="fold" data-fold="needs"><summary><span><h2>Mes besoins quotidiens<button class="help-q" data-act="help" data-h="needs" aria-label="Explication">?</button></h2><span class="muted small" id="needsSum"></span></span><span class="chev" aria-hidden="true">▾</span></summary>
         <div class="form-grid">
           <div class="field"><label for="sWeight">Poids (kg)</label><input type="number" id="sWeight" step="0.1" inputmode="decimal"></div>
           <div class="field"><label for="sBmr">Métabolisme de base (kcal)</label><input type="number" id="sBmr" step="1" inputmode="numeric"></div>
@@ -162,7 +161,7 @@
         <div class="row" style="flex-wrap:nowrap;gap:6px"><label class="switch"><input type="checkbox" id="sSport"><span>Mon sport augmente mes calories et macros du jour</span></label><button class="help-q" data-act="help" data-h="sport" aria-label="Explication">?</button></div>
         <div class="field"><label for="sPrefs">Mes goûts et contraintes (lus par Claude)</label><textarea id="sPrefs" placeholder="Peu de viande, pas de soja, œufs seulement brouillés bien cuits ou en quiche…"></textarea></div>
         <div><button class="btn primary sm" id="saveSettings">Enregistrer</button></div>
-      </div>
+      </details></div>
       <div class="card trkc">
         <div class="card-h"><h2>🥦 Fruits et légumes<button class="help-q" data-act="help" data-h="fvset" aria-label="Explication">?</button></h2></div>
         <label class="trk-sw"><span class="trk-l">Afficher sur l'Assiette</span><input type="checkbox" id="fvShow"></label>
@@ -188,8 +187,7 @@
       </div>
       <div class="card" id="remCard"></div>
       <h3 class="psec">Mes données et l'app</h3>
-      <div class="card">
-        <div class="card-h"><h2>Sauvegarde<button class="help-q" data-act="help" data-h="backup" aria-label="Explication">?</button></h2></div>
+      <div class="card"><details class="fold" data-fold="backup"><summary><span><h2>Sauvegarde<button class="help-q" data-act="help" data-h="backup" aria-label="Explication">?</button></h2><span class="muted small" id="backupSum"></span></span><span class="chev" aria-hidden="true">▾</span></summary>
         <div class="bk">
           <div class="bk-r"><button class="btn primary sm" id="exportBtn">⬇️ Tout exporter</button><button class="help-q" data-act="help" data-h="expall" aria-label="Ce que contient ce fichier">?</button></div>
           <div class="bk-r"><button class="btn sm" data-act="exp-dishes">🍽️ Exporter mes plats</button><button class="help-q" data-act="help" data-h="expdish" aria-label="Ce que contient ce fichier">?</button></div>
@@ -198,7 +196,7 @@
           <input type="file" id="importFile" accept="application/json,.json,.md,.markdown,.txt,text/markdown,text/plain" hidden>
         </div>
         <div class="note" id="backupStatus"></div>
-      </div>
+      </details></div>
       <div class="card">
         <div class="card-h"><h2>Claude<button class="help-q" data-act="help" data-h="key" aria-label="Explication">?</button></h2><span class="label">via OpenRouter</span></div>
         <div class="row"><input type="password" id="sKey" placeholder="sk-or-…" autocomplete="off" style="flex:3 1 220px"><button class="btn soft" id="testKey" style="flex:0 0 auto">Enregistrer et tester</button></div>
