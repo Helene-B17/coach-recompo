@@ -919,3 +919,18 @@ h2 > .ico, .rem-h > .ico { color: var(--accent); margin-right: 7px }
 .iq-h { display: flex; align-items: center; justify-content: space-between; gap: 8px }
 .ms-def[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)) }
 .drow-r .plus { flex: 0 0 auto; width: 40px; height: 40px; min-width: 40px; padding: 0 }
+
+/* favourites: the ⭐ emoji, faded when off */
+.sess-fav[data-act="food-fav"] { font-size: 1.15rem }
+.sess-fav[data-act="food-fav"][aria-pressed="false"] { filter: grayscale(1); opacity: .35 }
+.ai-h { display: inline-flex; align-items: center; gap: 6px }
+/* toasts: as wide as the text needs, up to the screen width */
+.toast { width: max-content; max-width: min(520px, calc(100vw - 32px)); border-radius: 16px; padding: 11px 18px; line-height: 1.35 }
+.sess-fav { font-size: 1.15rem }
+.sess-fav[aria-pressed="false"] { filter: grayscale(1); opacity: .35 }
+.challenge .sess-fav[aria-pressed="false"] { opacity: .55 }
+.dish-row { grid-template-columns: 52px 1fr auto }
+.drow:has(> .sess-fav) { grid-template-columns: 1fr auto }
+.drow-r { gap: 4px }
+.dish-row { gap: 10px }
+.drow-r .sess-fav { padding: 2px }

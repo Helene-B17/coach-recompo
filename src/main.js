@@ -279,6 +279,7 @@ const ICO = {
 const ic = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
 const FOLD = {};
 const HELP = {
+  pnai: "Écris ta liste en vrac (« 3 boîtes de pois chiches, du riz, cumin, paprika, 6 œufs… ») ou prends en photo ton frigo ou ton placard : Claude reconnaît les produits et range chacun au bon endroit (frigo, placard, épices…). Tu vérifies avant d'ajouter.",
   start: () => { const ib = S.settings.inbody || {}, tg = targets(day());
     return `Ton bilan InBody de départ : il sert de référence pour suivre ton évolution, et son poids et son métabolisme servent à calculer tes besoins.${ib.cibleMg || ib.cibleMuscle ? `<br><br>L'objectif n'est pas de maigrir mais de <b>changer la composition</b> : <b>${esc(ib.cibleMg)} kg de gras et +${esc(ib.cibleMuscle)} kg de muscle</b>. Trois leviers : <b>des protéines tous les jours (${tg.p} g)</b>, <b>du renforcement 3 fois par semaine</b> même court, et un déficit calorique léger seulement.` : ""}`; },
   meal: "Écris comme tu parlerais : « une grosse assiette de pâtes au pesto avec du parmesan et une pomme ». Tu peux joindre une photo de l'assiette. Claude estime les calories et les macros, tu vérifies avant d'ajouter.",
@@ -488,7 +489,7 @@ function applyDefaults() {
 /* ---------- favourite dishes and foods (by name, so they match everywhere) ---------- */
 const favFoods = () => S.settings.favFoods || [];
 const isFavF = n => favFoods().includes(lc(n));
-const foodStar = n => `<button class="sess-fav" data-act="food-fav" data-n="${esc(n)}" aria-pressed="${isFavF(n)}" aria-label="${isFavF(n) ? "Retirer des favoris" : "Mettre en favori"}">${isFavF(n) ? "★" : "☆"}</button>`;
+const foodStar = n => `<button class="sess-fav" data-act="food-fav" data-n="${esc(n)}" aria-pressed="${isFavF(n)}" aria-label="${isFavF(n) ? "Retirer des favoris" : "Mettre en favori"}">⭐</button>`;
 
 /* ---------- meal detail sheet ---------- */
 let openMealId = null;
@@ -683,7 +684,7 @@ function renderMove() {
     <div class="favs"><div class="card-h"><b>⭐ Mes favoris</b>${favs().length ? `<button class="linkbtn" data-act="fav-manage">Gérer</button>` : ""}</div>
       ${sessFavs().length ? `<div class="chips">${SESSIONS.filter(x => isSessFav(x.id)).map(x => `<button class="chip fav" data-act="sess-open" data-id="${x.id}">▶ ${esc(x.name)} · ${Math.max(1, Math.round(sessSec(x) / 60))} min</button>`).join("")}</div>` : ""}
       ${favs().length ? `<div class="chips">${favs().map(f => `<button class="chip fav" data-act="fav-log" data-id="${f.id}">${actIcon(f)} ${esc(favLabel(f))} · ${f.min} min</button>`).join("")}</div><span class="muted small">▶ ouvre une séance ; une activité s'ajoute à ta journée en un toucher.</span>`
-        : `<span class="muted small">Coche « ⭐ Favori » quand tu enregistres une activité, ou touche ☆ sur une mini-séance : elle apparaîtra ici.</span>`}</div>
+        : `<span class="muted small">Coche « ⭐ Favori » quand tu enregistres une activité, ou touche ⭐ sur une mini-séance : elle apparaîtra ici.</span>`}</div>
     ${d.acts.length ? `<div class="alist">${d.acts.map(a => `<div class="arow" data-act="act-edit" data-id="${a.id}" role="button" tabindex="0">
         <span class="mic" aria-hidden="true">${actIcon(a)}</span>
         <span class="mtx"><b>${esc(a.name)}</b>${a.detail ? `<span class="muted small">${esc(a.detail)}</span>` : ""}<span class="muted small num">${a.min} min · ${a.kcal} kcal${isRenfo(a) ? ` · <span class="tag muscle">renfo</span>` : ""}</span></span>
@@ -714,7 +715,7 @@ function renderMove() {
 
   const f = S.sessFilter;
   const shown = SESSIONS.filter(x => f === "all" || (f === "short" ? sessSec(x) <= 180 : f === "fav" ? isSessFav(x.id) : f === "gear" ? sessGear(x) : x.type === f)).sort((a, b) => isSessFav(b.id) - isSessFav(a.id));
-  $("#sessions").innerHTML = (shown.length ? "" : `<p class="muted small">${f === "fav" ? "Pas encore de favori : touche ☆ sur une mini-séance ou sur le défi du moment." : "Aucune séance."}</p>`) + shown.map(x => `<div class="sess" data-act="sess-open" data-id="${x.id}" role="button" tabindex="0">
+  $("#sessions").innerHTML = (shown.length ? "" : `<p class="muted small">${f === "fav" ? "Pas encore de favori : touche ⭐ sur une mini-séance ou sur le défi du moment." : "Aucune séance."}</p>`) + shown.map(x => `<div class="sess" data-act="sess-open" data-id="${x.id}" role="button" tabindex="0">
       <div class="meta"><span class="tag ${x.type}">${x.type === "muscle" ? "renfo" : "cardio"}</span><span class="tag num">${Math.max(1, Math.round(sessSec(x) / 60))} min</span>${sessGear(x) ? `<span class="tag">matériel</span>` : ""}${favStar(x.id)}</div>
       <h3>${esc(x.name)}</h3><span class="small">${esc(x.target)}</span><span class="muted small">${esc(x.when)}</span>
       <span class="muted small">${esc(exNames(x).join(" · "))}</span>
@@ -729,7 +730,7 @@ function renderMove() {
 const sessFavs = () => S.settings.sessFav || [];
 const isSessFav = id => sessFavs().includes(id);
 const sessGear = x => x.steps.some(([k]) => ["halteres", "elastique", "kb", "sangles"].includes(EX[k]?.eq));
-const favStar = id => `<button class="sess-fav" data-act="sess-fav" data-id="${id}" aria-pressed="${isSessFav(id)}" aria-label="${isSessFav(id) ? "Retirer des favoris" : "Mettre en favori"}">${isSessFav(id) ? "★" : "☆"}</button>`;
+const favStar = id => `<button class="sess-fav" data-act="sess-fav" data-id="${id}" aria-pressed="${isSessFav(id)}" aria-label="${isSessFav(id) ? "Retirer des favoris" : "Mettre en favori"}">⭐</button>`;
 const exLoad = k => EX[k]?.load ? `<span class="ex-load">🎒 ${esc(EX[k].load)}</span>` : "";
 const LIBS = { eq: "corps", open: null };
 function renderExLib() {
@@ -792,7 +793,7 @@ function openSession(id) {
     <div class="flowline">${flow}</div>
     <p class="muted small">Pendant chaque exercice, fais autant de répétitions que tu peux <b>lentement et proprement</b>, en général 10 à 15. Le minuteur bipe à chaque changement.</p>
     <div class="exlist">${keys.map((k, i) => `<div class="ex"><span class="exn">${i + 1}</span><div><b>${esc(EX[k].name)}</b>${exLoad(k)}<p class="small">${esc(EX[k].how)}</p>${EX[k].tip ? `<p class="muted small">💡 ${esc(EX[k].tip)}</p>` : ""}</div></div>`).join("")}</div>
-    <div class="actions"><button class="btn primary" data-act="start" data-id="${s.id}">Lancer le minuteur</button><button class="btn" data-act="done-sess" data-id="${s.id}">Déjà fait ✓</button><button class="btn ghost" data-act="sess-fav" data-id="${s.id}">${isSessFav(s.id) ? "★ En favori" : "☆ Favori"}</button></div>`));
+    <div class="actions"><button class="btn primary" data-act="start" data-id="${s.id}">Lancer le minuteur</button><button class="btn" data-act="done-sess" data-id="${s.id}">Déjà fait ✓</button><button class="btn ghost" data-act="sess-fav" data-id="${s.id}">${isSessFav(s.id) ? "⭐ En favori" : "⭐ Favori"}</button></div>`));
 }
 
 /* ---------- log / edit an activity ---------- */
@@ -1604,7 +1605,7 @@ function renderPantry() {
   const list = pantry(), lows = list.filter(x => x.low).length;
   el.innerHTML = `<div class="card-h"><h2>${ic("fridge")}Mon garde-manger${helpQ("pantry")}</h2>${list.length ? `<span class="muted small num">${list.length} produit${list.length > 1 ? "s" : ""}</span>` : ""}</div>
     <div class="pl-act"><button class="btn primary pl-main" data-act="pn-pick"><span aria-hidden="true">＋</span> Ajouter</button><button class="btn pl-side" data-act="cook-open">🍳 Que cuisiner ?</button></div>
-    <details class="ai-edit" id="pnAiBox" ${PN.ai ? "open" : ""}><summary>📝 Remplir avec Claude<span class="muted small">Liste en vrac ou photo du frigo : Claude range tout</span></summary>
+    <details class="ai-edit" id="pnAiBox" ${PN.ai ? "open" : ""}><summary><span class="ai-h">📝 Remplir avec Claude${helpQ("pnai")}</span></summary>
       <textarea id="pnText" placeholder="Ex. Frigo : 6 œufs, skyr, tofu fumé, épinards. Placard : lentilles corail, riz, flocons d'avoine.">${esc(PN.text)}</textarea>
       <div class="row"><label class="btn sm" for="pnPhoto">📷 Photo</label><input type="file" id="pnPhoto" accept="image/*" multiple hidden><span class="note" style="flex:1 1 80px">${PN.files.length ? `${PN.files.length} photo${PN.files.length > 1 ? "s" : ""}` : ""}</span>
         <button class="btn primary sm" data-act="pn-ai" ${PN.busy ? "disabled" : ""}>${PN.busy ? `<span class="spin" aria-hidden="true"></span> Claude regarde…` : "Créer la liste"}</button></div>
@@ -1871,7 +1872,7 @@ function renderFoodList() {
   else if (q) { const seen = new Set(); list = [...recentFoods(), ...allFoods()].filter(f => { const n = norm(f.name); if (!n.includes(q) || seen.has(n)) return false; seen.add(n); return true; }); }
   else list = addState.cat === "recent" ? recentFoods() : allFoods().filter(f => f.cat === addState.cat);
   $("#foodList").innerHTML = (!q && addState.cat === "hab" && list.length ? `<p class="muted small hab-h">Ce que tu prends souvent au ${esc(mealLabel(addState.meal).toLowerCase())} ces dernières semaines</p>` : "") + (list.length ? list.slice(0, 80).map(f => `<button class="food" data-act="pick" data-id="${esc(f.id)}">
-      <span><div class="nm">${isFavF(f.name) ? `<span class="fav-s" aria-label="Favori">★</span> ` : ""}${esc(f.name)}</div><div class="mac">${esc(f.portion)} · <b>P ${r1(f.p)}</b> · G ${r1(f.g)} · L ${r1(f.l)}${f.times ? ` · <span class="hab-n">${f.times} fois</span>` : ""}</div></span>
+      <span><div class="nm">${isFavF(f.name) ? `<span class="fav-s" aria-label="Favori">⭐</span> ` : ""}${esc(f.name)}</div><div class="mac">${esc(f.portion)} · <b>P ${r1(f.p)}</b> · G ${r1(f.g)} · L ${r1(f.l)}${f.times ? ` · <span class="hab-n">${f.times} fois</span>` : ""}</div></span>
       <span class="k num">${r0(f.kcal)} kcal<span class="plus">+</span></span></button>`).join("")
     : `<p class="muted small">${addState.cat === "mes" && !q ? "Pas encore de plat enregistré." : addState.cat === "recent" && !q ? "Tes aliments récents apparaîtront ici." : "Rien trouvé. Crée ce plat, scanne le code-barre, ou décris-le dans « Raconte ton repas »."}</p>`)
     + `<button class="btn soft sm" data-act="new-dish-from-add" style="justify-self:start;margin-top:8px">Créer un plat${q ? " « " + esc(addState.q.trim()) + " »" : ""}</button>`;
@@ -2697,7 +2698,7 @@ document.addEventListener("click", e => {
     case "hist-open": S.date = b.dataset.k; S.tab = "jour"; closeModal(); renderAll(); return window.scrollTo(0, 0);
     case "del-act": { const dd = ensureDay(); dd.acts = dd.acts.filter(x => x.id !== b.dataset.id); saveDay(); return renderAll(); }
     case "sess-fav": { const id = b.dataset.id, cur = sessFavs(); S.settings.sessFav = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]; save(); renderMove();
-      if (b.closest(".sheet")) b.textContent = isSessFav(id) ? "★ En favori" : "☆ Favori"; return toast(isSessFav(id) ? "Ajoutée à tes favoris ⭐" : "Retirée des favoris"); }
+      if (b.closest(".sheet")) b.textContent = isSessFav(id) ? "⭐ En favori" : "⭐ Favori"; return toast(isSessFav(id) ? "Ajoutée à tes favoris ⭐" : "Retirée des favoris"); }
     case "lib-eq": LIBS.eq = b.dataset.eq; LIBS.open = null; return renderExLib();
     case "nudge-add": return openAdd(b.dataset.meal);
     case "nudge-go": if (b.dataset.k === "renfo") { S.tab = "bouger"; renderHeader(); window.scrollTo(0, 0); }
