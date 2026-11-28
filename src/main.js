@@ -1079,16 +1079,18 @@ function renderProduct(s, meal) {
   const badge = { off: ["ok", "Trouvé dans Open Food Facts"], etiquette: ["ok", "Lu sur l'étiquette par Claude"], estimation: ["warn", "Valeurs estimées, tableau non lu"], mine: ["ok", "Déjà dans tes aliments de base"] }[s.source] || ["", ""];
   out.innerHTML = `
     <span class="pill ${badge[0]}" style="justify-self:start">${badge[1]}</span>
-    ${s.source === "off" && !s.complete ? `<p class="note">Valeurs incomplètes dans la base : vérifie avec le paquet.</p>` : ""}
+    ${s.empty ? `<p class="note warn-note">Open Food Facts connaît ce produit mais <b>n'a pas ses valeurs nutritionnelles</b>. <button class="btn soft sm" data-act="label-photo" data-meal="${meal}">Photographier l'étiquette</button> pour que Claude les lise, ou recopie-les ci-dessous.</p>`
+      : s.prepared ? `<p class="note">Valeurs <b>une fois préparé</b> (bouillon dilué dans l'eau, soupe…), pour 100 ml. Indique la quantité de liquide préparé, pas le poids du cube ou de la poudre.</p>`
+      : s.source === "off" && !s.complete ? `<p class="note">Valeurs incomplètes dans la base : vérifie avec le paquet.</p>` : ""}
     <div class="field"><label for="scName">Produit</label><input type="text" id="scName" value="${esc(s.name)}"></div>
-    <span class="label">Pour 100 g</span>
+    <span class="label">${s.prepared ? "Pour 100 ml préparé" : "Pour 100 g"}</span>
     <div class="form-grid">
       <div class="field"><label for="scK">kcal</label><input type="number" id="scK" inputmode="numeric" value="${r0(s.kcal)}"></div>
       <div class="field"><label for="scP">Protéines (g)</label><input type="number" id="scP" step="0.1" inputmode="decimal" value="${r1(s.p)}"></div>
       <div class="field"><label for="scG">Glucides (g)</label><input type="number" id="scG" step="0.1" inputmode="decimal" value="${r1(s.g)}"></div>
       <div class="field"><label for="scL">Lipides (g)</label><input type="number" id="scL" step="0.1" inputmode="decimal" value="${r1(s.l)}"></div>
     </div>
-    <div class="field"><label for="scQ">${meal === "ing" ? "Quantité dans la recette (g)" : "Quantité mangée (g)"}</label><input type="number" id="scQ" step="5" inputmode="numeric" value="${r0(s.portion)}"></div>
+    <div class="field"><label for="scQ">${meal === "ing" ? "Quantité dans la recette" : "Quantité mangée"} (${s.prepared ? "ml" : "g"})</label><input type="number" id="scQ" step="5" inputmode="numeric" value="${r0(s.portion)}"></div>
     <div id="scTot" class="est-item" style="grid-template-columns:1fr auto"></div>
     ${s.note ? `<p class="note">${esc(s.note)}</p>` : ""}
     <label class="row small" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" id="scKeep" ${s.source === "mine" ? "" : "checked"} style="flex:0 0 auto;width:20px;height:20px"> <span>${s.source === "mine" ? "Mettre à jour dans mes aliments de base" : "Garder dans mes aliments de base"}</span></label>
@@ -1097,7 +1099,7 @@ function renderProduct(s, meal) {
   const calc = () => {
     const q = num($("#scQ").value, 0) / 100;
     const v = { kcal: num($("#scK").value) * q, p: num($("#scP").value) * q, g: num($("#scG").value) * q, l: num($("#scL").value) * q };
-    $("#scTot").innerHTML = `<span><b>${r0(v.kcal)} kcal</b> pour ${r0(q * 100)} g ${macroStack(v.p, v.g, v.l)}</span><span class="num small" style="text-align:right"><span style="color:var(--prot)">P ${r1(v.p)}</span> · <span style="color:var(--carb)">G ${r1(v.g)}</span> · <span style="color:var(--fat)">L ${r1(v.l)}</span></span>`;
+    $("#scTot").innerHTML = `<span><b>${r0(v.kcal)} kcal</b> pour ${r0(q * 100)} ${s.prepared ? "ml" : "g"} ${macroStack(v.p, v.g, v.l)}</span><span class="num small" style="text-align:right"><span style="color:var(--prot)">P ${r1(v.p)}</span> · <span style="color:var(--carb)">G ${r1(v.g)}</span> · <span style="color:var(--fat)">L ${r1(v.l)}</span></span>`;
     return v;
   };
   ["#scK", "#scP", "#scG", "#scL", "#scQ"].forEach(id => $(id).addEventListener("input", calc));
@@ -1110,11 +1112,11 @@ function renderProduct(s, meal) {
     if ($("#scKeep").checked) {
       const nid = keptId = s.baseId || "b" + uid(), old = S.base[nid] || {}, isOrig = FOODS.some(f => f.id === nid);
       const pg = meal === "ing" ? (old.grams || r0(s.portion) || 100) : grams, kk = pg / grams;
-      S.base[nid] = { ...old, name: name.slice(0, 120), portion: pg + " g", grams: pg, cat: $("#scCat").value, kcal: r0(v.kcal * kk), p: r1(v.p * kk), g: r1(v.g * kk), l: r1(v.l * kk), fv: old.fv || 0, ean: s.ean || old.ean || "", ...(isOrig ? {} : { custom: true }) };
+      S.base[nid] = { ...old, name: name.slice(0, 120), portion: pg + (s.prepared ? " ml (préparé)" : " g"), grams: pg, cat: $("#scCat").value, kcal: r0(v.kcal * kk), p: r1(v.p * kk), g: r1(v.g * kk), l: r1(v.l * kk), fv: old.fv || 0, ean: s.ean || old.ean || "", ...(isOrig ? {} : { custom: true }) };
       save();
     }
     if (meal === "ing" && DD) {
-      DD.ings.push({ name: name.slice(0, 80), unit: "g", amount: grams, ...(keptId ? { src: keptId } : {}), units: keptId ? S.base[keptId]?.units || [] : [], b: { kcal: num($("#scK").value) / 100, p: num($("#scP").value) / 100, g: num($("#scG").value) / 100, l: num($("#scL").value) / 100, fv: 0 } });
+      DD.ings.push({ name: name.slice(0, 80), unit: "g", amount: grams, ...(s.prepared ? { ml: true, dens: 1 } : {}),...(keptId ? { src: keptId } : {}), units: keptId ? S.base[keptId]?.units || [] : [], b: { kcal: num($("#scK").value) / 100, p: num($("#scP").value) / 100, g: num($("#scG").value) / 100, l: num($("#scL").value) / 100, fv: 0 } });
       showDish(); return toast(name + " ajouté au plat");
     }
     addEntry(meal, { name, portion: grams + " g", ...v }); closeModal(); toast(name + " ajouté");

@@ -40,15 +40,25 @@ export async function lookupBarcode(code) {
   const j = await res.json();
   if (j.status !== 1 || !j.product) return null;
   const p = j.product, n = p.nutriments || {};
-  let kcal = num(n["energy-kcal_100g"]);
-  if (!kcal && n["energy_100g"]) kcal = num(n["energy_100g"]) / 4.184; // kJ → kcal
+  // values "as sold" per 100 g; many stocks, soups and powders only have them "as prepared" (per 100 ml once diluted)
+  const read = sfx => {
+    let kcal = num(n["energy-kcal" + sfx]);
+    if (!kcal && n["energy-kj" + sfx]) kcal = num(n["energy-kj" + sfx]) / 4.184;
+    if (!kcal && n["energy" + sfx]) kcal = num(n["energy" + sfx]) / 4.184; // kJ → kcal
+    const v = { kcal, p: num(n["proteins" + sfx]), g: num(n["carbohydrates" + sfx]), l: num(n["fat" + sfx]) };
+    return v.kcal || v.p || v.g || v.l ? v : null;
+  };
+  const sold = read("_100g"), prep = sold ? null : read("_prepared_100g"), v = sold || prep || { kcal: 0, p: 0, g: 0, l: 0 };
+  const kcal = v.kcal;
   const name = [p.product_name_fr || p.product_name || p.generic_name_fr, (p.brands || "").split(",")[0].trim()].filter(Boolean).join(" · ");
   return {
     ean: clean,
     name: name || "Produit " + clean,
-    kcal, p: num(n.proteins_100g), g: num(n.carbohydrates_100g), l: num(n.fat_100g),
-    portion: Math.round(num(p.serving_quantity)) || 100,
-    complete: !!kcal && n.proteins_100g != null,
+    kcal, p: v.p, g: v.g, l: v.l,
+    portion: Math.round(num(p.serving_quantity)) || (prep ? 250 : 100),
+    complete: !!kcal && (n.proteins_100g != null || n.proteins_prepared_100g != null),
+    empty: !sold && !prep,
+    prepared: !!prep,
     source: "off",
   };
 }
