@@ -103,14 +103,9 @@
       </div>
       <div class="card" id="mineCard">
         <div class="card-h"><h2>Mes plats</h2><button class="btn primary sm" id="newDish">+ Créer un plat</button></div>
-        <p class="muted small">Tes recettes maison et les produits scannés. Touche un plat pour le modifier, ou « + » pour l'ajouter à un repas.</p>
+        <p class="muted small">Tes recettes : des assemblages d'aliments de base. Touche un plat pour le modifier, ou « + » pour l'ajouter à un repas.</p>
         <div class="row"><input type="search" id="dishSearch" placeholder="Chercher un plat…" autocomplete="off" style="flex:2 1 160px">
           <select id="dishSort" aria-label="Trier" style="flex:1 1 120px"><option value="used">Plus utilisés</option><option value="az">A → Z</option><option value="prot">Protéinés</option></select></div>
-        <div class="chips" id="dishFilter">
-          <button class="chip" data-df="all" aria-pressed="true">Tous</button>
-          <button class="chip" data-df="maison" aria-pressed="false">Plats maison</button>
-          <button class="chip" data-df="produit" aria-pressed="false">Produits scannés</button>
-        </div>
         <div id="dishList" class="dlist"></div>
       </div>
     </section>

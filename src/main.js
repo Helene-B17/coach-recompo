@@ -647,10 +647,8 @@ function dishUsage() {
 function renderDishes() {
   const use = dishUsage(), q = norm(DS.q.trim());
   let list = Object.entries(S.foods).map(([id, f]) => ({ id, f, n: use[f.name.toLowerCase()] || 0, prod: !!f.ean }));
-  if (DS.f !== "all") list = list.filter(x => (DS.f === "produit") === x.prod);
   if (q) list = list.filter(x => norm(x.f.name).includes(q));
   list.sort(DS.sort === "az" ? (a, b) => a.f.name.localeCompare(b.f.name) : DS.sort === "prot" ? (a, b) => b.f.p - a.f.p : (a, b) => b.n - a.n || a.f.name.localeCompare(b.f.name));
-  $$("#dishFilter .chip").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.df === DS.f)));
   const total = Object.keys(S.foods).length;
   $("#dishList").innerHTML = list.length ? list.map(({ id, f, n, prod }) => `<div class="drow dish-row" data-act="edit-dish" data-id="${esc(id)}" role="button" tabindex="0">
       ${f.photo ? `<img class="dthumb" src="${f.photo}" alt="">` : `<span class="dthumb">${prod ? "🏷️" : "🍽️"}</span>`}
@@ -726,7 +724,7 @@ function openBase(id) {
     const name = $("#bName").value.trim(); if (!name) { $("#bName").focus(); return; }
     const rec = { name: name.slice(0, 120), portion: $("#bPortion").value.trim().slice(0, 80) || "1 portion", cat: $("#bCat").value, kcal: r0($("#bK").value), p: r1($("#bP").value), g: r1($("#bG").value), l: r1($("#bL").value), fv: Math.max(0, r1($("#bFv").value)) };
     const gr = r0(num($("#bGr").value)); rec.grams = gr > 0 ? gr : 0;
-    if (orig) S.base[id] = rec; else S.base[id || "b" + uid()] = { ...rec, custom: true };
+    if (orig) S.base[id] = rec; else S.base[id || "b" + uid()] = { ...rec, custom: true, ...(S.base[id]?.ean ? { ean: S.base[id].ean } : {}) };
     save(); closeModal(); renderAll(); toast("Aliment enregistré");
   };
 }
@@ -810,6 +808,9 @@ async function dishThumb(file) {
     return c.toDataURL("image/jpeg", 0.72);
   } finally { URL.revokeObjectURL(url); }
 }
+function productToBase(f, grams) {
+  return { name: f.name, portion: f.portion || (grams ? grams + " g" : "1 portion"), grams: grams || 0, cat: f.cat && f.cat !== "mes" ? f.cat : "epi", kcal: r0(f.kcal), p: r1(f.p), g: r1(f.g), l: r1(f.l), fv: f.fv || 0, ...(f.ean ? { ean: f.ean } : {}), custom: true };
+}
 function showDish() {
   openModal(sheet(DD.id ? "Modifier le plat" : "Nouveau plat", `<div id="dishEd" class="dished"></div>`));
   renderDishEd();
@@ -843,6 +844,7 @@ function renderDishEd() {
     ${isProduct || legacy ? `<div class="form-grid">
       ${[["kcal", "kcal / portion", 1], ["p", "Protéines (g)", 0.1], ["g", "Glucides (g)", 0.1], ["l", "Lipides (g)", 0.1], ["fv", "Fruits et légumes (portions)", 0.5]].map(([k, l, st]) => `<div class="field"><label for="dm_${k}">${l}</label><input type="number" id="dm_${k}" data-mk="${k}" step="${st}" min="0" inputmode="decimal" value="${DD.manual[k] || 0}"></div>`).join("")}
     </div>` : ""}
+    ${DD.id && (isProduct || legacy) ? `<div class="tobase"><span class="muted small">C'est un simple aliment (un paquet, un ingrédient) plutôt qu'une recette ?</span><button class="btn soft sm" data-act="dd-to-base">Déplacer dans les aliments de base</button></div>` : ""}
     ${legacy ? `<p class="note">Ce plat a été créé avant les ingrédients : ses valeurs sont saisies à la main. Ajoute ses ingrédients pour qu'elles se calculent toutes seules${DD.recipe ? ", ou laisse Claude le décomposer" : ""}.</p>
       ${DD.recipe ? `<button class="btn soft sm" data-act="dd-split" style="justify-self:start">✨ Décomposer en ingrédients avec Claude</button>` : ""}` : ""}
     ${!isProduct && !hasIngs && !legacy ? aiBox(false) : ""}
@@ -960,15 +962,14 @@ function openIngNew() {
   };
 }
 function ingSources() {
-  const products = Object.entries(S.foods).filter(([, f]) => f.ean).map(([id, f]) => ({ ...f, id: "mes:" + id, cat: "produits" }));
   const dishes = Object.entries(S.foods).filter(([id, f]) => !f.ean && id !== DD?.id).map(([id, f]) => ({ ...f, id: "mes:" + id, cat: "plats" }));
-  return [...baseFoods(), ...products, ...dishes];
+  return [...baseFoods(), ...dishes];
 }
 function renderIngList() {
   const cats = [["all", "Tout"], ...CATS.filter(([c]) => c !== "recent" && c !== "mes"), ["produits", "Produits scannés"], ["plats", "Mes plats"]];
   $("#ingCats").innerHTML = cats.map(([c, l]) => `<button class="chip" data-act="ing-cat" data-cat="${c}" aria-pressed="${!ING.q && ING.cat === c}">${l}</button>`).join("");
   const q = norm(ING.q.trim()), all = ingSources();
-  const list = all.filter(f => q ? norm(f.name).includes(q) : ING.cat === "all" || f.cat === ING.cat).sort((a, b) => a.name.localeCompare(b.name));
+  const list = all.filter(f => q ? norm(f.name).includes(q) : ING.cat === "all" || (ING.cat === "produits" ? !!f.ean : f.cat === ING.cat)).sort((a, b) => a.name.localeCompare(b.name));
   const h = f => f.per100 || (f.grams > 0 ? { kcal: f.kcal * 100 / f.grams, p: f.p * 100 / f.grams, g: f.g * 100 / f.grams, l: f.l * 100 / f.grams } : null);
   const create = `<button class="ing-add" data-act="ing-new">＋ Créer « ${esc(ING.q.trim() || "un ingrédient")} »</button>`;
   $("#ingList").innerHTML = (list.length ? list.slice(0, 150).map(f => { const c = h(f) || f; return `<button class="food" data-act="ing-pick" data-id="${esc(f.id)}">
@@ -1005,8 +1006,8 @@ async function handleCode(code, meal) {
   const clean = String(code).replace(/\D/g, ""), out = $("#scanOut");
   if (clean.length < 8) { out.innerHTML = `<p class="note">Numéro trop court : il en faut 8 ou 13 chiffres.</p>`; return; }
   stopScanner(); const cam = $(".cam"); if (cam) cam.hidden = true;
-  const known = Object.entries(S.foods).find(([, f]) => f.ean === clean);
-  if (known && known[1].per100) { renderProduct({ ...known[1].per100, name: known[1].name, ean: clean, portion: num(known[1].grams, 100), source: "mine", dishId: known[0] }, meal); return; }
+  const known = baseFoods(true).find(f => f.ean === clean);
+  if (known) { const gr = num(known.grams, 100) || 100, k = 100 / gr; renderProduct({ kcal: known.kcal * k, p: known.p * k, g: known.g * k, l: known.l * k, name: known.name, ean: clean, portion: gr, source: "mine", baseId: known.id, cat: known.cat }, meal); return; }
   out.innerHTML = `<p class="muted small">Recherche dans Open Food Facts…</p>`;
   try {
     const p = await lookupBarcode(clean);
@@ -1033,7 +1034,7 @@ function openLabelPhoto(meal) {
 }
 function renderProduct(s, meal) {
   const out = $("#scanOut"); if (!out) return;
-  const badge = { off: ["ok", "Trouvé dans Open Food Facts"], etiquette: ["ok", "Lu sur l'étiquette par Claude"], estimation: ["warn", "Valeurs estimées, tableau non lu"], mine: ["ok", "Déjà dans tes produits"] }[s.source] || ["", ""];
+  const badge = { off: ["ok", "Trouvé dans Open Food Facts"], etiquette: ["ok", "Lu sur l'étiquette par Claude"], estimation: ["warn", "Valeurs estimées, tableau non lu"], mine: ["ok", "Déjà dans tes aliments de base"] }[s.source] || ["", ""];
   out.innerHTML = `
     <span class="pill ${badge[0]}" style="justify-self:start">${badge[1]}</span>
     ${s.source === "off" && !s.complete ? `<p class="note">Valeurs incomplètes dans la base : vérifie avec le paquet.</p>` : ""}
@@ -1048,7 +1049,8 @@ function renderProduct(s, meal) {
     <div class="field"><label for="scQ">${meal === "ing" ? "Quantité dans la recette (g)" : "Quantité mangée (g)"}</label><input type="number" id="scQ" step="5" inputmode="numeric" value="${r0(s.portion)}"></div>
     <div id="scTot" class="est-item" style="grid-template-columns:1fr auto"></div>
     ${s.note ? `<p class="note">${esc(s.note)}</p>` : ""}
-    <label class="row small" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" id="scKeep" ${s.source === "mine" ? "" : "checked"} style="flex:0 0 auto;width:20px;height:20px"> <span>${s.source === "mine" ? "Mettre à jour dans Mes plats" : "Garder dans Mes plats pour la prochaine fois"}</span></label>
+    <label class="row small" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" id="scKeep" ${s.source === "mine" ? "" : "checked"} style="flex:0 0 auto;width:20px;height:20px"> <span>${s.source === "mine" ? "Mettre à jour dans mes aliments de base" : "Garder dans mes aliments de base"}</span></label>
+    <div class="field" id="scCatF"><label for="scCat">Catégorie</label><select id="scCat">${CATS.filter(([c]) => !["recent", "mes", "plat"].includes(c)).map(([c, l]) => `<option value="${c}" ${(s.cat || "epi") === c ? "selected" : ""}>${l}</option>`).join("")}</select></div>
     <div class="actions"><button class="btn primary" id="scAdd">${meal === "ing" ? "Ajouter au plat" : "Ajouter au " + esc(mealLabel(meal).toLowerCase())}</button></div>`;
   const calc = () => {
     const q = num($("#scQ").value, 0) / 100;
@@ -1058,12 +1060,15 @@ function renderProduct(s, meal) {
   };
   ["#scK", "#scP", "#scG", "#scL", "#scQ"].forEach(id => $(id).addEventListener("input", calc));
   calc();
+  $("#scKeep").onchange = () => { $("#scCatF").hidden = !$("#scKeep").checked; }; $("#scCatF").hidden = !$("#scKeep").checked;
   $("#scAdd").onclick = () => {
     const v = calc(), grams = r0(num($("#scQ").value, 0)); if (!grams) { $("#scQ").focus(); return; }
     const name = $("#scName").value.trim() || "Produit";
     if ($("#scKeep").checked) {
-      const nid = s.dishId || "d" + uid();
-      S.foods[nid] = { name: name.slice(0, 120), portion: grams + " g", grams, kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), ean: s.ean || "", per100: { kcal: num($("#scK").value), p: num($("#scP").value), g: num($("#scG").value), l: num($("#scL").value) } };
+      const nid = s.baseId || "b" + uid(), old = S.base[nid] || {}, isOrig = FOODS.some(f => f.id === nid);
+      const pg = meal === "ing" ? (old.grams || r0(s.portion) || 100) : grams, kk = pg / grams;
+      S.base[nid] = { ...old, name: name.slice(0, 120), portion: pg + " g", grams: pg, cat: $("#scCat").value, kcal: r0(v.kcal * kk), p: r1(v.p * kk), g: r1(v.g * kk), l: r1(v.l * kk), fv: old.fv || 0, ean: s.ean || old.ean || "", ...(isOrig ? {} : { custom: true }) };
+      save();
     }
     if (meal === "ing" && DD) {
       DD.ings.push({ name: name.slice(0, 80), unit: "g", amount: grams, b: { kcal: num($("#scK").value) / 100, p: num($("#scP").value) / 100, g: num($("#scG").value) / 100, l: num($("#scL").value) / 100, fv: 0 } });
@@ -1238,6 +1243,12 @@ document.addEventListener("click", e => {
     case "est-clear": estItems = []; $("#estOut").innerHTML = ""; return;
     case "est-add": { const m = $("#mealSel").value; estItems.forEach(x => addEntry(m, x)); estItems = []; $("#estOut").innerHTML = ""; $("#mealText").value = ""; $("#mealPhoto").value = ""; $("#photoName").textContent = ""; return toast("Ajouté à ta journée"); }
     case "edit-dish": return openDish(b.dataset.id);
+    case "dd-to-base": {
+      const f = S.foods[DD.id]; if (!f) return;
+      const nid = "b" + uid(), gr = num(f.grams) || num((String(f.portion).match(/(\d+(?:[.,]\d+)?)\s*g\b/) || [])[1]?.replace(",", ".")) || 0;
+      S.base[nid] = productToBase(f, gr); delete S.foods[DD.id]; DD = null; save(); renderAll();
+      BS.view = "base"; renderBase(); openBase(nid); return toast("Déplacé dans les aliments de base : choisis sa catégorie");
+    }
     case "dd-photo-del": DD.photo = ""; return renderDishEd();
     case "dd-serv": DD.serv = Math.max(1, Math.min(50, DD.serv + num(b.dataset.d))); return renderDishEd();
     case "dd-del-ing": DD.ings.splice(num(b.dataset.i), 1); return renderDishEd();
@@ -1296,7 +1307,7 @@ $("#platsView").onclick = e => { const c = e.target.closest("[data-pv]"); if (c)
 $("#baseSearch").addEventListener("input", e => { BS.q = e.target.value; renderBase(); });
 $("#baseCat").onchange = e => { BS.cat = e.target.value; renderBase(); };
 $("#dishSearch").addEventListener("input", e => { DS.q = e.target.value; renderDishes(); });
-$("#dishFilter").onclick = e => { const c = e.target.closest("[data-df]"); if (c) { DS.f = c.dataset.df; renderDishes(); } };
+
 $("#dishSort").onchange = e => { DS.sort = e.target.value; renderDishes(); };
 $("#exportBtn").onclick = exportData;
 $("#importFile").onchange = e => { const f = e.target.files[0]; if (f) importData(f); e.target.value = ""; };
@@ -1336,6 +1347,10 @@ load();
 if (!S.settings.seededPdj) {
   for (const [id, f] of Object.entries(STARTER_DISHES)) if (!S.foods[id]) S.foods[id] = { ...f };
   S.settings.seededPdj = true; save();
+}
+if (!S.settings.productsInBase) { // scanned products are base foods, not dishes
+  for (const [id, f] of Object.entries(S.foods)) if (f.ean && !f.ings?.length && !S.base[id]) { S.base[id] = productToBase(f, num(f.grams)); delete S.foods[id]; }
+  S.settings.productsInBase = true; save();
 }
 if (!S.settings.pdjIngs) { // give the usual breakfasts their ingredient list (same totals: 589 / 647 kcal)
   const mk = list => list.map(([id, q]) => { const f = FOODS.find(x => x.id === id), it = ingFromFood(f); return { ...it, amount: it.unit === "g" ? q * f.grams : q }; });

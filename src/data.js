@@ -198,6 +198,8 @@ FOODS.push(
   G("quinoacru", "Quinoa (cru)", "60 g", 60, 370, 14, 64, 6, "fec"),
   G("pdtcrue", "Pommes de terre (crues)", "200 g", 200, 80, 2, 17, 0.1, "fec"),
   G("patatedouce", "Patate douce", "200 g", 200, 86, 1.6, 20, 0.1, "fec"),
+  G("crozets", "Crozets (crus)", "70 g", 70, 350, 12.5, 70, 1.5, "fec"),
+  G("crozetssar", "Crozets au sarrasin (crus)", "70 g", 70, 345, 12, 68, 2, "fec"),
   G("gnocchis", "Gnocchis", "200 g", 200, 150, 4, 33, 0.3, "fec"),
   G("nouilles", "Nouilles de riz (crues)", "60 g", 60, 360, 6, 80, 1, "fec"),
   G("paindemie", "Pain de mie", "1 tranche (25 g)", 25, 270, 8.5, 48, 4.5, "fec"),

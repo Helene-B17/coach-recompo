@@ -434,3 +434,6 @@ details.ai-box[open] summary::after { content: " ▴" }
 
 /* search sheets keep a fixed height: no jumping while typing, search stays above the keyboard */
 .sheet.tall { height: 92dvh }
+
+.tobase { display: grid; gap: 6px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px }
+.tobase .btn { justify-self: start }
