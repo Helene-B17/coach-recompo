@@ -1,5 +1,5 @@
 import "./style.css";
-import { FOODS, CATS, MEALS, IDEAS, ACTS, SESSIONS, sessSec, REST_STEPS, DEFAULTS } from "./data.js";
+import { STARTER_DISHES, FOODS, CATS, MEALS, IDEAS, ACTS, SESSIONS, sessSec, REST_STEPS, DEFAULTS } from "./data.js";
 // Claude SDK is loaded on first use so the app opens fast.
 let aiMod = null;
 const AI = () => { if (!aiMod) aiMod = import("./ai.js"); return aiMod; };
@@ -157,7 +157,7 @@ function renderMeals() {
   $("#meals").innerHTML = `<h2>Repas</h2>` + MEALS.map(([m, label]) => {
     const es = d.entries.filter(e => e.meal === m), sub = mealSub(d, m);
     const names = es.map(e => e.name).join(", ");
-    const quick = m === "pdj" && !es.length ? `<button class="linkbtn" data-act="quick" data-id="pdj" data-meal="pdj">+ Mon petit-déj habituel</button>` : "";
+    const quick = m === "pdj" && !es.length && S.foods.pdj ? `<button class="linkbtn" data-act="quick" data-id="pdj" data-meal="pdj">+ Mon petit-déj habituel</button>` : "";
     return `<div class="mrow2" data-act="open-meal" data-meal="${m}" role="button" tabindex="0" aria-label="Détail ${esc(label)}">
       <span class="mic" aria-hidden="true">${MEAL_ICON[m]}</span>
       <span class="mtx"><b>${label}</b>
@@ -194,7 +194,7 @@ function renderMealSheet() {
     <div class="actions">
       <button class="btn primary sm" data-act="open-add" data-meal="${m}">+ Ajouter</button>
       <button class="btn sm" data-act="scan" data-meal="${m}">Code-barre</button>
-      ${m === "pdj" ? `<button class="btn soft sm" data-act="quick" data-id="pdj" data-meal="pdj">Petit-déj habituel</button><button class="btn soft sm" data-act="quick" data-id="pdjw" data-meal="pdj">+ whey</button>` : ""}
+      ${m === "pdj" ? ["pdj", "pdjw"].filter(k => S.foods[k]).map(k => `<button class="btn soft sm" data-act="quick" data-id="${k}" data-meal="pdj">${k === "pdj" ? "Petit-déj habituel" : "+ whey"}</button>`).join("") : ""}
       ${yHas ? `<button class="btn ghost sm" data-act="copy-y" data-meal="${m}">Comme hier</button>` : ""}
     </div>`;
 }
@@ -663,7 +663,7 @@ document.addEventListener("click", e => {
     case "cat": addState.cat = b.dataset.cat; addState.q = ""; $("#foodSearch").value = ""; return renderFoodList();
     case "pick": { const f = findFood(b.dataset.id); if (f) { addEntry(addState.meal, f); toast(f.name + " ajouté"); } return; }
     case "new-dish-from-add": return openDish(null, addState.q.trim());
-    case "quick": case "idea": { const f = (a === "quick" && S.foods[b.dataset.id]) || FOODS.find(x => x.id === b.dataset.id); if (f) { addEntry(b.dataset.meal, f); toast(f.name + " ajouté"); } return; }
+    case "quick": case "idea": { const f = a === "quick" ? S.foods[b.dataset.id] : FOODS.find(x => x.id === b.dataset.id); if (f) { addEntry(b.dataset.meal, f); toast(f.name + " ajouté"); } return; }
     case "copy-y": { const y = S.days[addDays(S.date, -1)]; y.entries.filter(x => x.meal === b.dataset.meal).forEach(x => addEntry(x.meal, x, x.qty)); return toast("Repas d'hier recopié"); }
     case "qty": {
       const dd = ensureDay(), en = dd.entries.find(x => x.id === b.dataset.id); if (!en) return;
@@ -749,11 +749,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && S.
 /* ---------- boot ---------- */
 load();
 if (!S.settings.seededPdj) {
-  const RECIPE = "1 bol de lait demi-écrémé (250 ml), 1 c. à soupe de Poulain Grand Arôme, 1 c. à soupe de cacao Van Houten 100 %, 2 carrés de chocolat aux épices, 2 tranches de brioche La Boulangère, 30 g de pâte à tartiner U";
-  for (const id of ["pdj", "pdjw"]) {
-    const f = FOODS.find(x => x.id === id);
-    if (f && !S.foods[id]) S.foods[id] = { name: f.name, portion: f.portion, kcal: f.kcal, p: f.p, g: f.g, l: f.l, serv: 1, recipe: id === "pdj" ? RECIPE : RECIPE + ", 15 g de whey chocolat" };
-  }
+  for (const [id, f] of Object.entries(STARTER_DISHES)) if (!S.foods[id]) S.foods[id] = { ...f };
   S.settings.seededPdj = true; save();
 }
 applyTheme();

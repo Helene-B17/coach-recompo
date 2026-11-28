@@ -2,9 +2,13 @@
 // (InBody, weight, API key) lives only in the phone's storage.
 
 const F = (id, name, portion, kcal, p, g, l, cat) => ({ id, name, portion, kcal, p, g, l, cat });
+// Composed dishes copied once into "Mes plats" (editable there), not base foods.
+const PDJ_RECIPE = "1 bol de lait demi-écrémé (250 ml), 1 c. à soupe de Poulain Grand Arôme, 1 c. à soupe de cacao Van Houten 100 %, 2 carrés de chocolat aux épices, 2 tranches de brioche La Boulangère, 30 g de pâte à tartiner U";
+export const STARTER_DISHES = {
+  pdj: { name: "Mon petit-déj habituel", portion: "bol de lait chocolaté + 2 tranches de brioche tartinées", kcal: 589, p: 17.4, g: 70, l: 26, serv: 1, recipe: PDJ_RECIPE },
+  pdjw: { name: "Petit-déj habituel + whey", portion: "idem, avec 15 g de whey chocolat dans le lait", kcal: 647, p: 28.9, g: 71, l: 27, serv: 1, recipe: PDJ_RECIPE + ", 15 g de whey chocolat" },
+};
 export const FOODS = [
-  F("pdj", "Mon petit-déj habituel", "bol de lait chocolaté + 2 tranches de brioche tartinées", 589, 17.4, 70, 26, "pdj"),
-  F("pdjw", "Petit-déj habituel + whey", "idem, avec 15 g de whey chocolat dans le lait", 647, 28.9, 71, 27, "pdj"),
   F("lait", "Lait demi-écrémé", "bol 250 ml", 115, 8.3, 12, 4, "pdj"),
   F("poulain", "Poulain Grand Arôme", "1 c. à soupe (8 g)", 31, 0.4, 6.8, 0.2, "pdj"),
   F("vanh", "Cacao Van Houten 100 %", "1 c. à soupe (7 g)", 27, 1.4, 0.8, 1.5, "pdj"),
