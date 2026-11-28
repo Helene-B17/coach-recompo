@@ -696,12 +696,71 @@ function openDishToMeal(id) {
     <p class="muted small">Ajouté au ${esc(S.date === TODAY() ? "jour d'aujourd'hui" : "jour affiché")}.</p>`));
   $("#dmQty").onclick = e => { const c = e.target.closest("[data-q]"); if (!c) return; $$("#dmQty .chip").forEach(x => x.setAttribute("aria-pressed", String(x === c))); };
 }
+/* ---------- recipes (Plats tab, third view): browse sites in the browser, share or paste a link, Claude reads it ---------- */
+const RECIPE_SITES = [
+  ["Jow", "https://jow.fr/", "Recettes simples et rapides, avec filtre végétarien"],
+  ["Marmiton", "https://www.marmiton.org/recettes/recherche.aspx?aqt=v%C3%A9g%C3%A9tarien", "Le plus grand site français, recherche « végétarien »"],
+  ["Clea Cuisine", "https://www.cleacuisine.fr/", "Cuisine végétarienne et saine"],
+  ["Antigone XXI", "https://antigone21.com/", "Recettes végétales, beaucoup de protéines végétales"],
+  ["750g", "https://www.750g.com/cuisine/vege/vegetarienne/", "Rubrique végétarienne d'un grand site"],
+];
+const REC = { url: "", addOpen: false };
+const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+const okUrl = u => /^https:\/\/[^\s]+\.[^\s]+/.test(u);
+function renderRecipes() {
+  const mine = S.settings.recSites || [];
+  const site = (n, u, d, i) => `<div class="rsite"><a href="${esc(u)}" target="_blank" rel="noopener"><b>${esc(n)}</b><span class="muted small">${esc(d || hostOf(u))}</span></a>${i != null ? `<button class="ing-x" data-act="rec-site-del" data-i="${i}" aria-label="Retirer ${esc(n)}">✕</button>` : `<span class="chev" aria-hidden="true">↗</span>`}</div>`;
+  $("#recCard").innerHTML = `<div class="card-h"><h2>Recettes</h2></div>
+    <p class="muted small">Ouvre un site, choisis une recette, puis <b>Partager → Recompo</b> (ou copie son lien ici). Claude lit la recette et prépare le plat avec ses ingrédients : tu vérifies, puis tu enregistres.</p>
+    <div class="row"><input type="text" id="recUrl" placeholder="Coller le lien d'une recette" value="${esc(REC.url)}" autocomplete="off" inputmode="url" style="flex:1 1 180px"><button class="btn primary sm" data-act="rec-import">Importer</button></div>
+    ${S.settings.apiKey ? "" : `<p class="note">Ajoute ta clé API Claude dans Profil pour importer des recettes.</p>`}
+    <div class="rsites">${RECIPE_SITES.map(([n, u, d]) => site(n, u, d)).join("")}${mine.map((x, i) => site(x.n, x.u, "", i)).join("")}</div>
+    ${REC.addOpen ? `<div class="unit-new"><input type="text" id="rsN" placeholder="Nom du site" aria-label="Nom du site"><input type="text" id="rsU" placeholder="https://…" aria-label="Adresse du site" inputmode="url">
+      <button class="btn primary sm" data-act="rec-site-ok">OK</button><button class="btn ghost sm" data-act="rec-site-add">Annuler</button></div>`
+      : `<button class="linkbtn" data-act="rec-site-add">＋ Ajouter un site</button>`}`;
+  $("#recUrl").oninput = e => { REC.url = e.target.value.trim(); };
+  $("#recUrl").onkeydown = e => { if (e.key === "Enter") importRecipe(REC.url); };
+}
+// best effort: many recipe sites let images be read cross-origin, otherwise the dish simply has no photo
+async function photoFromUrl(u) {
+  if (!okUrl(u)) return "";
+  try { const r = await fetch(u, { mode: "cors" }); if (!r.ok) return ""; return await dishThumb(await r.blob()); } catch { return ""; }
+}
+async function importRecipe(url) {
+  url = String(url || "").trim();
+  if (!okUrl(url)) { toast("Colle le lien complet de la recette (https://…)."); return $("#recUrl")?.focus(); }
+  if (!S.settings.apiKey) return toast("Ajoute ta clé API Claude dans Profil pour importer des recettes.");
+  openDish(null);
+  const d = DD; d.url = url; d.aiOpen = false; d.msg = `📖 Claude lit la recette sur ${hostOf(url)}… (20 à 40 secondes)`; renderDishEd();
+  try {
+    const r = await (await AI()).importRecipe(S.settings.apiKey, { url, types: DISH_TYPES.map(t => t[0]), prefs: S.settings.prefs });
+    const photo = await photoFromUrl(r.image);
+    if (DD !== d) return; // editor closed meanwhile
+    d.name = r.name; d.serv = Math.max(1, r0(r.servings)) || 1; d.portion = r.portion; d.ings = r.ingredients.map(ingFromClaude);
+    d.types = (r.types || []).filter(dishType); if (photo) d.photo = photo;
+    d.msg = `${r.comment} Vérifie les quantités puis enregistre.`;
+    REC.url = "";
+  } catch (e) { if (DD !== d) return; d.msg = await aiMessage(e); }
+  renderDishEd();
+}
+// opened from Android "Partager → Recompo": ?url=… or a link inside ?text=…
+function sharedRecipe() {
+  const sp = new URLSearchParams(location.search);
+  if (!sp.has("url") && !sp.has("text")) return;
+  const found = [sp.get("url"), sp.get("text"), sp.get("title")].map(x => String(x || "").match(/https:\/\/[^\s]+/)?.[0]).find(Boolean);
+  history.replaceState(null, "", location.pathname);
+  if (!found) return;
+  S.tab = "plats"; BS.view = "rec"; REC.url = found; renderAll();
+  importRecipe(found);
+}
+
 /* ---------- base foods (Plats tab, second view) ---------- */
 const BS = { view: "mine", q: "", cat: "all", showHidden: false };
 const BASE_CATS = CATS.filter(([c]) => c !== "recent" && c !== "mes");
 function renderBase() {
   $$("#platsView button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pv === BS.view)));
-  $("#baseCard").hidden = BS.view !== "base"; $("#mineCard").hidden = BS.view !== "mine";
+  $("#baseCard").hidden = BS.view !== "base"; $("#mineCard").hidden = BS.view !== "mine"; $("#recCard").hidden = BS.view !== "rec";
+  if (BS.view === "rec") renderRecipes();
   const sel = $("#baseCat");
   if (!sel.options.length) sel.innerHTML = `<option value="all">Toutes</option>` + BASE_CATS.map(([c, l]) => `<option value="${c}">${l}</option>`).join("");
   const q = norm(BS.q.trim()), all = baseFoods(true);
@@ -843,7 +902,7 @@ function dishVals() { return DD.ings.length ? per(ingTotal(DD.ings), Math.max(1,
 function openDish(id, presetName) {
   const f = id ? S.foods[id] : null;
   DD = { id, name: f?.name || presetName || "", portion: f?.portion || "", serv: f?.serv || 1, ings: clone(f?.ings || []),
-    manual: { kcal: f?.kcal || 0, p: f?.p || 0, g: f?.g || 0, l: f?.l || 0, fv: f?.fv || 0 }, ean: f?.ean || "", recipe: f?.recipe || "", photo: f?.photo || "", types: f ? typesOf(f) : [], msg: "", imp: null, aiOpen: !f };
+    manual: { kcal: f?.kcal || 0, p: f?.p || 0, g: f?.g || 0, l: f?.l || 0, fv: f?.fv || 0 }, ean: f?.ean || "", recipe: f?.recipe || "", photo: f?.photo || "", url: f?.url || "", types: f ? typesOf(f) : [], msg: "", imp: null, aiOpen: !f };
   showDish();
 }
 // photo → small JPEG (max 480 px) so it fits in the phone's local storage and in backups
@@ -918,6 +977,7 @@ function renderDishEd() {
       <button class="ing-add" data-act="dd-add-ing">＋ Ajouter un ingrédient</button></div>`}
     ${!isProduct && hasIngs ? aiBox(DD.aiOpen) : ""}
     ${DD.msg ? `<p class="note">${esc(DD.msg)}</p>` : ""}
+    ${DD.url ? `<a class="linkbtn" href="${esc(DD.url)}" target="_blank" rel="noopener">🔗 Voir la recette sur ${esc(hostOf(DD.url))}</a>` : ""}
     ${!isProduct && (hasIngs || legacy) ? `<div class="boost">${DD.imp ? dishImpHtml() : `<div class="boost-h"><span class="boost-i">💪</span><span><b>Booster les protéines</b><br><span class="muted small">Claude garde ta recette et propose 1 à 3 astuces discrètes (graines, skyr, pain complet…).</span></span></div>
       <button class="btn boost-b" data-act="dd-imp">Voir les astuces de Claude</button>`}</div>` : ""}
     <div class="dfoot"><button class="btn primary" data-act="dd-save">Enregistrer</button>${DD.id ? `<button class="btn ghost danger sm" data-act="dish-del" data-id="${esc(DD.id)}">Supprimer le plat</button>` : ""}</div>`;
@@ -977,7 +1037,7 @@ async function dishImprove() {
 function dishRecord(src) {
   const ings = src.ings, serv = Math.max(1, src.serv), v = ings.length ? per(ingTotal(ings), serv) : src.manual;
   return { name: src.name.trim().slice(0, 120), portion: (src.portion || "").trim().slice(0, 80) || (src.ean ? "1 portion" : `1 part (1/${serv})`), serv, ings,
-    kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), fv: r1(v.fv), recipe: ings.length ? ingsForClaude(ings).slice(0, 3000) : src.recipe, photo: src.photo || undefined, types: src.types?.length ? src.types : undefined, type: undefined };
+    kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), fv: r1(v.fv), recipe: ings.length ? ingsForClaude(ings).slice(0, 3000) : src.recipe, photo: src.photo || undefined, url: src.url || undefined, types: src.types?.length ? src.types : undefined, type: undefined };
 }
 function saveDish() {
   if (!DD.name.trim()) { $("#dName").focus(); return; }
@@ -1306,6 +1366,15 @@ document.addEventListener("click", e => {
     case "del-entry": { const dd = ensureDay(); dd.entries = dd.entries.filter(x => x.id !== b.dataset.id); saveDay(); return renderAll(); }
     case "fv": { const dd = ensureDay(); const cur = totals(dd).fv; dd.fvAdj = r1((dd.fvAdj || 0) + Math.max(num(b.dataset.d), -cur)); saveDay(); renderFv(); return renderWeek(); }
     case "sum-bonus": sumBonus = !sumBonus; clearTimeout(sumBonusT); if (sumBonus) sumBonusT = setTimeout(() => { sumBonus = false; renderSum(); }, 5000); return renderSum();
+    case "rec-import": return importRecipe(REC.url);
+    case "rec-site-add": REC.addOpen = !REC.addOpen; renderRecipes(); return REC.addOpen && $("#rsN").focus();
+    case "rec-site-ok": {
+      const n = $("#rsN").value.trim().slice(0, 40); let u = $("#rsU").value.trim();
+      if (u && !/^https?:\/\//.test(u)) u = "https://" + u;
+      if (!n) return $("#rsN").focus(); if (!okUrl(u)) return $("#rsU").focus();
+      S.settings.recSites = [...(S.settings.recSites || []), { n, u: u.slice(0, 300) }]; REC.addOpen = false; save(); return renderRecipes();
+    }
+    case "rec-site-del": S.settings.recSites = (S.settings.recSites || []).filter((_, i) => i !== num(b.dataset.i)); save(); return renderRecipes();
     case "fv-help": fvHelp = !fvHelp; return renderFv();
     case "water-set": { const dd = ensureDay(); dd.water = Math.max(0, num(b.dataset.n)); saveDay(); return renderWater(); }
     case "water": { const dd = ensureDay(); dd.water = Math.max(0, (dd.water || 0) + num(b.dataset.d)); saveDay(); return renderSum(); }
@@ -1483,4 +1552,5 @@ $("#mealSel").value = defaultMeal();
 $("#mDate").value = TODAY();
 fillSettings();
 renderAll();
+sharedRecipe();
 if ("serviceWorker" in navigator && import.meta.env.PROD) navigator.serviceWorker.register("./sw.js").catch(() => {});

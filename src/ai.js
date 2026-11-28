@@ -21,17 +21,26 @@ function getClient(apiKey) {
   return client;
 }
 
-async function ask(apiKey, content, schema, { effort = "low", signal } = {}) {
+async function ask(apiKey, content, schema, { effort = "low", signal, tools } = {}) {
   const c = getClient(apiKey);
   try {
-    const res = await c.beta.messages.parse({
-      model: MODEL,
-      max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort, format: betaZodOutputFormat(schema) },
-      messages: [{ role: "user", content }],
-    }, { signal });
+    const messages = [{ role: "user", content }];
+    let res;
+    // server tools (web fetch) may pause a long turn: send it back so the server carries on
+    for (let i = 0; i < 4; i++) {
+      res = await c.beta.messages.parse({
+        model: MODEL,
+        max_tokens: 16000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort, format: betaZodOutputFormat(schema) },
+        ...(tools ? { tools } : {}),
+        messages,
+      }, { signal });
+      if (res.stop_reason !== "pause_turn") break;
+      if (messages.length > 1) messages[1].content = [...messages[1].content, ...res.content];
+      else messages.push({ role: "assistant", content: res.content });
+    }
     if (res.stop_reason === "refusal") throw new AiError("refusal");
     if (res.stop_reason === "max_tokens" || !res.parsed_output) throw new AiError("parse");
     return res.parsed_output;
@@ -56,6 +65,7 @@ export function aiMessage(e) {
     case "offline": return "Pas de connexion internet. Réessaie quand tu es en ligne.";
     case "refusal": return "Claude n'a pas pu répondre à cette demande. Reformule-la.";
     case "cancelled": return "";
+    case "fetch": return "Claude n'a pas pu lire une recette à cette adresse. Vérifie le lien, ou copie la liste d'ingrédients dans « Créer la recette avec Claude ».";
     case "parse": return "Réponse incomplète. Réessaie.";
     default: return "Claude n'a pas répondu. Réessaie dans un instant.";
   }
@@ -130,6 +140,23 @@ ${ING_RULE} ;
 comment : une phrase courte en français sur les protéines, avec une astuce simple pour en ajouter si utile (pas de soja).
 ${profileLine(prefs)}`;
   return ask(apiKey, await withImages(files, prompt), NewDishSchema, { signal });
+}
+
+export async function importRecipe(apiKey, { url, types, prefs, signal }) {
+  const schema = NewDishSchema.extend({ ok: z.boolean(), image: z.string(), types: z.array(z.enum(types)) });
+  const prompt = `Tu es diététicien. Lis la recette publiée à cette adresse avec l'outil web_fetch : ${url}
+Rends :
+ok : false si la page ne peut pas être lue ou ne contient pas de recette (alors laisse le reste vide) ;
+name : le nom de la recette en français, court ; servings : le nombre de portions indiqué par la recette ; portion : description d'une portion (ex. "1 part (1/4 du plat)") ;
+${ING_RULE}. Reprends exactement les ingrédients et quantités de la recette (convertis cuillères, pièces et sachets en grammes ou ml) ; ignore le sel, le poivre et les ingrédients "facultatifs" sans quantité ;
+image : l'adresse https complète de la photo principale de la recette (balise og:image), ou "" ;
+types : 1 ou 2 types parmi ${types.join(", ")} (repas = plat principal) ;
+comment : une phrase courte en français sur les protéines du plat, avec une astuce simple pour en ajouter si utile (pas de soja).
+Ne recopie pas les étapes de préparation.
+${profileLine(prefs)}`;
+  const r = await ask(apiKey, prompt, schema, { signal, tools: [{ type: "web_fetch_20260209", name: "web_fetch", max_uses: 3 }] });
+  if (!r.ok || !r.ingredients.length) throw new AiError("fetch");
+  return r;
 }
 
 export async function suggestMeals(apiKey, { prefs, eaten, kcalLeft, protLeft, mealLabel, dishes, signal }) {

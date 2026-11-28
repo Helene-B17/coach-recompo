@@ -514,3 +514,11 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 
 .dphoto-adds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
 .dphoto-adds .dphoto-add { padding: 14px 8px; font-size: .9rem }
+
+/* recipes view */
+#platsView { grid-template-columns: repeat(3, 1fr) }
+#platsView b { font-size: .82rem }
+.rsites { display: grid; gap: 0 }
+.rsite { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 10px 2px; border-top: 1px solid var(--line) }
+.rsite a { display: grid; gap: 1px; color: inherit; text-decoration: none }
+.rsite a b { color: var(--accent) }
