@@ -244,7 +244,7 @@ FOODS.push(
 const PORTION_G = { lait: 250, poulain: 8, vanh: 7, chocep: 10, brioche: 28, patetart: 15, avoine: 40, whey: 15, saumon: 125, maquereau: 100, thon: 100, sardines: 100, crevettes: 100, jambon: 80, poulet: 120, seitan: 100,
   skyr: 150, fblanc: 100, fblanc0: 100, cottage: 100, yaourt: 125, emmental: 20, parmesan: 15, comte: 30, mozza: 60, feta: 30, lentilles: 200, poischiches: 150, haricots: 150, houmous: 50,
   pateslent: 200, pates: 200, riz: 150, quinoa: 150, pdt: 200, painc: 35, baguette: 60, legumes: 200, crudites: 100, legsurg: 200, ratatouille: 200, haricotsv: 150, beurre: 10, creme: 30,
-  compote: 100, fruitsrouges: 100, abricotsecs: 30, amandes: 20, cacahuete: 15, chocnoir: 10, chips: 30, barreprot: 45, soupe: 300 };
+  compote: 100, fruitsrouges: 100, abricotsecs: 30, amandes: 20, cacahuete: 15, chocnoir: 10, chips: 30, barreprot: 45, soupe: 300, huile: 10 };
 for (const f of FOODS) if (PORTION_G[f.id]) f.grams = PORTION_G[f.id];
 
 export const CATS = [["recent", "Récents"], ["mes", "Mes plats"], ["prot", "Protéines"], ["lait", "Laitiers"], ["leg", "Légumineuses"], ["fec", "Féculents"], ["veg", "Légumes"], ["plat", "Plats"], ["pdj", "Petit-déj"], ["snack", "En-cas"], ["gras", "Gras"], ["epi", "Épicerie"], ["boisson", "Boissons"]];

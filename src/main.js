@@ -785,15 +785,18 @@ const findFood = id => [...recentFoods(), ...allFoods()].find(f => f.id === id);
 let DD = null;
 const ingVals = it => { const k = num(it.amount); return { kcal: it.b.kcal * k, p: it.b.p * k, g: it.b.g * k, l: it.b.l * k, fv: (it.b.fv || 0) * k }; };
 const ingTotal = ings => ings.reduce((a, it) => { const v = ingVals(it); return { kcal: a.kcal + v.kcal, p: a.p + v.p, g: a.g + v.g, l: a.l + v.l, fv: a.fv + v.fv }; }, { kcal: 0, p: 0, g: 0, l: 0, fv: 0 });
-const ingLabel = it => it.unit === "g" ? `${r0(it.amount)} g` : `${String(r1(it.amount)).replace(".", ",")} × ${it.portion}`;
+const LIQUID = /\b(lait|cr[eè]me|huile|jus|vin|bi[eè]re|soda|sirop|vinaigre|coulis|soupe|boisson|bouillon|eau|velout[eé]|smoothie)\b/i;
+const density = name => /huile/i.test(name) ? 0.92 : /lait(?! de coco)/i.test(name) ? 1.03 : 1;
+const ingQty = it => it.ml ? it.amount / (it.dens || 1) : it.amount;
+const ingLabel = it => it.unit === "g" ? (it.ml ? `${r0(ingQty(it))} ml` : `${r0(it.amount)} g`) : `${String(r1(it.amount)).replace(".", ",")} × ${it.portion}`;
 const fr = n => String(r1(n)).replace(".", ",");
 const per = (t, n) => ({ kcal: t.kcal / n, p: t.p / n, g: t.g / n, l: t.l / n, fv: t.fv / n });
 function ingFromFood(f) {
   if (f.per100) return { name: f.name, unit: "g", amount: num(f.grams, 100), b: { kcal: f.per100.kcal / 100, p: f.per100.p / 100, g: f.per100.g / 100, l: f.per100.l / 100, fv: 0 } };
-  if (f.grams > 0) { const k = 1 / f.grams; return { name: f.name, unit: "g", amount: f.grams, b: { kcal: f.kcal * k, p: f.p * k, g: f.g * k, l: f.l * k, fv: (f.fv || 0) * k } }; }
+  if (f.grams > 0) { const k = 1 / f.grams, liq = LIQUID.test(f.name) || /\d\s*(ml|cl|l)\b/.test(f.portion || ""); return { name: f.name, unit: "g", amount: f.grams, ...(liq ? { ml: true, dens: density(f.name) } : {}), b: { kcal: f.kcal * k, p: f.p * k, g: f.g * k, l: f.l * k, fv: (f.fv || 0) * k } }; }
   return { name: f.name, unit: "x", amount: 1, portion: f.portion || "1 portion", b: { kcal: f.kcal, p: f.p, g: f.g, l: f.l, fv: f.fv || 0 } };
 }
-const ingFromClaude = x => ({ name: String(x.name).slice(0, 80), unit: "g", amount: Math.max(0, r0(x.grams)), b: { kcal: x.kcal100 / 100, p: x.p100 / 100, g: x.g100 / 100, l: x.l100 / 100, fv: Math.max(0, x.fv100 || 0) / 100 } });
+const ingFromClaude = x => ({ name: String(x.name).slice(0, 80), unit: "g", amount: Math.max(0, r0(x.grams)), ...(LIQUID.test(x.name) ? { ml: true, dens: density(x.name) } : {}), b: { kcal: x.kcal100 / 100, p: x.p100 / 100, g: x.g100 / 100, l: x.l100 / 100, fv: Math.max(0, x.fv100 || 0) / 100 } });
 const ingsForClaude = ings => ings.map(it => `${ingLabel(it)} ${it.name}`).join(", ");
 function dishVals() { return DD.ings.length ? per(ingTotal(DD.ings), Math.max(1, DD.serv)) : DD.manual; }
 
@@ -857,8 +860,8 @@ function renderDishEd() {
     ${!isProduct && !hasIngs && !legacy ? aiBox(false) : ""}
     ${isProduct ? "" : `<div class="ing-h"><h3>Ingrédients${hasIngs ? ` <span class="muted">(${DD.ings.length})</span>` : ""}</h3><span class="muted small">recette entière</span></div>
     <div class="inglist">${DD.ings.map((it, i) => `<div class="ing">
-        <span class="ing-n"><b>${esc(it.name)}</b><span class="muted small">${it.unit === "g" ? `${r0(it.b.kcal * 100)} kcal / 100 g` : esc(it.portion)}</span></span>
-        <span class="ing-q"><input type="number" data-ing="${i}" value="${r1(it.amount)}" step="${it.unit === "g" ? 5 : 0.25}" min="0" inputmode="decimal" aria-label="Quantité de ${esc(it.name)}"><span class="muted small">${it.unit === "g" ? "g" : "×"}</span></span>
+        <span class="ing-n"><b>${esc(it.name)}</b><span class="muted small">${it.unit === "g" ? (it.ml ? `${r0(it.b.kcal * 100 * (it.dens || 1))} kcal / 100 ml` : `${r0(it.b.kcal * 100)} kcal / 100 g`) : esc(it.portion)}</span></span>
+        <span class="ing-q"><input type="number" data-ing="${i}" value="${r1(ingQty(it))}" step="${it.unit === "g" ? 5 : 0.25}" min="0" inputmode="decimal" aria-label="Quantité de ${esc(it.name)}">${it.unit === "g" ? `<button class="unit" data-act="dd-unit" data-i="${i}" aria-label="Changer l'unité (grammes ou millilitres)">${it.ml ? "ml" : "g"}</button>` : `<span class="muted small">×</span>`}</span>
         <span class="ing-k num muted small" id="ingk${i}"></span>
         <button class="ing-x" data-act="dd-del-ing" data-i="${i}" aria-label="Retirer ${esc(it.name)}">✕</button></div>`).join("")}
       <button class="ing-add" data-act="dd-add-ing">＋ Ajouter un ingrédient</button></div>`}
@@ -870,7 +873,7 @@ function renderDishEd() {
   $("#dName").oninput = e => { DD.name = e.target.value; };
   $("#dPortion").oninput = e => { DD.portion = e.target.value; };
   $$("#dishEd [data-mk]").forEach(inp => inp.oninput = () => { DD.manual[inp.dataset.mk] = Math.max(0, num(inp.value)); renderDishSum(); });
-  $$("#dishEd [data-ing]").forEach(inp => inp.oninput = () => { DD.ings[num(inp.dataset.ing)].amount = Math.max(0, num(inp.value)); renderDishSum(); });
+  $$("#dishEd [data-ing]").forEach(inp => inp.oninput = () => { const it = DD.ings[num(inp.dataset.ing)]; it.amount = Math.max(0, num(inp.value)) * (it.ml ? it.dens || 1 : 1); renderDishSum(); });
   $("#dPhoto").onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
     try { DD.photo = await dishThumb(file); renderDishEd(); } catch { toast("Impossible de lire cette photo."); }
@@ -1259,6 +1262,7 @@ document.addEventListener("click", e => {
       BS.view = "base"; renderBase(); openBase(nid); return toast("Déplacé dans les aliments de base : choisis sa catégorie");
     }
     case "dd-type": DD.type = DD.type === b.dataset.t ? "" : b.dataset.t; return $$("#dishEd [data-act=dd-type]").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.t === DD.type)));
+    case "dd-unit": { const it = DD.ings[num(b.dataset.i)]; if (!it) return; it.ml = !it.ml; if (it.ml && !it.dens) it.dens = density(it.name); return renderDishEd(); }
     case "dd-photo-del": DD.photo = ""; return renderDishEd();
     case "dd-serv": DD.serv = Math.max(1, Math.min(50, DD.serv + num(b.dataset.d))); return renderDishEd();
     case "dd-del-ing": DD.ings.splice(num(b.dataset.i), 1); return renderDishEd();
