@@ -793,3 +793,23 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .mw-b em { position: absolute; left: 0; right: 0; border-top: 2px dashed color-mix(in srgb, var(--ink) 35%, transparent); z-index: 1 }
 .mw-d.today .wd-l { color: var(--accent); font-weight: 800 }
 .mw-d.future .mw-b { opacity: .5 }
+
+/* Plats tabs: Placard in its own block, wraps under and to the right on narrow screens */
+.pv-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end }
+.pv-row #platsView { flex: 1 1 330px }
+.seg.two.pv-solo { grid-template-columns: auto; flex: 0 0 auto }
+.pv-solo button { padding: 10px 18px }
+/* pantry rows */
+.pn-rows { display: grid }
+.pn-r { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 9px 2px; border-bottom: 1px solid var(--line); cursor: pointer }
+.pn-r:last-child { border-bottom: 0 }
+.pn-rn { font-weight: 600; min-width: 0; overflow-wrap: anywhere }
+.pn-rb { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end }
+.pn-tag { font-size: .72rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--sunk); color: var(--muted) }
+.pn-tag.low { background: color-mix(in srgb, var(--warn) 18%, var(--surface)); color: inherit }
+.pn-tag.soon { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--danger) }
+.pn-buy { width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--warn) 55%, var(--line)); background: color-mix(in srgb, var(--warn) 10%, var(--surface)); color: inherit; font-weight: 600 }
+.food.pn-has { opacity: .55 }
+#pnSearch { width: 100% }
+.fv-sea-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px }
+.sea-all { flex-wrap: wrap }
