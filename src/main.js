@@ -828,7 +828,7 @@ function renderDishEd() {
     </div>` : ""}
     ${legacy ? `<p class="note">Ce plat a été créé avant les ingrédients : ses valeurs sont saisies à la main. Ajoute ses ingrédients pour qu'elles se calculent toutes seules${DD.recipe ? ", ou laisse Claude le décomposer" : ""}.</p>
       ${DD.recipe ? `<button class="btn soft sm" data-act="dd-split" style="justify-self:start">✨ Décomposer en ingrédients avec Claude</button>` : ""}` : ""}
-    ${!isProduct && !hasIngs && !legacy ? aiBox(true) : ""}
+    ${!isProduct && !hasIngs && !legacy ? aiBox(false) : ""}
     ${isProduct ? "" : `<div class="ing-h"><h3>Ingrédients${hasIngs ? ` <span class="muted">(${DD.ings.length})</span>` : ""}</h3><span class="muted small">recette entière</span></div>
     <div class="inglist">${DD.ings.map((it, i) => `<div class="ing">
         <span class="ing-n"><b>${esc(it.name)}</b><span class="muted small">${it.unit === "g" ? `${r0(it.b.kcal * 100)} kcal / 100 g` : esc(it.portion)}</span></span>
