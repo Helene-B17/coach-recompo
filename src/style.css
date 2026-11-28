@@ -544,3 +544,10 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .unit-t { border: 1px solid var(--line); background: var(--sunk); color: var(--accent); font-weight: 700; border-radius: 8px; padding: 6px 10px; font-size: .9rem; white-space: nowrap }
 .ms-ctl { gap: 6px }
 .ms-amtw { display: inline-flex; align-items: center; gap: 6px }
+
+/* per-item macros in the meal detail */
+.ms-mac { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .8rem; color: var(--muted); margin-top: -2px }
+.ms-mac span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap }
+.ms-mac i { width: 8px; height: 8px; border-radius: 99px; display: inline-block }
+.ms-mac b { font-weight: 800 }
+.ms-kc { font-size: 1.05rem }

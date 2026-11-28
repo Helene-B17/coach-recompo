@@ -277,6 +277,7 @@ function renderMealSheet() {
     <div class="ms-list">${es.length ? es.map(e => `<div class="ms-e">
         <div class="ms-n"><b>${esc(e.name)}</b>${entryAmount(e) ? "" : `<span class="muted small">${esc(e.portion)}</span>`}</div>
         <b class="num ms-kc">${r0(e.kcal * e.qty)} kcal</b>
+        <div class="ms-mac num"><span><i style="background:var(--prot)"></i><b style="color:var(--prot)">${fr(r1(e.p * e.qty))}</b> g prot.</span><span><i style="background:var(--carb)"></i><b style="color:var(--carb)">${fr(r1(e.g * e.qty))}</b> g gluc.</span><span><i style="background:var(--fat)"></i><b style="color:var(--fat)">${fr(r1(e.l * e.qty))}</b> g lip.</span></div>
         <div class="ms-ctl">${entryCtl(e)}
           <button class="btn ghost sm danger" data-act="del-entry" data-id="${e.id}">Supprimer</button></div>
         ${entryPack(e)}
