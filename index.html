@@ -97,7 +97,7 @@
 
     <!-- PLATS -->
     <section class="panel" id="tab-plats" hidden>
-      <div class="pv-row"><div class="seg two" id="platsView"><button data-pv="base" aria-pressed="false"><span class="pv-e" aria-hidden="true">🥕</span><b>Aliments</b></button><button data-pv="mine" aria-pressed="true"><span class="pv-e" aria-hidden="true">🍲</span><b>Mes plats</b></button><button data-pv="rec" aria-pressed="false"><span class="pv-e" aria-hidden="true">📖</span><b>Recettes</b></button><button data-pv="menu" aria-pressed="false"><span class="pv-e" aria-hidden="true">📅</span><b>Menu</b></button></div><div class="seg two pv-solo"><button data-pv="pantry" aria-pressed="false"><span class="pv-e" aria-hidden="true">🥫</span><b>Mon garde-manger</b></button></div></div>
+      <div class="pv-row"><div class="seg two" id="platsView"><button data-pv="base" aria-pressed="false"><span class="pv-e" aria-hidden="true">🥕</span><b>Aliments</b></button><button data-pv="mine" aria-pressed="true"><span class="pv-e" aria-hidden="true">🍲</span><b>Mes plats</b></button><button data-pv="rec" aria-pressed="false"><span class="pv-e" aria-hidden="true">📖</span><b>Recettes</b></button><button data-pv="menu" aria-pressed="false"><span class="pv-e" aria-hidden="true">📅</span><b>Menu</b></button></div><div class="seg two pv-solo"><button data-pv="pantry" aria-pressed="false"><span class="pv-e" aria-hidden="true">🗄️</span><b>Mon garde-manger</b></button></div></div>
       <div class="card" id="recCard" hidden></div>
       <div class="card" id="menuCard" hidden></div>
       <div class="card" id="pantryCard" hidden></div>
@@ -163,23 +163,26 @@
         <div class="field"><label for="sPrefs">Mes goûts et contraintes (lus par Claude)</label><textarea id="sPrefs" placeholder="Peu de viande, pas de soja, œufs seulement brouillés bien cuits ou en quiche…"></textarea></div>
         <div><button class="btn primary sm" id="saveSettings">Enregistrer</button></div>
       </div>
-      <div class="card">
-        <div class="card-h"><h2>Fruits et légumes<button class="help-q" data-act="help" data-h="fvset" aria-label="Explication">?</button></h2><label class="switch"><input type="checkbox" id="fvShow"><span>Afficher sur Assiette</span></label></div>
-        <div class="form-grid" id="fvOpts"><div class="field"><label for="fvGoal">Objectif (portions / jour)</label><input type="number" id="fvGoal" min="1" max="15" step="1" inputmode="numeric"></div></div>
+      <div class="card trkc">
+        <div class="card-h"><h2>🥦 Fruits et légumes<button class="help-q" data-act="help" data-h="fvset" aria-label="Explication">?</button></h2><label class="switch"><input type="checkbox" id="fvShow"><span>Sur l'Assiette</span></label></div>
+        <div class="trk" id="fvOpts">
+          <div class="trk-row"><span class="trk-l">Par jour</span><span class="stepper"><button type="button" data-step="fvGoal" data-d="-1" aria-label="Une portion de moins">−</button><input type="number" id="fvGoal" min="1" max="15" step="1" inputmode="numeric" aria-label="Portions par jour"><button type="button" data-step="fvGoal" data-d="1" aria-label="Une portion de plus">+</button></span><span class="trk-u">portions</span></div>
+        </div>
+        <p class="muted small trk-sum" id="fvSum"></p>
       </div>
-      <div class="card">
-        <div class="card-h"><h2>Eau</h2><label class="switch"><input type="checkbox" id="wShow"><span>Afficher sur Assiette</span></label></div>
-        <div class="form-grid" id="wOpts">
-          <div class="field"><label for="wGoal">Objectif (verres / jour)</label><input type="number" id="wGoal" min="1" max="20" step="1" inputmode="numeric"></div>
-          <div class="field"><label for="wMl">Contenance d'un verre (ml)</label><input type="number" id="wMl" min="50" max="1000" step="10" inputmode="numeric"></div>
+      <div class="card trkc">
+        <div class="card-h"><h2>💧 Eau</h2><label class="switch"><input type="checkbox" id="wShow"><span>Sur l'Assiette</span></label></div>
+        <div class="trk" id="wOpts">
+          <div class="trk-row"><span class="trk-l">Par jour</span><span class="stepper"><button type="button" data-step="wGoal" data-d="-1" aria-label="Un verre de moins">−</button><input type="number" id="wGoal" min="1" max="20" step="1" inputmode="numeric" aria-label="Verres par jour"><button type="button" data-step="wGoal" data-d="1" aria-label="Un verre de plus">+</button></span><span class="trk-u">verres</span></div>
+          <div class="trk-row"><span class="trk-l">Un verre</span><span class="stepper"><button type="button" data-step="wMl" data-d="-10" aria-label="10 ml de moins">−</button><input type="number" id="wMl" min="50" max="1000" step="10" inputmode="numeric" aria-label="Contenance d'un verre en ml"><button type="button" data-step="wMl" data-d="10" aria-label="10 ml de plus">+</button></span><span class="trk-u">ml</span></div>
+          <div class="chips" id="wMlChips">
+            <button class="chip sm" data-ml="150" aria-pressed="false">Petit verre 15 cl</button>
+            <button class="chip sm" data-ml="250" aria-pressed="false">Verre 25 cl</button>
+            <button class="chip sm" data-ml="330" aria-pressed="false">Mug 33 cl</button>
+            <button class="chip sm" data-ml="500" aria-pressed="false">Gourde 50 cl</button>
+          </div>
         </div>
-        <div class="chips" id="wMlChips">
-          <button class="chip" data-ml="150" aria-pressed="false">Petit verre 15 cl</button>
-          <button class="chip" data-ml="250" aria-pressed="false">Verre 25 cl</button>
-          <button class="chip" data-ml="330" aria-pressed="false">Canette / mug 33 cl</button>
-          <button class="chip" data-ml="500" aria-pressed="false">Gourde 50 cl</button>
-        </div>
-        <p class="muted small" id="wSum"></p>
+        <p class="muted small trk-sum" id="wSum"></p>
       </div>
       <div class="card" id="remCard"></div>
       <h3 class="psec">Mes données et l'app</h3>

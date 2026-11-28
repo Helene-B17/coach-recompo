@@ -307,7 +307,7 @@ const HELP = {
     <p>3. Envoie-toi le fichier (Drive, mail…), puis choisis-le ici. L'app le lit elle-même : <b>aucun token</b> utilisé.</p>
     <p>Une recette qui porte le même nom qu'un de tes plats le remplace, si tu la coches.</p>`,
   menu: "Prévois tes plats sur les 7 prochains jours avec ＋ (choisis le nombre de parts). Le jour venu, ils apparaissent sur l'Assiette : un toucher les ajoute au repas. 🛒 Liste de courses additionne les ingrédients des plats prévus (selon les parts), rangés par rayon ; coche au fur et à mesure, copie ou partage la liste.",
-  rem: "<b>Dans l'app</b> : à l'heure choisie pour un repas, si ce repas n'est pas encore noté, un rappel s'affiche en haut de l'Assiette (rien si tu l'as déjà noté, ou si tu touches « Je n'en ai pas pris »). <b>Sur le téléphone</b> : une app installée depuis un site ne peut pas sonner seule à heure fixe ni vérifier tes repas quand elle est fermée. Le bouton 📅 Agenda crée un événement Google Agenda qui sonne <b>à chaque fois</b>, même si le repas est déjà noté : utile surtout pour le renfo et la pesée.",
+  rem: "<b>Repas</b> : à l'heure choisie, si le repas n'est pas encore noté, un rappel s'affiche en haut de l'Assiette (rien si tu l'as noté, ou si tu touches « Je n'en ai pas pris »). L'interrupteur coupe ce rappel. <b>Sur le téléphone</b> : une app installée depuis un site ne peut pas sonner seule à heure fixe ni vérifier tes repas quand elle est fermée. Le bouton 📅 Agenda crée un événement Google Agenda qui sonne <b>à chaque fois</b>, même si le repas est déjà noté : utile surtout pour le renfo et la pesée.",
   rec: "Ouvre un site, choisis une recette, puis <b>Partager → Recompo</b> (ou copie son lien ici). L'app lit la page, Claude prépare le plat avec ses ingrédients : tu vérifies, puis tu enregistres.<br><br>Recompo n'apparaît pas dans Partager ? Il faut l'app <b>installée</b> depuis Chrome (menu ⋮ → <b>Installer l'application</b>, pas « Ajouter un raccourci »). Si elle était déjà installée, désinstalle-la puis réinstalle-la : Android ne découvre le partage qu'à l'installation. Tes données restent dans Chrome, mais fais une sauvegarde avant, par sécurité.",
   baseai: "Écris l'aliment et la portion (« 1 pot de skyr Siggi's 140 g », « 100 g de pois chiches cuits »), Claude donne les valeurs.",
   imp: "Claude garde ton repas mais propose 1 à 3 astuces pour ajouter des protéines « invisibles ».",
@@ -707,7 +707,7 @@ function mealsMissing() {
   if (S.date !== TODAY()) return [];
   const d = day(), now = new Date(), hm = now.getHours() * 60 + now.getMinutes(), t = S.settings.remTimes || {};
   return NUDGE_MEALS.filter(([m, def]) => { const [h, mi] = (t[m] || def).split(":").map(Number);
-    return hm >= h * 60 + mi && !(d.entries || []).some(e => e.meal === m) && !(d.skip || {})[m]; }).map(x => x[0]);
+    return !(S.settings.remOff || {})[m] && hm >= h * 60 + mi && !(d.entries || []).some(e => e.meal === m) && !(d.skip || {})[m]; }).map(x => x[0]);
 }
 function renderMealNudge() {
   const el = $("#mealNudge"); if (!el) return;
@@ -1083,14 +1083,33 @@ const REMS = [
   ["renfo", "💪 Mini-séance renfo", "18:30", "FREQ=WEEKLY;BYDAY=MO,WE,FR", "10 minutes de renfo : ouvre Recompo → Bouger. Lundi, mercredi, vendredi."],
   ["pesee", "⚖️ Me peser", "08:00", "FREQ=WEEKLY;BYDAY=MO", "Pesée du lundi matin : Recompo → Profil → Mon poids aujourd'hui."],
 ];
+let remOpen = false;
 function renderReminders() {
   const el = $("#remCard"); if (!el) return;
-  const t = S.settings.remTimes || {};
-  el.innerHTML = `<div class="card-h"><h2>Rappels${helpQ("rem")}</h2></div>
-    <div class="rems">${REMS.map(([id, l, def, rule]) => `<div class="rem"><span><b>${l}</b><span class="muted small">${/WEEKLY;BYDAY=MO,WE,FR/.test(rule) ? "lun., mer., ven." : /BYDAY=MO$/.test(rule) ? "chaque lundi" : "tous les jours"}</span></span>
-      <input type="time" value="${esc(t[id] || def)}" data-rem="${id}" aria-label="Heure du rappel ${esc(l)}"><button class="btn sm" data-act="rem-add" data-id="${id}">📅 Agenda</button></div>`).join("")}</div>`;
-  el.onchange = e => { const i = e.target.closest("[data-rem]"); if (i) { S.settings.remTimes = { ...(S.settings.remTimes || {}), [i.dataset.rem]: i.value }; save(); } };
+  const t = S.settings.remTimes || {}, off = S.settings.remOff || {};
+  const nOn = ["pdj", "dej", "diner"].filter(id => !off[id]).length;
+  const freq = rule => /WEEKLY;BYDAY=MO,WE,FR/.test(rule) ? "lundi, mercredi, vendredi" : /BYDAY=MO$/.test(rule) ? "chaque lundi" : "tous les jours";
+  const SHORT = { pdj: "Petit-déjeuner", dej: "Déjeuner", diner: "Dîner", renfo: "Renfo", pesee: "Pesée" };
+  const row = ([id, l, def, rule], meal) => { const [ic] = l.split(" "), rest = [SHORT[id]];
+    return `<div class="rem ${meal && off[id] ? "off" : ""}"><span class="rem-i" aria-hidden="true">${ic}</span>
+      <span class="rem-t"><b>${esc(rest.join(" "))}</b>${meal ? (off[id] ? `<span class="muted small">coupé</span>` : "") : `<span class="muted small">${freq(rule)}</span>`}</span>
+      <input type="time" value="${esc(t[id] || def)}" data-rem="${id}" aria-label="Heure : ${esc(rest.join(" "))}">
+      ${meal ? `<label class="switch sw-only"><input type="checkbox" data-remon="${id}" ${off[id] ? "" : "checked"} aria-label="Rappel dans l'app : ${esc(rest.join(" "))}"><span></span></label>`
+        : `<button class="btn sm rem-cal" data-act="rem-add" data-id="${id}" aria-label="Ajouter à Google Agenda">📅</button>`}</div>`; };
+  el.innerHTML = `<details class="rem-d" ${remOpen ? "open" : ""}><summary><span><span class="rem-h">🔔 Rappels${helpQ("rem")}</span><span class="muted small">${nOn ? `${nOn} repas rappelé${nOn > 1 ? "s" : ""} dans l'app` : "Rappels de repas coupés"} · renfo et pesée via Agenda</span></span><span class="chev" aria-hidden="true">▾</span></summary>
+    <h3 class="rem-g">Repas <span class="muted small">· dans l'app, seulement si le repas n'est pas noté</span></h3>
+    <div class="rems">${REMS.slice(0, 3).map(r => row(r, true)).join("")}</div>
+    <h3 class="rem-g">Sport et suivi <span class="muted small">· 📅 crée un rappel qui sonne sur ton téléphone</span></h3>
+    <div class="rems">${REMS.slice(3).map(r => row(r, false)).join("")}</div>
+    <p class="muted small">Tu veux aussi une sonnerie pour un repas ? <button class="linkbtn small" data-act="rem-meal-cal">Ajouter les repas à Google Agenda</button> (elle sonne même si le repas est noté).</p>
+    ${REM_MEALCAL ? `<div class="chips">${REMS.slice(0, 3).map(([id, l]) => `<button class="chip sm" data-act="rem-add" data-id="${id}">📅 ${esc(l.split(" ").slice(1).join(" "))}</button>`).join("")}</div>` : ""}</details>`;
+  const d = el.querySelector("details"); d.ontoggle = () => { remOpen = d.open; };
+  el.onchange = e => {
+    const i = e.target.closest("[data-rem]"); if (i) { S.settings.remTimes = { ...(S.settings.remTimes || {}), [i.dataset.rem]: i.value }; save(); renderMealNudge(); }
+    const o = e.target.closest("[data-remon]"); if (o) { const x = { ...(S.settings.remOff || {}) }; if (o.checked) delete x[o.dataset.remon]; else x[o.dataset.remon] = 1; S.settings.remOff = x; save(); renderReminders(); renderMealNudge(); }
+  };
 }
+let REM_MEALCAL = false;
 function remLink(id) {
   const [, l, def, rule, details] = REMS.find(r => r[0] === id), hm = ((S.settings.remTimes || {})[id] || def).split(":");
   // first occurrence: from tomorrow, the first day that matches the rule (local time zone of the phone)
@@ -1230,11 +1249,12 @@ function renderWaterSettings() {
   const s = S.settings, ml = s.waterMl || 250;
   $("#wOpts").hidden = $("#wMlChips").hidden = s.waterShow === false;
   $$("#wMlChips .chip").forEach(c => c.setAttribute("aria-pressed", String(num(c.dataset.ml) === ml)));
-  $("#wSum").textContent = s.waterShow === false ? "Le suivi de l'eau est masqué." : `Objectif : ${s.waterGoal} × ${ml} ml = ${String(r1(s.waterGoal * ml / 1000)).replace(".", ",")} L par jour.`;
+  $("#wSum").textContent = s.waterShow === false ? "Masqué sur l'Assiette." : `${s.waterGoal} verres de ${ml} ml = ${String(r1(s.waterGoal * ml / 1000)).replace(".", ",")} L par jour.`;
 }
 function renderFvSettings() {
   const s = S.settings;
   $("#fvShow").checked = s.fvShow !== false; $("#fvGoal").value = s.fvGoal || 5; $("#fvOpts").hidden = s.fvShow === false;
+  $("#fvSum").textContent = s.fvShow === false ? "Masqué sur l'Assiette." : `${s.fvGoal || 5} portions de 80 à 100 g par jour, graines comprises.`;
 }
 function saveFv() {
   const s = S.settings; s.fvShow = $("#fvShow").checked; s.fvGoal = Math.min(15, Math.max(1, r0(num($("#fvGoal").value, s.fvGoal))));
@@ -1399,7 +1419,7 @@ function renderMenu() {
   const dLab = k => k === TODAY() ? "Aujourd'hui" : k === addDays(TODAY(), 1) ? "Demain" : dateOf(k).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" });
   el.innerHTML = `<div class="card-h"><h2>📅 Menu de la semaine${helpQ("menu")}</h2></div>
     <div class="hnav"><button data-act="menu-prev" aria-label="Semaine précédente" ${MENU.off <= 0 ? "disabled" : ""}>‹</button><b>${esc(dateOf(days[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))} – ${esc(dateOf(days[6]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}</b><button data-act="menu-next" aria-label="Semaine suivante" ${MENU.off >= 3 ? "disabled" : ""}>›</button></div>
-    <div class="pl-act"><button class="btn primary pl-main" data-act="shop-open" ${n ? "" : "disabled"}>🛒 Liste de courses${n ? ` · ${n} plat${n > 1 ? "s" : ""}` : ""}</button><button class="btn pl-side" data-act="cook-open">🍳 Que cuisiner ?</button></div>
+    <div class="pl-act"><button class="btn primary pl-main" data-act="shop-open">🛒 Liste de courses${n || lowN() ? ` · ${[n ? `${n} plat${n > 1 ? "s" : ""}` : "", lowN() ? `${lowN()} à racheter` : ""].filter(Boolean).join(", ")}` : ""}</button><button class="btn pl-side" data-act="cook-open">🍳 Que cuisiner ?</button></div>
     ${days.map(k => {
       const tot = MEALS.reduce((a, [m]) => planItems(k, m).reduce((b, x) => { const f = S.foods[x.id]; return f ? { k: b.k + f.kcal * x.q, p: b.p + f.p * x.q } : b; }, a), { k: 0, p: 0 });
       return `<div class="mday"><div class="mday-h"><b>${esc(dLab(k))}</b>${tot.k ? `<span class="muted small num">≈ ${r0(tot.k)} kcal · <b style="color:var(--prot)">${r0(tot.p)} g prot.</b></span>` : ""}</div>
@@ -1457,7 +1477,7 @@ function renderShop() {
   const order = ["veg", "leg", "fec", "prot", "lait", "gras", "epi", "pdj", "snack", "boisson", "plat", "autre"];
   const lows = pantry().filter(x => x.low), have = list.filter(v => pantryHas(v.name)).length;
   const left = list.filter(v => !done[v.key]).length + lows.length;
-  el.innerHTML = `<p class="muted small">Pour les plats prévus du ${esc(dateOf(menuDays()[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))} au ${esc(dateOf(menuDays()[6]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}, pas encore mangés. ${left} article${left > 1 ? "s" : ""} à prendre.</p>
+  el.innerHTML = `<p class="muted small">${list.length || !lows.length ? "" : "Produits marqués « bientôt fini » dans ton garde-manger. "}Pour les plats prévus du ${esc(dateOf(menuDays()[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))} au ${esc(dateOf(menuDays()[6]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}, pas encore mangés. ${left} article${left > 1 ? "s" : ""} à prendre.</p>
     ${have ? `<p class="have-n small">🏠 ${have} ${have > 1 ? "sont déjà" : "est déjà"} dans ton garde-manger : surligné${have > 1 ? "s" : ""} en vert, à vérifier.</p>` : ""}
     <div class="row" style="gap:8px"><button class="btn sm" data-act="shop-copy">📋 Copier</button>${navigator.share ? `<button class="btn sm" data-act="shop-share">📤 Partager</button>` : ""}<button class="btn ghost sm" data-act="shop-reset">Tout décocher</button></div>
     ${lows.length ? `<h3 class="shop-h">🔸 À racheter (garde-manger)</h3><div class="shop">${lows.map(x => `<label class="shop-i"><input type="checkbox" data-pn="${esc(x.id)}"><span>${esc(x.n)}</span><b class="num"></b></label>`).join("")}</div>` : ""}
@@ -1504,11 +1524,13 @@ function pantryHas(name) {
   const A = pnWords(name); if (!A.length) return null;
   return pantry().find(x => { const B = pnWords(x.n); if (!B.length) return false; const [s1, s2] = A.length <= B.length ? [A, B] : [B, A]; return s1.every(w => s2.includes(w)); }) || null;
 }
-function pnPut(names, tag) {
+const lowN = () => pantry().filter(x => x.low).length;
+const pnQ = x => Math.max(1, num(x.q, 1));
+function pnPut(names, tag, q = 1) {
   const list = [...pantry()], have = new Set(list.map(x => norm(x.n))); let n = 0;
   for (const raw of names) {
     const nm = String(raw || "").trim().replace(/\s+/g, " ").slice(0, 60); if (!nm || have.has(norm(nm))) continue;
-    have.add(norm(nm)); list.push({ id: uid(), n: nm[0].toUpperCase() + nm.slice(1), t: PN_TAGS.some(t => t[0] === tag) ? tag : pnGuess(nm) }); n++;
+    have.add(norm(nm)); list.push({ id: uid(), n: nm[0].toUpperCase() + nm.slice(1), t: PN_TAGS.some(t => t[0] === tag) ? tag : pnGuess(nm), ...(q > 1 ? { q: r0(q) } : {}) }); n++;
   }
   S.settings.pantry = list; save(); return n;
 }
@@ -1516,7 +1538,7 @@ function renderPantry() {
   const el = $("#pantryCard"); if (!el) return;
   el.hidden = BS.view !== "pantry"; if (el.hidden) return;
   const list = pantry(), lows = list.filter(x => x.low).length;
-  el.innerHTML = `<div class="card-h"><h2>🥫 Mon garde-manger${helpQ("pantry")}</h2>${list.length ? `<span class="muted small num">${list.length} produit${list.length > 1 ? "s" : ""}</span>` : ""}</div>
+  el.innerHTML = `<div class="card-h"><h2>🗄️ Mon garde-manger${helpQ("pantry")}</h2>${list.length ? `<span class="muted small num">${list.length} produit${list.length > 1 ? "s" : ""}</span>` : ""}</div>
     <div class="pl-act"><button class="btn primary pl-main" data-act="pn-pick"><span aria-hidden="true">＋</span> Ajouter</button><button class="btn pl-side" data-act="cook-open">🍳 Que cuisiner ?</button></div>
     <details class="ai-edit" id="pnAiBox" ${PN.ai ? "open" : ""}><summary>📝 Remplir avec Claude<span class="muted small">Liste en vrac ou photo du frigo : Claude range tout</span></summary>
       <textarea id="pnText" placeholder="Ex. Frigo : 6 œufs, skyr, tofu fumé, épinards. Placard : lentilles corail, riz, flocons d'avoine.">${esc(PN.text)}</textarea>
@@ -1538,7 +1560,7 @@ function renderPantryItems() {
   for (const x of list) (groups[x.t] ||= []).push(x);
   el.innerHTML = list.length ? PN_TAGS.filter(([t]) => groups[t]).map(([t, i, l]) => `<h3 class="pn-h">${i} ${esc(l)} <span class="muted num">${groups[t].length}</span></h3>
     <div class="pn-rows">${groups[t].sort((a, b) => a.n.localeCompare(b.n)).map(x => { const d = expDays(x); return `<div class="pn-r ${x.low ? "low" : ""}" data-act="pn-edit" data-id="${esc(x.id)}" role="button" tabindex="0">
-      <span class="pn-rn">${esc(x.n)}</span>
+      <span class="pn-rn">${pnQ(x) > 1 ? `<span class="pn-q num">×${pnQ(x)}</span>` : ""}${esc(x.n)}</span>
       <span class="pn-rb">${x.low ? `<span class="pn-tag low">🔸 bientôt fini</span>` : ""}${d !== null && d <= 7 ? `<span class="pn-tag ${d <= 2 ? "soon" : ""}">⏳ ${esc(expTxt(d))}</span>` : ""}</span>
       <button class="pn-x" data-act="pn-del" data-id="${esc(x.id)}" aria-label="Retirer ${esc(x.n)}">✕</button></div>`; }).join("")}</div>`).join("")
     : pantry().length ? `<p class="muted small">Rien ne correspond à « ${esc(PN.q)} ».</p>`
@@ -1564,10 +1586,10 @@ function renderPnPick() {
   const q = norm(PNP.q.trim()), seen = new Set();
   const base = baseFoods().filter(f => f.cat !== "plat"), src = q ? [...mine, ...base] : PNP.cat === "mine" ? mine : base.filter(f => PNP.cat === "all" || f.cat === PNP.cat);
   const list = src.filter(f => { const n = norm(f.name); if ((q && !n.includes(q)) || seen.has(n)) return false; seen.add(n); return true; }).sort((a, b) => a.name.localeCompare(b.name));
-  const inP = n => pantry().some(x => norm(x.n) === norm(n));
+  const inP = n => pantry().find(x => norm(x.n) === norm(n));
   $("#pnPickList").innerHTML = (list.length ? list.slice(0, 150).map(f => { const has = inP(f.name), t = PN_TAGS.find(x => x[0] === pnGuess(f.name));
-      return `<button class="food ${has ? "pn-has" : ""}" data-act="pnp-add" data-n="${esc(f.name)}" ${has ? 'aria-disabled="true"' : ""}>
-      <span><div class="nm">${esc(f.name)}</div><div class="mac">${has ? "✓ déjà dans ton garde-manger" : `${t[1]} ${esc(t[2])}`}</div></span><span class="k"><span class="plus">${has ? "✓" : "+"}</span></span></button>`; }).join("")
+      return `<button class="food ${has ? "pn-has" : ""}" data-act="pnp-add" data-n="${esc(f.name)}">
+      <span><div class="nm">${esc(f.name)}</div><div class="mac">${has ? `✓ ×${pnQ(has)} dans ton garde-manger · touche pour en ajouter 1` : `${t[1]} ${esc(t[2])}`}</div></span><span class="k"><span class="plus">${has ? `×${pnQ(has) + 1}` : "+"}</span></span></button>`; }).join("")
     : `<p class="muted small">Rien trouvé pour « ${esc(PNP.q.trim())} ».</p>`)
     + (PNP.q.trim() && !inP(PNP.q.trim()) ? `<button class="ing-add" data-act="pnp-add" data-n="${esc(PNP.q.trim())}">＋ Ajouter « ${esc(PNP.q.trim())} »</button>` : "");
 }
@@ -1595,6 +1617,7 @@ function openPnItem(id) {
   const x = pantry().find(y => y.id === id); if (!x) return;
   openModal(sheet("Mon garde-manger", `<button class="pn-low ${x.low ? "on" : ""}" data-act="pn-low" data-id="${esc(id)}" aria-pressed="${!!x.low}">🔸 ${x.low ? "Bientôt fini : dans la liste de courses" : "Bientôt fini ? L'ajouter à la liste de courses"}</button>
     <div class="form-grid"><div class="field"><label for="pnEdit">Nom</label><input type="text" id="pnEdit" value="${esc(x.n)}"></div>
+    <div class="field"><label for="pnQty">Quantité</label><span class="stepper"><button type="button" data-step="pnQty" data-d="-1" aria-label="Un de moins">−</button><input type="number" id="pnQty" min="1" max="99" step="1" inputmode="numeric" value="${pnQ(x)}"><button type="button" data-step="pnQty" data-d="1" aria-label="Un de plus">+</button></span></div>
     <div class="field"><label for="pnExp">À consommer avant (facultatif)</label><input type="date" id="pnExp" value="${esc(x.exp || "")}"></div></div>
     <span class="label">Rangement</span><div class="chips" id="pnTags">${PN_TAGS.map(([t, i, l]) => `<button class="chip" data-t="${t}" aria-pressed="${x.t === t}">${i} ${esc(l)}</button>`).join("")}</div>
     <div class="actions"><button class="btn primary" data-act="pn-save" data-id="${esc(id)}">Enregistrer</button><button class="btn ghost danger" data-act="pn-del" data-id="${esc(id)}">Retirer du garde-manger</button></div>`));
@@ -2230,13 +2253,16 @@ function renderPnProduct(s) {
   const hasV = num(s.kcal) > 0 || num(s.p) > 0, badge = { off: "Trouvé dans Open Food Facts", etiquette: "Lu sur l'étiquette par Claude", estimation: "Valeurs estimées", mine: "Déjà dans tes aliments de base" }[s.source] || "";
   out.innerHTML = `${badge ? `<span class="pill ok" style="justify-self:start">${badge}</span>` : ""}
     <div class="field"><label for="scName">Nom dans ton garde-manger</label><input type="text" id="scName" value="${esc(s.name || "")}"></div>
+    <div class="field"><label for="scPnQ">Quantité</label><span class="stepper"><button type="button" data-step="scPnQ" data-d="-1" aria-label="Un de moins">−</button><input type="number" id="scPnQ" min="1" max="99" step="1" inputmode="numeric" value="1"><button type="button" data-step="scPnQ" data-d="1" aria-label="Un de plus">+</button></span></div>
     <div class="field"><label for="scPnTag">Rangement</label><select id="scPnTag">${PN_TAGS.map(([t, i, l]) => `<option value="${t}" ${pnGuess(s.name || "") === t ? "selected" : ""}>${i} ${esc(l)}</option>`).join("")}</select></div>
     ${hasV && s.source !== "mine" ? `<label class="row small" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" id="scKeep" checked style="flex:0 0 auto;width:20px;height:20px"> <span>Garder aussi dans mes aliments de base (${r0(s.kcal)} kcal · ${fr(r1(s.p))} g protéines pour 100 g)</span></label>` : ""}
     <div class="actions"><button class="btn primary" id="scAdd">Ajouter au garde-manger</button></div>`;
   $("#scAdd").onclick = () => {
     const name = $("#scName").value.trim(); if (!name) return $("#scName").focus();
     if ($("#scKeep")?.checked) S.base["b" + uid()] = { name: name.slice(0, 120), portion: "100 g", grams: 100, cat: s.cat || "epi", kcal: r0(s.kcal), p: r1(s.p), g: r1(s.g), l: r1(s.l), fv: 0, ean: s.ean || "", custom: true };
-    const n = pnPut([name], $("#scPnTag").value);
+    const qn = Math.max(1, r0(num($("#scPnQ").value, 1))), ex = pantry().find(x => norm(x.n) === norm(name));
+    if (ex) { ex.q = pnQ(ex) + qn; delete ex.low; }
+    const n = ex ? 1 : pnPut([name], $("#scPnTag").value, qn);
     save(); renderPantry(); openPnPick();
     toast(n ? `${name} : ajouté au garde-manger` : `${name} est déjà dans ton garde-manger`);
   };
@@ -2556,7 +2582,8 @@ document.addEventListener("click", e => {
     case "season": closeHelp(); return seasonPick(b.dataset.n);
     case "pn-pick": return openPnPick();
     case "pnp-cat": PNP.cat = b.dataset.cat; PNP.q = ""; $("#pnPickSearch").value = ""; return renderPnPick();
-    case "pnp-add": { if (b.getAttribute("aria-disabled") === "true") return; const n = b.dataset.n; if (pnPut([n], "auto")) toast(`${n} : ajouté au garde-manger`); renderPantry();
+    case "pnp-add": { const n = b.dataset.n, ex = pantry().find(x => norm(x.n) === norm(n));
+      if (ex) { ex.q = pnQ(ex) + 1; delete ex.low; save(); toast(`${ex.n} : ×${ex.q} dans ton garde-manger`); } else if (pnPut([n], "auto")) toast(`${n} : ajouté au garde-manger`); renderPantry();
       if (PNP.q) { PNP.q = ""; $("#pnPickSearch").value = ""; } renderPnPick(); return $("#pnPickSearch").focus(); }
     case "season-all": return openSeasonAll();
     case "pn-ai-open": PN.ai = !PN.ai; PN.msg = ""; return renderPantry();
@@ -2564,7 +2591,8 @@ document.addEventListener("click", e => {
     case "pn-edit": return openPnItem(b.dataset.id);
     case "pn-save": { const x = pantry().find(y => y.id === b.dataset.id), nm = $("#pnEdit")?.value.trim(), t = $("#pnTags [aria-pressed=true]")?.dataset.t;
       const ex = $("#pnExp")?.value || "";
-      if (x && nm) { x.n = nm.slice(0, 60); if (t) x.t = t; if (/^\d{4}-\d\d-\d\d$/.test(ex)) x.exp = ex; else delete x.exp; save(); } closeModal(); renderPnAlert(); return renderPantry(); }
+      const qq = Math.min(99, Math.max(1, r0(num($("#pnQty")?.value, 1))));
+      if (x && nm) { x.n = nm.slice(0, 60); if (t) x.t = t; if (qq > 1) x.q = qq; else delete x.q; if (/^\d{4}-\d\d-\d\d$/.test(ex)) x.exp = ex; else delete x.exp; save(); } closeModal(); renderPnAlert(); return renderPantry(); }
     case "pn-low": { const x = pantry().find(y => y.id === b.dataset.id); if (!x) return; x.low = !x.low; if (!x.low) delete x.low; save(); renderPantry();
       b.classList.toggle("on", !!x.low); b.setAttribute("aria-pressed", String(!!x.low)); b.textContent = `🔸 ${x.low ? "Bientôt fini : dans la liste de courses" : "Bientôt fini ? L'ajouter à la liste de courses"}`; return; }
     case "pn-goto": S.tab = "plats"; BS.view = "pantry"; renderHeader(); renderBase(); return window.scrollTo(0, 0);
@@ -2685,6 +2713,7 @@ document.addEventListener("click", e => {
     case "shop-reset": S.settings.shopDone = {}; save(); return renderShop();
     case "shop-copy": navigator.clipboard?.writeText(shopText()).then(() => toast("Liste copiée"), () => toast("Copie impossible")); return;
     case "shop-share": navigator.share?.({ title: "Courses", text: shopText() }).catch(() => {}); return;
+    case "rem-meal-cal": REM_MEALCAL = !REM_MEALCAL; return renderReminders();
     case "rem-add": window.open(remLink(b.dataset.id), "_blank", "noopener"); return;
     case "badge": { const x = badgeList().find(y => y.id === b.dataset.id); if (x) toast(`${x.icon} ${x.name} : ${x.desc}${x.got ? " ✓" : ` (${x.cur}/${x.goal})`}`); return; }
     case "wc": WC.k = b.dataset.k; return renderWeightCard();
@@ -2733,6 +2762,13 @@ $("#fvShow").onchange = saveFv;
 $("#fvGoal").onchange = saveFv;
 $("#wGoal").onchange = saveWater;
 $("#wMl").onchange = saveWater;
+// steppers (− value +) of the Profil settings
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-step]"); if (!b) return;
+  const inp = $("#" + b.dataset.step); if (!inp) return;
+  inp.value = Math.min(num(inp.max, 1e9), Math.max(num(inp.min, 0), num(inp.value) + num(b.dataset.d)));
+  inp.dispatchEvent(new Event("change", { bubbles: true }));
+});
 $("#wMlChips").onclick = e => { const c = e.target.closest("[data-ml]"); if (!c) return; $("#wMl").value = c.dataset.ml; saveWater(); };
 function renderSportSetting() {
   const on = S.settings.sportOn !== false;
