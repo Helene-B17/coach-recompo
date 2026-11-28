@@ -437,3 +437,8 @@ details.ai-box[open] summary::after { content: " ▴" }
 
 .tobase { display: grid; gap: 6px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px }
 .tobase .btn { justify-self: start }
+
+.dtype { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 0 }
+.dtype .chip { flex: 0 0 auto }
+#dishFilter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none }
+#dishFilter .chip { flex: 0 0 auto }
