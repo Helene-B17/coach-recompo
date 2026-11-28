@@ -698,6 +698,7 @@ function openDishToMeal(id) {
 }
 /* ---------- recipes (Plats tab, third view): browse sites in the browser, share or paste a link, Claude reads it ---------- */
 const RECIPE_SITES = [
+  ["Free The Pickle", "https://freethepickle.fr/", "Recettes végétariennes gourmandes et faciles"],
   ["Jow", "https://jow.fr/", "Recettes simples et rapides, avec filtre végétarien"],
   ["Marmiton", "https://www.marmiton.org/recettes/recherche.aspx?aqt=v%C3%A9g%C3%A9tarien", "Le plus grand site français, recherche « végétarien »"],
   ["Clea Cuisine", "https://www.cleacuisine.fr/", "Cuisine végétarienne et saine"],
