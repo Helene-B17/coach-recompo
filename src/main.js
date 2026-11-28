@@ -74,7 +74,7 @@ function defaultMeal() { const h = new Date().getHours(); return h < 10 ? "pdj" 
 const mealLabel = m => MEALS.find(x => x[0] === m)[1];
 // Base foods = the shipped list with the user's edits applied, plus foods she added. Hidden ones are left out.
 function baseFoods(withHidden = false) {
-  const out = FOODS.map(f => S.base[f.id] ? { ...f, ...S.base[f.id], id: f.id, edited: !S.base[f.id].hiddenOnly } : f);
+  const out = FOODS.map(f => S.base[f.id] ? { ...f, ...S.base[f.id], id: f.id, edited: Object.keys(S.base[f.id]).some(k => !["hidden", "hiddenOnly", "units"].includes(k)) } : f);
   for (const [id, f] of Object.entries(S.base)) if (f.custom) out.push({ ...f, id });
   return withHidden ? out : out.filter(f => !f.hidden);
 }
@@ -785,15 +785,33 @@ const findFood = id => [...recentFoods(), ...allFoods()].find(f => f.id === id);
 let DD = null;
 const ingVals = it => { const k = num(it.amount); return { kcal: it.b.kcal * k, p: it.b.p * k, g: it.b.g * k, l: it.b.l * k, fv: (it.b.fv || 0) * k }; };
 const ingTotal = ings => ings.reduce((a, it) => { const v = ingVals(it); return { kcal: a.kcal + v.kcal, p: a.p + v.p, g: a.g + v.g, l: a.l + v.l, fv: a.fv + v.fv }; }, { kcal: 0, p: 0, g: 0, l: 0, fv: 0 });
-const LIQUID = /\b(lait|cr[eè]me|huile|jus|vin|bi[eè]re|soda|sirop|vinaigre|coulis|soupe|boisson|bouillon|eau|velout[eé]|smoothie)\b/i;
+const LIQUID = /^(lait|cr[eè]me|huile|jus|vin|bi[eè]re|soda|sirop|vinaigre|coulis|soupe|boisson|bouillon|eau|velout[eé]|smoothie)\b/i;
 const density = name => /huile/i.test(name) ? 0.92 : /lait(?! de coco)/i.test(name) ? 1.03 : 1;
-const ingQty = it => it.ml ? it.amount / (it.dens || 1) : it.amount;
-const ingLabel = it => it.unit === "g" ? (it.ml ? `${r0(ingQty(it))} ml` : `${r0(it.amount)} g`) : `${String(r1(it.amount)).replace(".", ",")} × ${it.portion}`;
+const ingFactor = it => it.u ? it.u.g : it.ml ? it.dens || 1 : 1;
+const ingQty = it => it.amount / ingFactor(it);
+const ingLabel = it => it.unit === "g" ? (it.u ? `${fr(ingQty(it))} ${it.u.n} (${r0(it.amount)} g)` : it.ml ? `${r0(ingQty(it))} ml` : `${r0(it.amount)} g`) : `${String(r1(it.amount)).replace(".", ",")} × ${it.portion}`;
 const fr = n => String(r1(n)).replace(".", ",");
 const per = (t, n) => ({ kcal: t.kcal / n, p: t.p / n, g: t.g / n, l: t.l / n, fv: t.fv / n });
+// "3 morceaux (30 g)" → { n: "morceau", g: 10 } ; "½ (150 g)" → { n: "pièce", g: 300 }
+function parseUnit(portion) {
+  const m = String(portion || "").match(/^\s*(\d+(?:[.,]\d+)?|½|¼)?\s*([^\d(]*?)\s*\(\s*(\d+(?:[.,]\d+)?)\s*g\s*\)/i);
+  if (!m) return null;
+  const count = m[1] === "½" ? 0.5 : m[1] === "¼" ? 0.25 : m[1] ? num(m[1].replace(",", ".")) : 1, g = num(m[3].replace(",", ".")) / (count || 1);
+  let n = m[2].trim();
+  if (!n || /^(moyen|moyenne|petit|petite|gros|grosse|grand|grande)$/i.test(n)) n = "pièce";
+  else if (count > 1) n = n.replace(/aux$/, "au").replace(/([^s])s$/, "$1");
+  return g > 0 ? { n: n.slice(0, 30), g: r1(g) } : null;
+}
+function unitsOf(f) {
+  const out = [], seen = new Set();
+  for (const u of [parseUnit(f.portion), ...(f.units || [])]) if (u && u.g > 0 && !seen.has(u.n)) { seen.add(u.n); out.push(u); }
+  return out;
+}
 function ingFromFood(f) {
-  if (f.per100) return { name: f.name, unit: "g", amount: num(f.grams, 100), b: { kcal: f.per100.kcal / 100, p: f.per100.p / 100, g: f.per100.g / 100, l: f.per100.l / 100, fv: 0 } };
-  if (f.grams > 0) { const k = 1 / f.grams, liq = LIQUID.test(f.name) || /\d\s*(ml|cl|l)\b/.test(f.portion || ""); return { name: f.name, unit: "g", amount: f.grams, ...(liq ? { ml: true, dens: density(f.name) } : {}), b: { kcal: f.kcal * k, p: f.p * k, g: f.g * k, l: f.l * k, fv: (f.fv || 0) * k } }; }
+  const src = f.id && !String(f.id).startsWith("mes:") ? { src: f.id } : {};
+  if (f.per100) return { name: f.name, unit: "g", amount: num(f.grams, 100), ...src, units: f.units || [], b: { kcal: f.per100.kcal / 100, p: f.per100.p / 100, g: f.per100.g / 100, l: f.per100.l / 100, fv: 0 } };
+  if (f.grams > 0) { const k = 1 / f.grams, liq = LIQUID.test(f.name) || /\d\s*(ml|cl|l)\b/.test(f.portion || ""), units = unitsOf(f), pu = parseUnit(f.portion);
+    return { name: f.name, unit: "g", amount: f.grams, ...src, units, ...(liq ? { ml: true, dens: density(f.name) } : pu ? { u: pu } : {}), b: { kcal: f.kcal * k, p: f.p * k, g: f.g * k, l: f.l * k, fv: (f.fv || 0) * k } }; }
   return { name: f.name, unit: "x", amount: 1, portion: f.portion || "1 portion", b: { kcal: f.kcal, p: f.p, g: f.g, l: f.l, fv: f.fv || 0 } };
 }
 const ingFromClaude = x => ({ name: String(x.name).slice(0, 80), unit: "g", amount: Math.max(0, r0(x.grams)), ...(LIQUID.test(x.name) ? { ml: true, dens: density(x.name) } : {}), b: { kcal: x.kcal100 / 100, p: x.p100 / 100, g: x.g100 / 100, l: x.l100 / 100, fv: Math.max(0, x.fv100 || 0) / 100 } });
@@ -861,9 +879,14 @@ function renderDishEd() {
     ${isProduct ? "" : `<div class="ing-h"><h3>Ingrédients${hasIngs ? ` <span class="muted">(${DD.ings.length})</span>` : ""}</h3><span class="muted small">recette entière</span></div>
     <div class="inglist">${DD.ings.map((it, i) => `<div class="ing">
         <span class="ing-n"><b>${esc(it.name)}</b><span class="muted small">${it.unit === "g" ? (it.ml ? `${r0(it.b.kcal * 100 * (it.dens || 1))} kcal / 100 ml` : `${r0(it.b.kcal * 100)} kcal / 100 g`) : esc(it.portion)}</span></span>
-        <span class="ing-q"><input type="number" data-ing="${i}" value="${r1(ingQty(it))}" step="${it.unit === "g" ? 5 : 0.25}" min="0" inputmode="decimal" aria-label="Quantité de ${esc(it.name)}">${it.unit === "g" ? `<button class="unit" data-act="dd-unit" data-i="${i}" aria-label="Changer l'unité (grammes ou millilitres)">${it.ml ? "ml" : "g"}</button>` : `<span class="muted small">×</span>`}</span>
+        <span class="ing-q"><input type="number" data-ing="${i}" value="${r1(ingQty(it))}" step="${it.unit !== "g" || it.u ? 0.5 : 5}" min="0" inputmode="decimal" aria-label="Quantité de ${esc(it.name)}">${it.unit === "g" ? `<select class="unit" data-unit="${i}" aria-label="Unité">
+          <option value="g" ${!it.u && !it.ml ? "selected" : ""}>g</option><option value="ml" ${!it.u && it.ml ? "selected" : ""}>ml</option>
+          ${(it.units || []).map((u, k) => `<option value="u${k}" ${it.u && it.u.n === u.n ? "selected" : ""}>${esc(u.n)} (${fr(u.g)} g)</option>`).join("")}
+          <option value="new">＋ autre unité…</option></select>` : `<span class="muted small">×</span>`}</span>
         <span class="ing-k num muted small" id="ingk${i}"></span>
-        <button class="ing-x" data-act="dd-del-ing" data-i="${i}" aria-label="Retirer ${esc(it.name)}">✕</button></div>`).join("")}
+        <button class="ing-x" data-act="dd-del-ing" data-i="${i}" aria-label="Retirer ${esc(it.name)}">✕</button>
+        ${DD.unitNew === i ? `<div class="unit-new"><span>1</span><input type="text" id="unN" placeholder="tranche, pièce…" aria-label="Nom de l'unité"><span>=</span><input type="number" id="unG" inputmode="decimal" min="0" step="1" placeholder="10" aria-label="Poids en grammes"><span>g</span>
+          <button class="btn primary sm" data-act="dd-unit-ok" data-i="${i}">OK</button><button class="btn ghost sm" data-act="dd-unit-cancel">Annuler</button></div>` : ""}</div>`).join("")}
       <button class="ing-add" data-act="dd-add-ing">＋ Ajouter un ingrédient</button></div>`}
     ${!isProduct && hasIngs ? aiBox(DD.aiOpen) : ""}
     ${DD.msg ? `<p class="note">${esc(DD.msg)}</p>` : ""}
@@ -873,7 +896,13 @@ function renderDishEd() {
   $("#dName").oninput = e => { DD.name = e.target.value; };
   $("#dPortion").oninput = e => { DD.portion = e.target.value; };
   $$("#dishEd [data-mk]").forEach(inp => inp.oninput = () => { DD.manual[inp.dataset.mk] = Math.max(0, num(inp.value)); renderDishSum(); });
-  $$("#dishEd [data-ing]").forEach(inp => inp.oninput = () => { const it = DD.ings[num(inp.dataset.ing)]; it.amount = Math.max(0, num(inp.value)) * (it.ml ? it.dens || 1 : 1); renderDishSum(); });
+  $$("#dishEd [data-ing]").forEach(inp => inp.oninput = () => { const it = DD.ings[num(inp.dataset.ing)]; it.amount = Math.max(0, num(inp.value)) * ingFactor(it); renderDishSum(); });
+  $$("#dishEd [data-unit]").forEach(sel => sel.onchange = () => {
+    const i = num(sel.dataset.unit), it = DD.ings[i], v = sel.value;
+    if (v === "new") { DD.unitNew = i; renderDishEd(); return $("#unN").focus(); }
+    it.u = v.startsWith("u") ? it.units[num(v.slice(1))] : null; it.ml = v === "ml"; if (it.ml && !it.dens) it.dens = density(it.name);
+    renderDishEd();
+  });
   $("#dPhoto").onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
     try { DD.photo = await dishThumb(file); renderDishEd(); } catch { toast("Impossible de lire cette photo."); }
@@ -965,8 +994,9 @@ function openIngNew() {
     if ($("#inK").value === "") return $("#inK").focus();
     const v = { kcal: Math.max(0, num($("#inK").value)), p: Math.max(0, num($("#inP").value)), g: Math.max(0, num($("#inG").value)), l: Math.max(0, num($("#inL").value)), fv: $("#inFv").checked ? 1.1 : 0 };
     const q = Math.max(0, r0(num($("#inQ").value, 100)));
-    S.base["b" + uid()] = { name: name.slice(0, 120), portion: "100 g", grams: 100, cat: $("#inCat").value, kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), fv: v.fv, custom: true };
-    DD.ings.push({ name: name.slice(0, 80), unit: "g", amount: q, b: { kcal: v.kcal / 100, p: v.p / 100, g: v.g / 100, l: v.l / 100, fv: v.fv / 100 } });
+    const bid = "b" + uid();
+    S.base[bid] = { name: name.slice(0, 120), portion: "100 g", grams: 100, cat: $("#inCat").value, kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), fv: v.fv, custom: true };
+    DD.ings.push({ name: name.slice(0, 80), unit: "g", amount: q, src: bid, units: [], b: { kcal: v.kcal / 100, p: v.p / 100, g: v.g / 100, l: v.l / 100, fv: v.fv / 100 } });
     save(); showDish(); toast(name + " ajouté au plat");
   };
 }
@@ -1076,14 +1106,15 @@ function renderProduct(s, meal) {
   $("#scAdd").onclick = () => {
     const v = calc(), grams = r0(num($("#scQ").value, 0)); if (!grams) { $("#scQ").focus(); return; }
     const name = $("#scName").value.trim() || "Produit";
+    let keptId = null;
     if ($("#scKeep").checked) {
-      const nid = s.baseId || "b" + uid(), old = S.base[nid] || {}, isOrig = FOODS.some(f => f.id === nid);
+      const nid = keptId = s.baseId || "b" + uid(), old = S.base[nid] || {}, isOrig = FOODS.some(f => f.id === nid);
       const pg = meal === "ing" ? (old.grams || r0(s.portion) || 100) : grams, kk = pg / grams;
       S.base[nid] = { ...old, name: name.slice(0, 120), portion: pg + " g", grams: pg, cat: $("#scCat").value, kcal: r0(v.kcal * kk), p: r1(v.p * kk), g: r1(v.g * kk), l: r1(v.l * kk), fv: old.fv || 0, ean: s.ean || old.ean || "", ...(isOrig ? {} : { custom: true }) };
       save();
     }
     if (meal === "ing" && DD) {
-      DD.ings.push({ name: name.slice(0, 80), unit: "g", amount: grams, b: { kcal: num($("#scK").value) / 100, p: num($("#scP").value) / 100, g: num($("#scG").value) / 100, l: num($("#scL").value) / 100, fv: 0 } });
+      DD.ings.push({ name: name.slice(0, 80), unit: "g", amount: grams, ...(keptId ? { src: keptId } : {}), units: keptId ? S.base[keptId]?.units || [] : [], b: { kcal: num($("#scK").value) / 100, p: num($("#scP").value) / 100, g: num($("#scG").value) / 100, l: num($("#scL").value) / 100, fv: 0 } });
       showDish(); return toast(name + " ajouté au plat");
     }
     addEntry(meal, { name, portion: grams + " g", ...v }); closeModal(); toast(name + " ajouté");
@@ -1262,7 +1293,14 @@ document.addEventListener("click", e => {
       BS.view = "base"; renderBase(); openBase(nid); return toast("Déplacé dans les aliments de base : choisis sa catégorie");
     }
     case "dd-type": DD.type = DD.type === b.dataset.t ? "" : b.dataset.t; return $$("#dishEd [data-act=dd-type]").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.t === DD.type)));
-    case "dd-unit": { const it = DD.ings[num(b.dataset.i)]; if (!it) return; it.ml = !it.ml; if (it.ml && !it.dens) it.dens = density(it.name); return renderDishEd(); }
+    case "dd-unit-cancel": DD.unitNew = null; return renderDishEd();
+    case "dd-unit-ok": {
+      const it = DD.ings[num(b.dataset.i)], n = $("#unN").value.trim().slice(0, 30), g = num($("#unG").value);
+      if (!n) return $("#unN").focus(); if (!(g > 0)) return $("#unG").focus();
+      const u = { n, g: r1(g) }; it.units = [...(it.units || []).filter(x => x.n !== n), u]; it.u = u; it.ml = false; DD.unitNew = null;
+      if (it.src && baseFoods(true).some(f => f.id === it.src)) { const cur = S.base[it.src] || {}; S.base[it.src] = { ...cur, units: [...(cur.units || []).filter(x => x.n !== n), u] }; save(); }
+      renderDishEd(); return toast(`Unité « ${n} » enregistrée pour ${it.name}`);
+    }
     case "dd-photo-del": DD.photo = ""; return renderDishEd();
     case "dd-serv": DD.serv = Math.max(1, Math.min(50, DD.serv + num(b.dataset.d))); return renderDishEd();
     case "dd-del-ing": DD.ings.splice(num(b.dataset.i), 1); return renderDishEd();

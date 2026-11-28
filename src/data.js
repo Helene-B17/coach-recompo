@@ -98,6 +98,7 @@ FOODS.push(
   G("poivron", "Poivron", "1 (150 g)", 150, 28, 0.9, 5, 0.3, "veg", V),
   G("tomate", "Tomate", "1 moyenne (120 g)", 120, 19, 0.8, 3, 0.2, "veg", V),
   G("tomcerise", "Tomates cerises", "100 g", 100, 24, 1, 3.6, 0.3, "veg", V),
+  G("tomsech", "Tomates séchées à l'huile (égouttées)", "3 morceaux (30 g)", 30, 210, 5, 15, 14, "veg", 1.1),
   G("tomconc", "Tomates concassées (conserve)", "½ boîte (200 g)", 200, 25, 1.2, 4, 0.2, "veg", V),
   G("coulis", "Coulis / sauce tomate nature", "100 g", 100, 35, 1.5, 6, 0.3, "veg", V),
   G("carotte", "Carotte", "1 moyenne (100 g)", 100, 36, 0.8, 7, 0.2, "veg", V),

@@ -448,3 +448,18 @@ details.ai-box[open] summary::after { content: " ▴" }
 .ing-add-ai { color: var(--prot) }
 
 .unit { border: 1px solid var(--line); background: var(--sunk); border-radius: 8px; padding: 4px 8px; font-size: .8rem; font-weight: 700; color: var(--accent); min-width: 38px }
+
+select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem; font-weight: 700; color: var(--accent); background: var(--sunk); border-radius: 8px }
+.ing-q { flex-wrap: nowrap }
+.unit-new { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border-radius: 10px; background: var(--sunk) }
+.unit-new input { width: auto; flex: 1 1 90px; min-width: 70px; padding: 6px 8px }
+.unit-new #unG { flex: 0 1 70px }
+
+/* ingredient row: name + remove on top, quantity / unit / kcal below */
+#dishEd .ing { grid-template-columns: 1fr auto 28px; grid-template-areas: "n n x" "q k k"; row-gap: 6px; column-gap: 8px }
+#dishEd .ing-n { grid-area: n }
+#dishEd .ing-x { grid-area: x }
+#dishEd .ing-q { grid-area: q; display: flex; gap: 6px; align-items: center }
+#dishEd .ing-k { grid-area: k; text-align: right }
+#dishEd .ing-q input { width: 76px }
+#dishEd select.unit { max-width: 170px }
