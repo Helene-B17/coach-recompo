@@ -112,25 +112,37 @@ function renderHeader() {
 }
 
 /* ---------- render: summary (Yazio-style: eaten | remaining ring | activity, then 3 macro columns) ---------- */
+// Calorie ring: green up to the target, then only the part above it in orange (wrapping from the top again).
+function kcalArcs(c, r, w, ratio) {
+  const C = 2 * Math.PI * r, arc = (v, col) => `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - Math.min(1, v))}" transform="rotate(-90 ${c} ${c})"/>`;
+  return (ratio > 0 ? arc(ratio, "var(--accent)") : "") + (ratio > 1.005 ? arc(ratio - 1, "var(--warn)") : "");
+}
+// Macro bar fill: the part above the target in a darker shade of the macro colour (protein may go over freely).
+function macFill(v, target, color, canOver = true) {
+  if (!target || !(v > 0)) return "";
+  if (!canOver || v <= target) return `<i style="width:${Math.min(100, v / target * 100)}%;background:${color}"></i>`;
+  const a = target / v * 100;
+  return `<i class="mf-a" style="width:${a}%;background:${color}"></i><i class="mf-b" style="width:${100 - a}%;background:color-mix(in srgb, ${color} 55%, #000)"></i>`;
+}
+let sumBonus = false, sumBonusT = 0;
 function renderSum() {
   const d = day(), t = totals(d), tg = targets(d);
-  const pct = Math.min(1, t.kcal / tg.kcal), C = 2 * Math.PI * 62;
-  const left = tg.kcal - r0(t.kcal), over = left < -tg.kcal * 0.08;
-  const bk = tg.bonus.kcal > 0 ? tg.bonus.kcal : 0;
-  const col = (k, v, target, color, bon = 0) => `<div class="yzm"><span class="yzm-l">${k}</span><div class="bar mini${bon > 0 ? " bon" : ""}">${bon > 0 ? `<s style="width:${bon / target * 100}%"></s>` : ""}<i style="width:${target ? Math.min(100, v / target * 100) : 0}%;background:${color}"></i></div><span class="num yzm-v">${r0(v)} / ${target} g</span>${bon > 0 ? `<span class="yzm-b num">+${bon} g sport</span>` : ""}</div>`;
+  const C = 2 * Math.PI * 62, left = tg.kcal - r0(t.kcal);
+  const bk = tg.sport && tg.bonus.kcal > 0 ? tg.bonus.kcal : 0, sb = sumBonus && bk > 0, tap = bk ? ` data-act="sum-bonus" tabindex="0"` : "";
+  const col = (k, v, target, color, bon = 0, canOver = true) => `<div class="yzm"${tap}><span class="yzm-l">${k}</span><div class="bar mini${bon > 0 ? " bon" : ""}">${bon > 0 ? `<s style="width:${bon / target * 100}%"></s>` : ""}${macFill(v, target, color, canOver)}</div>${sb && bon > 0 ? `<span class="num yzm-v yzm-b">+${bon} g sport</span>` : `<span class="num yzm-v">${r0(v)} / ${target} g</span>`}</div>`;
   $("#sum").innerHTML = `
     <div class="yz">
       <div class="yz-side"><b class="num">${r0(t.kcal)}</b><span>Mangé</span></div>
-      <div class="ring" role="img" aria-label="${r0(t.kcal)} kcal mangées sur ${tg.kcal}">
+      <div class="ring" role="img" aria-label="${r0(t.kcal)} kcal mangées sur ${tg.kcal}"${tap}>
         <svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="62" fill="none" stroke="var(--sunk)" stroke-width="11"/>
         ${bk ? `<circle cx="75" cy="75" r="62" fill="none" stroke="var(--move)" stroke-opacity=".35" stroke-width="11" stroke-dasharray="${C * bk / tg.kcal} ${C}" transform="rotate(${-90 + 360 * (1 - bk / tg.kcal)} 75 75)"/>` : ""}
-        <circle cx="75" cy="75" r="62" fill="none" stroke="${over ? "var(--warn)" : "var(--accent)"}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}" transform="rotate(-90 75 75)"/></svg>
-        <div class="c"><span class="big num">${Math.abs(left)}</span><span class="muted small">${left >= 0 ? "restantes" : "en trop"}</span></div>
+        ${kcalArcs(75, 62, 11, tg.kcal ? t.kcal / tg.kcal : 0)}</svg>
+        ${sb ? `<div class="c"><span class="big num" style="color:var(--move)">+${bk}</span><span class="muted small">kcal grâce<br>au sport</span></div>` : `<div class="c"><span class="big num">${Math.abs(left)}</span><span class="muted small">${left >= 0 ? "restantes" : "en trop"}</span></div>`}
       </div>
-      <div class="yz-side"><b class="num">${tg.act}</b><span>Activité</span>${tg.sport ? (bk ? `<span class="yz-bon num">+${bk} kcal permises</span>` : "") : tg.act ? `<span class="yz-off">non comptée</span>` : ""}</div>
+      <div class="yz-side"><b class="num">${tg.act}</b><span>Activité</span>${!tg.sport && tg.act ? `<span class="yz-off">non comptée</span>` : ""}</div>
     </div>
     <div class="yz-macros">
-      ${col("Protéines", t.p, tg.p, "var(--prot)")}
+      ${col("Protéines", t.p, tg.p, "var(--prot)", 0, false)}
       ${col("Glucides", t.g, tg.g, "var(--carb)", tg.bonus.g)}
       ${col("Lipides", t.l, tg.l, "var(--fat)", tg.bonus.l)}
     </div>`;
@@ -189,8 +201,8 @@ function renderMeals() {
     const top = es.filter(e => photos.has(e.name.toLowerCase())).sort((a, b) => b.kcal * b.qty - a.kcal * a.qty)[0];
     const names = es.map(e => e.name).join(", ");
     const sh = MEAL_SHARE[m], mk = r0(tg.kcal * sh), kr = mk ? sub.k / mk : 0, C = 2 * Math.PI * 25;
-    const ring = `<svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="25" fill="none" stroke="var(--sunk)" stroke-width="4"/>${kr > 0 ? `<circle cx="28" cy="28" r="25" fill="none" stroke="${kr > 1.08 ? "var(--warn)" : "var(--accent)"}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - Math.min(1, kr))}" transform="rotate(-90 28 28)"/>` : ""}</svg>`;
-    const mm = (l, v, target, c) => { const t2 = r0(target), over = l !== "P" && t2 && v > t2 * 1.08; return `<span><span class="bar mini"><i style="width:${t2 ? Math.min(100, v / t2 * 100) : 0}%;background:${c}"></i></span><small class="num${over ? " over" : ""}"><b style="color:${c}">${l}</b> ${r0(v)}/${t2}</small></span>`; };
+    const ring = `<svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="25" fill="none" stroke="var(--sunk)" stroke-width="4"/>${kcalArcs(28, 25, 4, kr)}</svg>`;
+    const mm = (l, v, target, c) => { const t2 = r0(target); return `<span><span class="bar mini">${macFill(v, t2, c, l !== "P")}</span><small class="num"><b style="color:${c}">${l}</b> ${r0(v)}/${t2}</small></span>`; };
     const quick = m === "pdj" && !es.length && S.foods.pdj ? `<button class="linkbtn" data-act="quick" data-id="pdj" data-meal="pdj">+ Mon petit-déj habituel</button>` : "";
     return `<div class="mrow2" data-act="open-meal" data-meal="${m}" role="button" tabindex="0" aria-label="Détail ${esc(label)}">
       <span class="mring">${ring}${top ? `<img class="mic mic-photo" src="${photos.get(top.name.toLowerCase())}" alt="">` : `<span class="mic" aria-hidden="true">${MEAL_ICON[m]}</span>`}</span>
@@ -474,16 +486,16 @@ function dayStats(k) {
     k, d, t, tg, mins, goal, logged, renfo: d.acts.some(isRenfo),
     kOk: logged && kr >= 0.85 && kr <= 1.08, over: logged && kr > 1.08,
     pOk: logged && t.p >= tg.p * 0.9, mOk: mins >= goal, fv: t.fv, fvGoal: S.settings.fvGoal || 5, fvOk: t.fv >= (S.settings.fvGoal || 5),
-    kr: Math.min(1, kr), pr: tg.p ? Math.min(1, t.p / tg.p) : 0, mr: Math.min(1, mins / goal),
+    kr, pr: tg.p ? Math.min(1, t.p / tg.p) : 0, mr: Math.min(1, mins / goal),
   };
 }
 const perfect = st => st.kOk && st.pOk && st.mOk;
 // Three concentric rings: calories (outer), protein, movement (inner).
 function rings(st, size, future) {
-  const R = [[44, st.kr, st.over ? "var(--warn)" : "var(--accent)"], [33, st.pr, "var(--prot)"], [22, st.mr, "var(--move)"]];
+  const R = [[44, st.kr, "var(--accent)"], [33, st.pr, "var(--prot)"], [22, st.mr, "var(--move)"]];
   return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">${R.map(([r, v, c]) => {
     const C = 2 * Math.PI * r;
-    return `<circle cx="50" cy="50" r="${r}" fill="none" stroke="${c}" stroke-opacity="${future ? 0.06 : 0.16}" stroke-width="9"/>${v > 0 ? `<circle cx="50" cy="50" r="${r}" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - v)}" transform="rotate(-90 50 50)"/>` : ""}`;
+    return `<circle cx="50" cy="50" r="${r}" fill="none" stroke="${c}" stroke-opacity="${future ? 0.06 : 0.16}" stroke-width="9"/>${r === 44 ? kcalArcs(50, 44, 9, v) : v > 0 ? `<circle cx="50" cy="50" r="${r}" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - Math.min(1, v))}" transform="rotate(-90 50 50)"/>` : ""}`;
   }).join("")}</svg>`;
 }
 const H = { mode: "week", anchor: null };
@@ -1293,6 +1305,7 @@ document.addEventListener("click", e => {
     }
     case "del-entry": { const dd = ensureDay(); dd.entries = dd.entries.filter(x => x.id !== b.dataset.id); saveDay(); return renderAll(); }
     case "fv": { const dd = ensureDay(); const cur = totals(dd).fv; dd.fvAdj = r1((dd.fvAdj || 0) + Math.max(num(b.dataset.d), -cur)); saveDay(); renderFv(); return renderWeek(); }
+    case "sum-bonus": sumBonus = !sumBonus; clearTimeout(sumBonusT); if (sumBonus) sumBonusT = setTimeout(() => { sumBonus = false; renderSum(); }, 5000); return renderSum();
     case "fv-help": fvHelp = !fvHelp; return renderFv();
     case "water-set": { const dd = ensureDay(); dd.water = Math.max(0, num(b.dataset.n)); saveDay(); return renderWater(); }
     case "water": { const dd = ensureDay(); dd.water = Math.max(0, (dd.water || 0) + num(b.dataset.d)); saveDay(); return renderSum(); }

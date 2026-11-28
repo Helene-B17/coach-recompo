@@ -503,3 +503,11 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .yzm-b, .yz-bon { font-size: .72rem; font-weight: 700; color: var(--move) }
 .yz-side .yz-bon { font-size: .72rem; color: var(--move) }
 .yz-side .yz-off { font-size: .7rem; font-weight: 600; color: var(--muted) }
+
+/* bars with an over-target part */
+.bar { display: flex }
+.bar i { flex: 0 0 auto }
+.bar i.mf-a { border-radius: 99px 0 0 99px }
+.bar i.mf-b { border-radius: 0 99px 99px 0 }
+.yz [data-act="sum-bonus"], .yzm[data-act="sum-bonus"] { cursor: pointer }
+.yzm-v.yzm-b { color: var(--move) }
