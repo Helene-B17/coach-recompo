@@ -238,7 +238,20 @@ function openMeal(m) {
   openMealId = m;
   renderMealSheet();
 }
-const MS = { packFor: null };
+const MS = { packFor: null, open: null, ing: null };
+const macLine = (p, g, l) => `<div class="ms-mac num"><span><i style="background:var(--prot)"></i><b style="color:var(--prot)">${fr(r1(p))}</b> g prot.</span><span><i style="background:var(--carb)"></i><b style="color:var(--carb)">${fr(r1(g))}</b> g gluc.</span><span><i style="background:var(--fat)"></i><b style="color:var(--fat)">${fr(r1(l))}</b> g lip.</span></div>`;
+const dishOfEntry = e => Object.values(S.foods).find(f => f.ings?.length && f.name.toLowerCase() === String(e.name).toLowerCase());
+// ingredients of a dish entry, scaled to what was eaten (qty portions out of the dish's servings)
+function entryIngs(e) {
+  const f = dishOfEntry(e); if (!f) return "";
+  const k = num(e.qty, 1) / Math.max(1, num(f.serv, 1));
+  return `<div class="ms-ings">${f.ings.map((it, i) => {
+    const sc = { ...it, amount: num(it.amount) * k }, v = ingVals(sc), open = MS.ing === e.id + ":" + i;
+    return `<button class="ms-ing" data-act="ms-ing" data-k="${e.id}:${i}" aria-expanded="${open}">
+      <span class="ms-ing-n">${esc(it.name)}</span><span class="muted small num">${esc(ingLabel(sc))}</span>
+      ${open ? `<span class="ms-ing-d"><b class="num">${r0(v.kcal)} kcal</b>${macLine(v.p, v.g, v.l)}</span>` : ""}</button>`;
+  }).join("")}<span class="muted small">${f.serv > 1 ? `Ta part : ${fr(e.qty)} sur ${f.serv} de la recette. ` : ""}Touche un ingrédient pour ses calories et macros.</span></div>`;
+}
 function entryCtl(e) {
   const a = entryAmount(e);
   if (!a) return `<div class="qty"><button data-act="qty" data-id="${e.id}" data-d="-0.5" aria-label="Moins">−</button><span class="num">×${e.qty}</span><button data-act="qty" data-id="${e.id}" data-d="0.5" aria-label="Plus">+</button></div>`;
@@ -275,9 +288,11 @@ function renderMealSheet() {
       ${mac("Protéines", sub.p, "var(--prot)")}${mac("Glucides", sub.g, "var(--carb)")}${mac("Lipides", sub.l, "var(--fat)")}</div>
     ${macroStack(sub.p, sub.g, sub.l)}
     <div class="ms-list">${es.length ? es.map(e => `<div class="ms-e">
-        <div class="ms-n"><b>${esc(e.name)}</b>${entryAmount(e) ? "" : `<span class="muted small">${esc(e.portion)}</span>`}</div>
+        ${dishOfEntry(e) ? `<button class="ms-n ms-dish" data-act="ms-open" data-id="${e.id}" aria-expanded="${MS.open === e.id}"><b>${esc(e.name)} <span class="ms-chev" aria-hidden="true">${MS.open === e.id ? "▴" : "▾"}</span></b><span class="muted small">${esc(e.portion)} · ${dishOfEntry(e).ings.length} ingrédients</span></button>`
+          : `<div class="ms-n"><b>${esc(e.name)}</b>${entryAmount(e) ? "" : `<span class="muted small">${esc(e.portion)}</span>`}</div>`}
         <b class="num ms-kc">${r0(e.kcal * e.qty)} kcal</b>
-        <div class="ms-mac num"><span><i style="background:var(--prot)"></i><b style="color:var(--prot)">${fr(r1(e.p * e.qty))}</b> g prot.</span><span><i style="background:var(--carb)"></i><b style="color:var(--carb)">${fr(r1(e.g * e.qty))}</b> g gluc.</span><span><i style="background:var(--fat)"></i><b style="color:var(--fat)">${fr(r1(e.l * e.qty))}</b> g lip.</span></div>
+        ${macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty)}
+        ${MS.open === e.id ? entryIngs(e) : ""}
         <div class="ms-ctl">${entryCtl(e)}
           <button class="btn ghost sm danger" data-act="del-entry" data-id="${e.id}">Supprimer</button></div>
         ${entryPack(e)}
@@ -1489,6 +1504,8 @@ document.addEventListener("click", e => {
       S.settings.recSites = [...(S.settings.recSites || []), { n, u: u.slice(0, 300) }]; REC.addOpen = false; save(); return renderRecipes();
     }
     case "rec-site-del": S.settings.recSites = (S.settings.recSites || []).filter((_, i) => i !== num(b.dataset.i)); save(); return renderRecipes();
+    case "ms-open": MS.open = MS.open === b.dataset.id ? null : b.dataset.id; MS.ing = null; return renderMealSheet();
+    case "ms-ing": MS.ing = MS.ing === b.dataset.k ? null : b.dataset.k; return renderMealSheet();
     case "ms-unit": { const e = ensureDay().entries.find(x => x.id === b.dataset.id), a = e && entryAmount(e); if (!a) return; e.g0 = a.g0; e.ml = !a.ml; e.unitSet = true; e.portion = String(e.portion).replace(e.ml ? /(\d)\s*g\b/ : /(\d)\s*ml\b/, e.ml ? "$1 ml" : "$1 g"); rememberUnit(e.name, e.ml); saveDay(); return renderAll(); }
     case "ms-pack": MS.packFor = MS.packFor === b.dataset.id ? null : b.dataset.id; return renderMealSheet();
     case "ms-pack-ok": {
