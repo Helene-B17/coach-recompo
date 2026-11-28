@@ -63,12 +63,12 @@ function totals(d) {
 function targets(d) {
   const s = S.settings;
   const act = d.acts.reduce((a, x) => a + (x.kcal || 0), 0);
-  const base = r0(s.bmr * s.factor - s.deficit);
-  const kcal = base + r0(act * s.actShare / 100);
+  const base = r0(s.bmr * s.factor - s.deficit), sport = s.sportOn !== false;
+  const kcal = base + (sport ? r0(act * s.actShare / 100) : 0);
   const p = r0(s.protPerKg * s.weight);
-  const l = r0(kcal * s.fatPct / 100 / 9);
-  const g = Math.max(0, r0((kcal - p * 4 - l * 9) / 4));
-  return { kcal, p, g, l, base, act };
+  const mac = k => { const l = r0(k * s.fatPct / 100 / 9); return { l, g: Math.max(0, r0((k - p * 4 - l * 9) / 4)) }; };
+  const { g, l } = mac(kcal), b = mac(base);
+  return { kcal, p, g, l, base, act, sport, bonus: { kcal: kcal - base, g: g - b.g, l: l - b.l } };
 }
 function defaultMeal() { const h = new Date().getHours(); return h < 10 ? "pdj" : h < 15 ? "dej" : h < 18 ? "gouter" : "diner"; }
 const mealLabel = m => MEALS.find(x => x[0] === m)[1];
@@ -116,21 +116,23 @@ function renderSum() {
   const d = day(), t = totals(d), tg = targets(d);
   const pct = Math.min(1, t.kcal / tg.kcal), C = 2 * Math.PI * 62;
   const left = tg.kcal - r0(t.kcal), over = left < -tg.kcal * 0.08;
-  const col = (k, v, target, color) => `<div class="yzm"><span class="yzm-l">${k}</span><div class="bar mini"><i style="width:${target ? Math.min(100, v / target * 100) : 0}%;background:${color}"></i></div><span class="num yzm-v">${r0(v)} / ${target} g</span></div>`;
+  const bk = tg.bonus.kcal > 0 ? tg.bonus.kcal : 0;
+  const col = (k, v, target, color, bon = 0) => `<div class="yzm"><span class="yzm-l">${k}</span><div class="bar mini${bon > 0 ? " bon" : ""}">${bon > 0 ? `<s style="width:${bon / target * 100}%"></s>` : ""}<i style="width:${target ? Math.min(100, v / target * 100) : 0}%;background:${color}"></i></div><span class="num yzm-v">${r0(v)} / ${target} g</span>${bon > 0 ? `<span class="yzm-b num">+${bon} g sport</span>` : ""}</div>`;
   $("#sum").innerHTML = `
     <div class="yz">
       <div class="yz-side"><b class="num">${r0(t.kcal)}</b><span>Mangé</span></div>
       <div class="ring" role="img" aria-label="${r0(t.kcal)} kcal mangées sur ${tg.kcal}">
         <svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="62" fill="none" stroke="var(--sunk)" stroke-width="11"/>
+        ${bk ? `<circle cx="75" cy="75" r="62" fill="none" stroke="var(--move)" stroke-opacity=".35" stroke-width="11" stroke-dasharray="${C * bk / tg.kcal} ${C}" transform="rotate(${-90 + 360 * (1 - bk / tg.kcal)} 75 75)"/>` : ""}
         <circle cx="75" cy="75" r="62" fill="none" stroke="${over ? "var(--warn)" : "var(--accent)"}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}" transform="rotate(-90 75 75)"/></svg>
         <div class="c"><span class="big num">${Math.abs(left)}</span><span class="muted small">${left >= 0 ? "restantes" : "en trop"}</span></div>
       </div>
-      <div class="yz-side"><b class="num">${tg.act}</b><span>Activité</span></div>
+      <div class="yz-side"><b class="num">${tg.act}</b><span>Activité</span>${tg.sport ? (bk ? `<span class="yz-bon num">+${bk} kcal permises</span>` : "") : tg.act ? `<span class="yz-off">non comptée</span>` : ""}</div>
     </div>
     <div class="yz-macros">
       ${col("Protéines", t.p, tg.p, "var(--prot)")}
-      ${col("Glucides", t.g, tg.g, "var(--carb)")}
-      ${col("Lipides", t.l, tg.l, "var(--fat)")}
+      ${col("Glucides", t.g, tg.g, "var(--carb)", tg.bonus.g)}
+      ${col("Lipides", t.l, tg.l, "var(--fat)", tg.bonus.l)}
     </div>`;
   renderWater(); renderFv();
 }
@@ -186,11 +188,15 @@ function renderMeals() {
     // the photo of the most caloric dish of this meal, if it has one
     const top = es.filter(e => photos.has(e.name.toLowerCase())).sort((a, b) => b.kcal * b.qty - a.kcal * a.qty)[0];
     const names = es.map(e => e.name).join(", ");
+    const sh = MEAL_SHARE[m], mk = r0(tg.kcal * sh), kr = mk ? sub.k / mk : 0, C = 2 * Math.PI * 25;
+    const ring = `<svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="25" fill="none" stroke="var(--sunk)" stroke-width="4"/>${kr > 0 ? `<circle cx="28" cy="28" r="25" fill="none" stroke="${kr > 1.08 ? "var(--warn)" : "var(--accent)"}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - Math.min(1, kr))}" transform="rotate(-90 28 28)"/>` : ""}</svg>`;
+    const mm = (l, v, target, c) => { const t2 = r0(target), over = l !== "P" && t2 && v > t2 * 1.08; return `<span><span class="bar mini"><i style="width:${t2 ? Math.min(100, v / t2 * 100) : 0}%;background:${c}"></i></span><small class="num${over ? " over" : ""}"><b style="color:${c}">${l}</b> ${r0(v)}/${t2}</small></span>`; };
     const quick = m === "pdj" && !es.length && S.foods.pdj ? `<button class="linkbtn" data-act="quick" data-id="pdj" data-meal="pdj">+ Mon petit-déj habituel</button>` : "";
     return `<div class="mrow2" data-act="open-meal" data-meal="${m}" role="button" tabindex="0" aria-label="Détail ${esc(label)}">
-      ${top ? `<img class="mic mic-photo" src="${photos.get(top.name.toLowerCase())}" alt="">` : `<span class="mic" aria-hidden="true">${MEAL_ICON[m]}</span>`}
+      <span class="mring">${ring}${top ? `<img class="mic mic-photo" src="${photos.get(top.name.toLowerCase())}" alt="">` : `<span class="mic" aria-hidden="true">${MEAL_ICON[m]}</span>`}</span>
       <span class="mtx"><b>${label}</b>
-        <span class="muted small num">${r0(sub.k)} / ${r0(tg.kcal * MEAL_SHARE[m])} kcal</span>
+        <span class="muted small num">${r0(sub.k)} / ${mk} kcal</span>
+        ${es.length ? `<span class="mmac" aria-label="Protéines ${r0(sub.p)} sur ${r0(tg.p * sh)} g, glucides ${r0(sub.g)} sur ${r0(tg.g * sh)} g, lipides ${r0(sub.l)} sur ${r0(tg.l * sh)} g">${mm("P", sub.p, tg.p * sh, "var(--prot)")}${mm("G", sub.g, tg.g * sh, "var(--carb)")}${mm("L", sub.l, tg.l * sh, "var(--fat)")}</span>` : ""}
         ${names ? `<span class="muted small ell">${esc(names)}</span>` : quick}
       </span>
       <button class="plus" data-act="open-add" data-meal="${m}" aria-label="Ajouter au ${esc(label.toLowerCase())}">+</button>
@@ -333,7 +339,7 @@ function renderMove() {
         <span class="mtx"><b>${esc(a.name)}</b>${a.detail ? `<span class="muted small">${esc(a.detail)}</span>` : ""}<span class="muted small num">${a.min} min · ${a.kcal} kcal${isRenfo(a) ? ` · <span class="tag muscle">renfo</span>` : ""}</span></span>
         <span class="chev" aria-hidden="true">›</span></div>`).join("")}</div>`
       : `<p class="muted small">Rien de noté pour l'instant. Une marche, un cours d'aquatonic, une mini-séance : tout compte.</p>`}
-    <p class="muted small">Ces calories s'ajoutent à ton objectif du jour (${S.settings.actShare} % comptés) : +${r0(tg.act * S.settings.actShare / 100)} kcal sur l'Assiette.</p>`;
+    <p class="muted small">${tg.sport ? `Ces calories s'ajoutent à ton objectif du jour (${S.settings.actShare} % comptés) : +${tg.bonus.kcal} kcal sur l'Assiette.` : "Ton sport n'augmente pas ton objectif du jour (réglage dans Profil)."}</p>`;
 
   $("#challenge").innerHTML = `
     <span class="label">Défi du moment · ${Math.max(1, Math.round(sessSec(s) / 60))} min</span>
@@ -533,7 +539,7 @@ function renderWeek() {
     ${goal("🍽️", "Calories dans la cible", past.filter(s => s.kOk).length, past.length, "var(--accent)", `entre 85 et 108 % de l'objectif · ${past.filter(s => s.over).length} jour(s) au-dessus`)}
     ${goal("🥚", "Protéines", past.filter(s => s.pOk).length, past.length, "var(--prot)", "au moins 90 % de l'objectif")}
     ${goal("👟", `Bouger ${S.settings.moveGoal || 30} min`, past.filter(s => s.mOk).length, past.length, "var(--move)", "toutes activités confondues")}
-    ${goal("💪", "Renforcement", renfoDays, renfoGoal, "var(--fat)", `objectif 3 jours par semaine`)}
+    ${goal("💪", "Renforcement", renfoDays, renfoGoal, "var(--danger)", `objectif 3 jours par semaine`)}
     ${S.settings.fvShow !== false ? goal("🥦", `${S.settings.fvGoal || 5} fruits et légumes`, past.filter(s => s.fvOk).length, past.length, "var(--ok)", `en moyenne ${String(r1(logged.reduce((a, s) => a + s.fv, 0) / nl)).replace(".", ",")} portions par jour noté`) : ""}`;
 
   const avgK = r0(logged.reduce((a, s) => a + s.t.kcal, 0) / nl), avgP = r0(logged.reduce((a, s) => a + s.t.p, 0) / nl), tgK = r0(logged.reduce((a, s) => a + s.tg.kcal, 0) / nl) || targets(day()).kcal;
@@ -549,7 +555,7 @@ function renderWeek() {
   const lab = (s, i) => isWeek ? dateOf(s.k).toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "") : (i % 5 === 0 ? String(dateOf(s.k).getDate()) : "");
   barChart($("#chartKcal"), sts.map((s, i) => ({ label: lab(s, i), v: s.t.kcal, t: s.k <= today ? s.tg.kcal : 0, today: s.k === today, color: s.over ? "var(--warn)" : "var(--accent)" })), { tick: 500, min: 1800, color: "var(--accent)", label: "Calories" });
   barChart($("#chartProt"), sts.map((s, i) => ({ label: lab(s, i), v: s.t.p, t: s.k <= today ? s.tg.p : 0, today: s.k === today })), { tick: 25, min: 100, color: "var(--prot)", label: "Protéines" });
-  barChart($("#chartMove"), sts.map((s, i) => ({ label: lab(s, i), v: s.d.acts.filter(a => !isRenfo(a)).reduce((a, x) => a + x.min, 0), v2: s.d.acts.filter(isRenfo).reduce((a, x) => a + x.min, 0), today: s.k === today })), { tick: 15, min: 45, color: "var(--move)", color2: "var(--fat)", label: "Minutes d'activité" });
+  barChart($("#chartMove"), sts.map((s, i) => ({ label: lab(s, i), v: s.d.acts.filter(a => !isRenfo(a)).reduce((a, x) => a + x.min, 0), v2: s.d.acts.filter(isRenfo).reduce((a, x) => a + x.min, 0), today: s.k === today })), { tick: 15, min: 45, color: "var(--move)", color2: "var(--danger)", label: "Minutes d'activité" });
 }
 function openHistDay(k) {
   const st = dayStats(k), d = st.d;
@@ -608,7 +614,7 @@ darkQuery.addEventListener("change", applyTheme);
 function fillSettings() {
   const s = S.settings, set = (id, v) => { const el = $(id); if (el && document.activeElement !== el) el.value = v ?? ""; };
   set("#sWeight", s.weight); set("#sBmr", s.bmr); set("#sFactor", s.factor); set("#sDeficit", s.deficit);
-  set("#sProt", s.protPerKg); set("#sFat", s.fatPct); set("#sAct", s.actShare); set("#wGoal", s.waterGoal); set("#wMl", s.waterMl); $("#wShow").checked = s.waterShow !== false; renderWaterSettings(); renderFvSettings(); set("#sPrefs", s.prefs);
+  set("#sProt", s.protPerKg); set("#sFat", s.fatPct); set("#sAct", s.actShare); $("#sSport").checked = s.sportOn !== false; renderSportSetting(); set("#wGoal", s.waterGoal); set("#wMl", s.waterMl); $("#wShow").checked = s.waterShow !== false; renderWaterSettings(); renderFvSettings(); set("#sPrefs", s.prefs);
   set("#sKey", s.apiKey);
 }
 function renderWaterSettings() {
@@ -1414,6 +1420,13 @@ $("#fvGoal").onchange = saveFv;
 $("#wGoal").onchange = saveWater;
 $("#wMl").onchange = saveWater;
 $("#wMlChips").onclick = e => { const c = e.target.closest("[data-ml]"); if (!c) return; $("#wMl").value = c.dataset.ml; saveWater(); };
+function renderSportSetting() {
+  const on = S.settings.sportOn !== false;
+  $("#sActF").hidden = !on;
+  $("#sSportHelp").textContent = on ? `Les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif, et les glucides et lipides permis augmentent avec. Les protéines restent fixes.`
+    : "Ton objectif reste le même que tu bouges ou non : le sport creuse ton déficit au lieu de t'autoriser à manger plus.";
+}
+$("#sSport").onchange = () => { S.settings.sportOn = $("#sSport").checked; save(); renderSportSetting(); renderAll(); };
 $("#saveSettings").onclick = () => {
   const s = S.settings;
   s.weight = num($("#sWeight").value, s.weight); s.bmr = num($("#sBmr").value, s.bmr); s.factor = num($("#sFactor").value, s.factor);

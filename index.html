@@ -119,7 +119,7 @@
       <div class="card" id="histAvg"></div>
       <div class="card"><div class="card-h"><h2>Calories</h2><span class="legend"><span><b style="background:var(--accent)"></b>mangé</span><span><b style="background:var(--ink)"></b>objectif</span></span></div><div class="chart" id="chartKcal"></div></div>
       <div class="card"><div class="card-h"><h2>Protéines</h2><span class="legend"><span><b style="background:var(--prot)"></b>mangé</span><span><b style="background:var(--ink)"></b>objectif</span></span></div><div class="chart" id="chartProt"></div></div>
-      <div class="card"><div class="card-h"><h2>Activité</h2><span class="legend"><span><b style="background:var(--move)"></b>cardio</span><span><b style="background:var(--fat)"></b>renfo</span></span></div><div class="chart" id="chartMove"></div></div>
+      <div class="card"><div class="card-h"><h2>Activité</h2><span class="legend"><span><b style="background:var(--move)"></b>cardio</span><span><b style="background:var(--danger)"></b>renfo</span></span></div><div class="chart" id="chartMove"></div></div>
     </section>
 
     <!-- PROFIL -->
@@ -173,8 +173,10 @@
           <div class="field"><label for="sDeficit">Déficit (kcal)</label><input type="number" id="sDeficit" step="10" inputmode="numeric"></div>
           <div class="field"><label for="sProt">Protéines (g/kg)</label><input type="number" id="sProt" step="0.1" inputmode="decimal"></div>
           <div class="field"><label for="sFat">Lipides (% des kcal)</label><input type="number" id="sFat" step="1" inputmode="numeric"></div>
-          <div class="field"><label for="sAct">Activité comptée (%)</label><input type="number" id="sAct" step="5" inputmode="numeric"></div>
+          <div class="field" id="sActF"><label for="sAct">Activité comptée (%)</label><input type="number" id="sAct" step="5" inputmode="numeric"></div>
         </div>
+        <label class="switch"><input type="checkbox" id="sSport"><span>Mon sport augmente mes calories et macros du jour</span></label>
+        <p class="muted small" id="sSportHelp"></p>
         <div class="field"><label for="sPrefs">Mes goûts et contraintes (lus par Claude)</label><textarea id="sPrefs" placeholder="Peu de viande, pas de soja, œufs seulement brouillés bien cuits ou en quiche…"></textarea></div>
         <div><button class="btn primary sm" id="saveSettings">Enregistrer</button></div>
       </div>
