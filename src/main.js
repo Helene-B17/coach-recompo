@@ -180,12 +180,15 @@ const MEAL_SHARE = { pdj: 0.25, dej: 0.35, gouter: 0.10, diner: 0.30 };
 const mealSub = (d, m) => d.entries.filter(e => e.meal === m).reduce((a, e) => ({ k: a.k + e.kcal * e.qty, p: a.p + e.p * e.qty, g: a.g + e.g * e.qty, l: a.l + e.l * e.qty }), { k: 0, p: 0, g: 0, l: 0 });
 function renderMeals() {
   const d = day(), tg = targets(d);
+  const photos = new Map(Object.values(S.foods).filter(f => f.photo).map(f => [f.name.toLowerCase(), f.photo]));
   $("#meals").innerHTML = `<h2>Repas</h2>` + MEALS.map(([m, label]) => {
     const es = d.entries.filter(e => e.meal === m), sub = mealSub(d, m);
+    // the photo of the most caloric dish of this meal, if it has one
+    const top = es.filter(e => photos.has(e.name.toLowerCase())).sort((a, b) => b.kcal * b.qty - a.kcal * a.qty)[0];
     const names = es.map(e => e.name).join(", ");
     const quick = m === "pdj" && !es.length && S.foods.pdj ? `<button class="linkbtn" data-act="quick" data-id="pdj" data-meal="pdj">+ Mon petit-déj habituel</button>` : "";
     return `<div class="mrow2" data-act="open-meal" data-meal="${m}" role="button" tabindex="0" aria-label="Détail ${esc(label)}">
-      <span class="mic" aria-hidden="true">${MEAL_ICON[m]}</span>
+      ${top ? `<img class="mic mic-photo" src="${photos.get(top.name.toLowerCase())}" alt="">` : `<span class="mic" aria-hidden="true">${MEAL_ICON[m]}</span>`}
       <span class="mtx"><b>${label}</b>
         <span class="muted small num">${r0(sub.k)} / ${r0(tg.kcal * MEAL_SHARE[m])} kcal</span>
         ${names ? `<span class="muted small ell">${esc(names)}</span>` : quick}
