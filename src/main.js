@@ -100,7 +100,7 @@ function renderHeader() {
   $("#dateLabel").textContent = S.date === t ? "Aujourd'hui" : S.date === addDays(t, -1) ? "Hier" : dateOf(S.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
   $("#nextDay").disabled = S.date >= t;
   $$("nav.tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === S.tab)));
-  ["jour", "bouger", "semaine", "profil"].forEach(t2 => { $("#tab-" + t2).hidden = t2 !== S.tab; });
+  ["jour", "plats", "bouger", "semaine", "profil"].forEach(t2 => { $("#tab-" + t2).hidden = t2 !== S.tab; });
 }
 
 /* ---------- render: summary (Yazio-style: eaten | remaining ring | activity, then 3 macro columns) ---------- */
@@ -295,9 +295,6 @@ function renderProfile() {
   }
   const ms = [...(ib && ib.date ? [{ id: "ib", date: ib.date, poids: ib.poids, tgc: ib.tgc, mms: ib.mms, ref: true }] : []), ...Object.entries(S.measures).map(([id, m]) => ({ id, ...m }))].sort((a, b) => b.date.localeCompare(a.date));
   $("#measures").innerHTML = ms.length ? `<table><thead><tr><th>Date</th><th>Poids</th><th>Gras</th><th>Muscle</th><th></th></tr></thead><tbody>${ms.map(m => `<tr><td class="num">${esc(dateOf(m.date).toLocaleDateString("fr-FR"))}</td><td class="num">${m.poids ? esc(m.poids) + " kg" : "–"}</td><td class="num">${m.tgc ? esc(m.tgc) + " %" : "–"}</td><td class="num">${m.mms ? esc(m.mms) + " kg" : "–"}</td><td>${m.ref ? `<span class="tag">Bilan</span>` : `<button class="btn ghost sm" data-act="del-measure" data-id="${esc(m.id)}" aria-label="Supprimer">✕</button>`}</td></tr>`).join("")}</tbody></table>` : "";
-  const dishes = Object.entries(S.foods).sort((a, b) => a[1].name.localeCompare(b[1].name));
-  $("#dishList").innerHTML = dishes.length ? dishes.map(([id, f]) => `<div class="est-item"><span><b>${esc(f.name)}</b><br><span class="muted small">${esc(f.portion)}${f.ean ? " · code-barre" : ""}</span></span><span class="num small">${r0(f.kcal)} kcal · <b style="color:var(--prot)">${r0(f.p)} g P</b></span><span><button class="btn ghost sm" data-act="edit-dish" data-id="${esc(id)}">Modifier</button><button class="btn ghost sm danger" data-act="del-dish" data-id="${esc(id)}" aria-label="Supprimer">✕</button></span></div>`).join("")
-    : `<p class="muted small">Aucun plat pour l'instant. Commence par ta recette la plus fréquente.</p>`;
   $("#keyStatus").textContent = S.settings.apiKey ? "Clé enregistrée sur ce téléphone." : "Pas encore de clé : les fonctions Claude sont désactivées.";
   $("#backupStatus").textContent = S.lastBackup ? "Dernière sauvegarde : " + fmtDate(S.lastBackup) : "Aucune sauvegarde pour l'instant.";
 }
@@ -337,7 +334,39 @@ function renderBanner() {
   b.hidden = !msg;
   b.innerHTML = msg ? `<p class="small">${msg}</p><div><button class="btn sm" data-act="goto-profil">Ouvrir le profil</button></div>` : "";
 }
-function renderAll() { renderHeader(); renderBanner(); renderSum(); renderIdeas(); renderMeals(); renderMealSheet(); renderMove(); renderWeek(); renderProfile(); }
+/* ---------- render: dishes tab ---------- */
+const DS = { q: "", f: "all", sort: "used" };
+function dishUsage() {
+  const n = {};
+  for (const d of Object.values(S.days)) for (const e of d.entries || []) { const k = e.name.toLowerCase(); n[k] = (n[k] || 0) + 1; }
+  return n;
+}
+function renderDishes() {
+  const use = dishUsage(), q = norm(DS.q.trim());
+  let list = Object.entries(S.foods).map(([id, f]) => ({ id, f, n: use[f.name.toLowerCase()] || 0, prod: !!f.ean }));
+  if (DS.f !== "all") list = list.filter(x => (DS.f === "produit") === x.prod);
+  if (q) list = list.filter(x => norm(x.f.name).includes(q));
+  list.sort(DS.sort === "az" ? (a, b) => a.f.name.localeCompare(b.f.name) : DS.sort === "prot" ? (a, b) => b.f.p - a.f.p : (a, b) => b.n - a.n || a.f.name.localeCompare(b.f.name));
+  $$("#dishFilter .chip").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.df === DS.f)));
+  const total = Object.keys(S.foods).length;
+  $("#dishList").innerHTML = list.length ? list.map(({ id, f, n, prod }) => `<div class="drow" data-act="edit-dish" data-id="${esc(id)}" role="button" tabindex="0">
+      <span class="dtx"><b>${esc(f.name)}</b><span class="muted small">${esc(f.portion)}${prod ? " · produit" : ""}${n ? ` · ${n} fois` : ""}</span>
+        <span class="small num"><b>${r0(f.kcal)} kcal</b> · <span style="color:var(--prot);font-weight:700">${r0(f.p)} g protéines</span></span></span>
+      <button class="plus" data-act="dish-to-meal" data-id="${esc(id)}" aria-label="Ajouter ${esc(f.name)} à un repas">+</button>
+    </div>`).join("")
+    : `<p class="muted small">${total ? "Aucun plat ne correspond." : "Aucun plat pour l'instant. Touche « Créer un plat » : tu peux simplement décrire ta recette ou la prendre en photo, Claude remplit la fiche."}</p>`;
+}
+function openDishToMeal(id) {
+  const f = S.foods[id]; if (!f) return;
+  const dm = defaultMeal();
+  openModal(sheet("Ajouter · " + f.name, `
+    <p class="muted small num">${esc(f.portion)} · ${r0(f.kcal)} kcal · ${r0(f.p)} g protéines</p>
+    <div class="field"><label>Quantité</label><div class="chips" id="dmQty">${[0.5, 1, 1.5, 2].map(q => `<button class="chip num" data-q="${q}" aria-pressed="${q === 1}">×${q}</button>`).join("")}</div></div>
+    <div class="field"><label>Repas</label><div class="mealpick">${MEALS.map(([m, label]) => `<button class="btn ${m === dm ? "primary" : ""}" data-act="dish-add" data-id="${esc(id)}" data-meal="${m}">${MEAL_ICON[m]} ${label}</button>`).join("")}</div></div>
+    <p class="muted small">Ajouté au ${esc(S.date === TODAY() ? "jour d'aujourd'hui" : "jour affiché")}.</p>`));
+  $("#dmQty").onclick = e => { const c = e.target.closest("[data-q]"); if (!c) return; $$("#dmQty .chip").forEach(x => x.setAttribute("aria-pressed", String(x === c))); };
+}
+function renderAll() { renderHeader(); renderDishes(); renderBanner(); renderSum(); renderIdeas(); renderMeals(); renderMealSheet(); renderMove(); renderWeek(); renderProfile(); }
 
 /* ---------- modal plumbing ---------- */
 let onClose = null;
@@ -406,7 +435,7 @@ function openDish(id, presetName) {
       <div class="field"><label for="dG">Glucides (g)</label><input type="number" id="dG" step="0.1" inputmode="decimal" value="${f ? f.g : ""}"></div>
       <div class="field"><label for="dL">Lipides (g)</label><input type="number" id="dL" step="0.1" inputmode="decimal" value="${f ? f.l : ""}"></div>
     </div>
-    <div class="actions"><button class="btn primary" id="dSave">Enregistrer le plat</button></div>`));
+    <div class="actions"><button class="btn primary" id="dSave">Enregistrer le plat</button>${f ? `<button class="btn ghost danger" data-act="dish-del" data-id="${esc(id)}">Supprimer</button>` : ""}</div>`));
   $("#dAiPhoto").onchange = e => { const x = e.target.files[0]; $("#dAiPhotoName").textContent = x ? "Photo jointe" : ""; };
   $("#dAi").onclick = async () => {
     const text = $("#dAiText").value.trim(), file = $("#dAiPhoto").files[0];
@@ -658,6 +687,9 @@ document.addEventListener("click", e => {
     case "est-clear": estItems = []; $("#estOut").innerHTML = ""; return;
     case "est-add": { const m = $("#mealSel").value; estItems.forEach(x => addEntry(m, x)); estItems = []; $("#estOut").innerHTML = ""; $("#mealText").value = ""; $("#mealPhoto").value = ""; $("#photoName").textContent = ""; return toast("Ajouté à ta journée"); }
     case "edit-dish": return openDish(b.dataset.id);
+    case "dish-to-meal": return openDishToMeal(b.dataset.id);
+    case "dish-add": { const f = S.foods[b.dataset.id], q = num($("#dmQty [aria-pressed=true]")?.dataset.q, 1); if (!f) return; closeModal(); addEntry(b.dataset.meal, f, q); return toast(`${f.name} ajouté au ${mealLabel(b.dataset.meal).toLowerCase()}`); }
+    case "dish-del": { const id = b.dataset.id; if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Confirmer la suppression"; return; } delete S.foods[id]; save(); closeModal(); renderAll(); return toast("Plat supprimé"); }
     case "del-dish": if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Supprimer ?"; return; } delete S.foods[b.dataset.id]; save(); return renderAll();
     case "del-measure": delete S.measures[b.dataset.id]; save(); return renderAll();
     case "ib-edit": editingInbody = true; return renderProfile();
@@ -680,6 +712,9 @@ $("#estimateBtn").onclick = estimate;
 $("#suggestBtn").onclick = suggest;
 $("#mealPhoto").onchange = e => { const f = e.target.files[0]; $("#photoName").textContent = f ? "Photo jointe : " + f.name : ""; };
 $("#newDish").onclick = () => openDish(null);
+$("#dishSearch").addEventListener("input", e => { DS.q = e.target.value; renderDishes(); });
+$("#dishFilter").onclick = e => { const c = e.target.closest("[data-df]"); if (c) { DS.f = c.dataset.df; renderDishes(); } };
+$("#dishSort").onchange = e => { DS.sort = e.target.value; renderDishes(); };
 $("#exportBtn").onclick = exportData;
 $("#importFile").onchange = e => { const f = e.target.files[0]; if (f) importData(f); e.target.value = ""; };
 $("#addMeasure").onclick = () => {

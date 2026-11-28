@@ -88,6 +88,22 @@
       </div>
     </section>
 
+    <!-- PLATS -->
+    <section class="panel" id="tab-plats" hidden>
+      <div class="card">
+        <div class="card-h"><h2>Mes plats</h2><button class="btn primary sm" id="newDish">+ Créer un plat</button></div>
+        <p class="muted small">Tes recettes maison et les produits scannés. Touche un plat pour le modifier, ou « + » pour l'ajouter à un repas.</p>
+        <div class="row"><input type="search" id="dishSearch" placeholder="Chercher un plat…" autocomplete="off" style="flex:2 1 160px">
+          <select id="dishSort" aria-label="Trier" style="flex:1 1 120px"><option value="used">Plus utilisés</option><option value="az">A → Z</option><option value="prot">Protéinés</option></select></div>
+        <div class="chips" id="dishFilter">
+          <button class="chip" data-df="all" aria-pressed="true">Tous</button>
+          <button class="chip" data-df="maison" aria-pressed="false">Plats maison</button>
+          <button class="chip" data-df="produit" aria-pressed="false">Produits scannés</button>
+        </div>
+        <div id="dishList" class="dlist"></div>
+      </div>
+    </section>
+
     <!-- SEMAINE -->
     <section class="panel" id="tab-semaine" hidden>
       <div class="card" id="weekStats"></div>
@@ -109,11 +125,6 @@
         </div>
         <div><button class="btn primary sm" id="addMeasure">Ajouter la mesure</button></div>
         <div class="tablewrap" id="measures"></div>
-      </div>
-      <div class="card">
-        <div class="card-h"><h2>Mes plats</h2><button class="btn soft sm" id="newDish">Créer un plat</button></div>
-        <p class="muted small">Tes recettes maison et les produits scannés, avec les valeurs d'une portion.</p>
-        <div id="dishList" class="est"></div>
       </div>
       <div class="card">
         <div class="card-h"><h2>Apparence</h2></div>
@@ -174,6 +185,7 @@
 
 <nav class="tabs" role="tablist">
   <button role="tab" data-tab="jour" aria-selected="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>Assiette</button>
+  <button role="tab" data-tab="plats" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 7c0-1.5 1-2 1-3.5M14 7c0-1.5 1-2 1-3.5"/></svg>Plats</button>
   <button role="tab" data-tab="bouger" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>Bouger</button>
   <button role="tab" data-tab="semaine" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Semaine</button>
   <button role="tab" data-tab="profil" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profil</button>
