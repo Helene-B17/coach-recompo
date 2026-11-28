@@ -268,6 +268,15 @@ function renderWater() {
 
 /* ---------- "?" help bubbles ---------- */
 const helpQ = k => `<button class="help-q" data-act="help" data-h="${k}" aria-label="Explication">?</button>`;
+const ICO = {
+  food: '<path d="M12 7.5c-2-1.5-6.5-1.2-7.3 3-.8 4.2 1.6 10 4.6 10 1.1 0 1.7-.6 2.7-.6s1.6.6 2.7.6c3 0 5.4-5.8 4.6-10-.8-4.2-5.3-4.5-7.3-3z"/><path d="M12 7.5c0-2.2 1-3.7 3-4.5"/>',
+  pot: '<path d="M5 10h14v5a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5z"/><path d="M3 10h18M2 13h3M19 13h3M9 6.5c0-1 .8-1.5.8-2.5M14 6.5c0-1 .8-1.5.8-2.5"/>',
+  book: '<path d="M3 5.5c3-1.2 6-1 9 1V20c-3-2-6-2.2-9-1z"/><path d="M21 5.5c-3-1.2-6-1-9 1V20c3-2 6-2.2 9-1z"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  fridge: '<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M5 10h14M8.5 5.5v2M8.5 13v3.5"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 21a2 2 0 0 0 4 0"/>',
+};
+const ic = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
 const HELP = {
   meal: "Écris comme tu parlerais : « une grosse assiette de pâtes au pesto avec du parmesan et une pomme ». Tu peux joindre une photo de l'assiette. Claude estime les calories et les macros, tu vérifies avant d'ajouter.",
   suggest: "Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.",
@@ -307,7 +316,9 @@ const HELP = {
     <p>3. Envoie-toi le fichier (Drive, mail…), puis choisis-le ici. L'app le lit elle-même : <b>aucun token</b> utilisé.</p>
     <p>Une recette qui porte le même nom qu'un de tes plats le remplace, si tu la coches.</p>`,
   menu: "Prévois tes plats sur les 7 prochains jours avec ＋ (choisis le nombre de parts). Le jour venu, ils apparaissent sur l'Assiette : un toucher les ajoute au repas. 🛒 Liste de courses additionne les ingrédients des plats prévus (selon les parts), rangés par rayon ; coche au fur et à mesure, copie ou partage la liste.",
-  rem: "<b>Repas</b> : à l'heure choisie, si le repas n'est pas encore noté, un rappel s'affiche en haut de l'Assiette (rien si tu l'as noté, ou si tu touches « Je n'en ai pas pris »). L'interrupteur coupe ce rappel. <b>Sur le téléphone</b> : une app installée depuis un site ne peut pas sonner seule à heure fixe ni vérifier tes repas quand elle est fermée. Le bouton 📅 Agenda crée un événement Google Agenda qui sonne <b>à chaque fois</b>, même si le repas est déjà noté : utile surtout pour le renfo et la pesée.",
+  rem: "<b>Repas</b> : à l'heure choisie, si le repas n'est pas encore noté, un rappel s'affiche en haut de l'Assiette. Rien si tu l'as noté ou si tu touches « Je n'en ai pas pris ».<br><br><b>Renfo</b> : lundi, mercredi et vendredi, si tu n'as pas encore fait d'activité renfo ce jour-là.<br><br><b>Pesée</b> : le lundi, si tu n'as pas encore noté ton poids du jour.<br><br>L'interrupteur coupe le rappel. Ces rappels s'affichent quand l'app est ouverte : une page web ne peut pas sonner toute seule.",
+  remcal: "Crée un événement qui se répète dans Google Agenda, à l'heure choisie ici : ton téléphone sonne même app fermée. Attention, Agenda sonne à chaque fois, même si tu as déjà noté ton repas ou fait ta séance. Pour l'arrêter, supprime l'événement dans Agenda.",
+  water: "Compte tes verres d'un toucher sur l'Assiette. Règle combien tu en vises par jour et la taille de ton verre habituel ; les raccourcis remplissent la contenance pour toi.",
   rec: "Ouvre un site, choisis une recette, puis <b>Partager → Recompo</b> (ou copie son lien ici). L'app lit la page, Claude prépare le plat avec ses ingrédients : tu vérifies, puis tu enregistres.<br><br>Recompo n'apparaît pas dans Partager ? Il faut l'app <b>installée</b> depuis Chrome (menu ⋮ → <b>Installer l'application</b>, pas « Ajouter un raccourci »). Si elle était déjà installée, désinstalle-la puis réinstalle-la : Android ne découvre le partage qu'à l'installation. Tes données restent dans Chrome, mais fais une sauvegarde avant, par sécurité.",
   baseai: "Écris l'aliment et la portion (« 1 pot de skyr Siggi's 140 g », « 100 g de pois chiches cuits »), Claude donne les valeurs.",
   imp: "Claude garde ton repas mais propose 1 à 3 astuces pour ajouter des protéines « invisibles ».",
@@ -709,9 +720,23 @@ function mealsMissing() {
   return NUDGE_MEALS.filter(([m, def]) => { const [h, mi] = (t[m] || def).split(":").map(Number);
     return !(S.settings.remOff || {})[m] && hm >= h * 60 + mi && !(d.entries || []).some(e => e.meal === m) && !(d.skip || {})[m]; }).map(x => x[0]);
 }
+// renfo (mon/wed/fri) and weigh-in (monday): same rule, shown only when not done yet
+function otherDue() {
+  if (S.date !== TODAY()) return [];
+  const d = day(), now = new Date(), hm = now.getHours() * 60 + now.getMinutes(), t = S.settings.remTimes || {}, off = S.settings.remOff || {}, wd = now.getDay();
+  const past = (id, def) => { const [h, mi] = (t[id] || def).split(":").map(Number); return hm >= h * 60 + mi; };
+  const out = [];
+  if (!off.renfo && [1, 3, 5].includes(wd) && past("renfo", "18:30") && !(d.acts || []).some(isRenfo) && !(d.skip || {}).renfo) out.push("renfo");
+  if (!off.pesee && wd === 1 && past("pesee", "08:00") && !S.measures["m" + TODAY().replace(/-/g, "")]?.poids && !(d.skip || {}).pesee) out.push("pesee");
+  return out;
+}
 function renderMealNudge() {
   const el = $("#mealNudge"); if (!el) return;
-  const miss = mealsMissing(); el.hidden = !miss.length; if (el.hidden) return;
+  const miss = mealsMissing(), other = otherDue(); el.hidden = !miss.length && !other.length; if (el.hidden) return;
+  if (!miss.length) { const k = other[0], R = k === "renfo";
+    el.innerHTML = `<div class="nudge-r"><span class="nudge-i" aria-hidden="true">${R ? "💪" : "⚖️"}</span><span><b>${R ? "Ta mini-séance renfo du jour" : "C'est la pesée du lundi"}</b><span class="muted small">${R ? "10 minutes suffisent" : "Le matin, avant de manger"}</span></span></div>
+    <div class="row" style="gap:8px"><button class="btn primary sm" data-act="nudge-go" data-k="${k}">${R ? "Aller à Bouger" : "Me peser"}</button><button class="btn sm" data-act="nudge-skip" data-meal="${k}">Pas aujourd'hui</button></div>`;
+    return; }
   const m = miss[miss.length - 1];
   el.innerHTML = `<div class="nudge-r"><span class="nudge-i" aria-hidden="true">${MEAL_ICON[m]}</span><span><b>Ton ${esc(mealLabel(m).toLowerCase())} n'est pas encore noté</b>${miss.length > 1 ? `<span class="muted small">Aussi : ${miss.slice(0, -1).map(x => esc(mealLabel(x).toLowerCase())).join(", ")}</span>` : ""}</span></div>
     <div class="row" style="gap:8px"><button class="btn primary sm" data-act="nudge-add" data-meal="${m}">＋ Le noter</button><button class="btn sm" data-act="nudge-skip" data-meal="${m}">Je n'en ai pas pris</button></div>`;
@@ -1087,22 +1112,22 @@ let remOpen = false;
 function renderReminders() {
   const el = $("#remCard"); if (!el) return;
   const t = S.settings.remTimes || {}, off = S.settings.remOff || {};
-  const nOn = ["pdj", "dej", "diner"].filter(id => !off[id]).length;
-  const freq = rule => /WEEKLY;BYDAY=MO,WE,FR/.test(rule) ? "lundi, mercredi, vendredi" : /BYDAY=MO$/.test(rule) ? "chaque lundi" : "tous les jours";
+  const nOn = REMS.filter(([id]) => !off[id]).length;
+  const freq = rule => /WEEKLY;BYDAY=MO,WE,FR/.test(rule) ? "lun., mer., ven." : /BYDAY=MO$/.test(rule) ? "le lundi" : "";
   const SHORT = { pdj: "Petit-déjeuner", dej: "Déjeuner", diner: "Dîner", renfo: "Renfo", pesee: "Pesée" };
-  const row = ([id, l, def, rule], meal) => { const [ic] = l.split(" "), rest = [SHORT[id]];
-    return `<div class="rem ${meal && off[id] ? "off" : ""}"><span class="rem-i" aria-hidden="true">${ic}</span>
-      <span class="rem-t"><b>${esc(rest.join(" "))}</b>${meal ? (off[id] ? `<span class="muted small">coupé</span>` : "") : `<span class="muted small">${freq(rule)}</span>`}</span>
-      <input type="time" value="${esc(t[id] || def)}" data-rem="${id}" aria-label="Heure : ${esc(rest.join(" "))}">
-      ${meal ? `<label class="switch sw-only"><input type="checkbox" data-remon="${id}" ${off[id] ? "" : "checked"} aria-label="Rappel dans l'app : ${esc(rest.join(" "))}"><span></span></label>`
-        : `<button class="btn sm rem-cal" data-act="rem-add" data-id="${id}" aria-label="Ajouter à Google Agenda">📅</button>`}</div>`; };
-  el.innerHTML = `<details class="rem-d" ${remOpen ? "open" : ""}><summary><span><span class="rem-h">🔔 Rappels${helpQ("rem")}</span><span class="muted small">${nOn ? `${nOn} repas rappelé${nOn > 1 ? "s" : ""} dans l'app` : "Rappels de repas coupés"} · renfo et pesée via Agenda</span></span><span class="chev" aria-hidden="true">▾</span></summary>
-    <h3 class="rem-g">Repas <span class="muted small">· dans l'app, seulement si le repas n'est pas noté</span></h3>
-    <div class="rems">${REMS.slice(0, 3).map(r => row(r, true)).join("")}</div>
-    <h3 class="rem-g">Sport et suivi <span class="muted small">· 📅 crée un rappel qui sonne sur ton téléphone</span></h3>
-    <div class="rems">${REMS.slice(3).map(r => row(r, false)).join("")}</div>
-    <p class="muted small">Tu veux aussi une sonnerie pour un repas ? <button class="linkbtn small" data-act="rem-meal-cal">Ajouter les repas à Google Agenda</button> (elle sonne même si le repas est noté).</p>
-    ${REM_MEALCAL ? `<div class="chips">${REMS.slice(0, 3).map(([id, l]) => `<button class="chip sm" data-act="rem-add" data-id="${id}">📅 ${esc(l.split(" ").slice(1).join(" "))}</button>`).join("")}</div>` : ""}</details>`;
+  const row = ([id, l, def, rule]) => { const ic0 = l.split(" ")[0], f = freq(rule);
+    return `<div class="rem ${off[id] ? "off" : ""}"><span class="rem-i" aria-hidden="true">${ic0}</span>
+      <span class="rem-t"><b>${SHORT[id]}</b>${f ? `<span class="muted small">${f}</span>` : ""}</span>
+      <input type="time" value="${esc(t[id] || def)}" data-rem="${id}" aria-label="Heure : ${SHORT[id]}">
+      <label class="switch sw-only"><input type="checkbox" data-remon="${id}" ${off[id] ? "" : "checked"} aria-label="Rappel : ${SHORT[id]}"><span></span></label></div>`; };
+  const cal = REMS.filter(([id]) => !off[id]);
+  el.innerHTML = `<details class="rem-d" ${remOpen ? "open" : ""}><summary><span><span class="rem-h">${ic("bell")}Rappels${helpQ("rem")}</span><span class="muted small">${nOn ? `${nOn} sur 5 activé${nOn > 1 ? "s" : ""}` : "Tous coupés"}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
+    <h3 class="rem-g">Repas</h3>
+    <div class="rems">${REMS.slice(0, 3).map(row).join("")}</div>
+    <h3 class="rem-g">Sport et suivi</h3>
+    <div class="rems">${REMS.slice(3).map(row).join("")}</div>
+    ${cal.length ? `<h3 class="rem-g">Sonnerie Google Agenda${helpQ("remcal")}</h3>
+    <div class="chips rem-cals">${cal.map(([id]) => `<button class="chip sm" data-act="rem-add" data-id="${id}">${ic("cal")}${SHORT[id]}</button>`).join("")}</div>` : ""}</details>`;
   const d = el.querySelector("details"); d.ontoggle = () => { remOpen = d.open; };
   el.onchange = e => {
     const i = e.target.closest("[data-rem]"); if (i) { S.settings.remTimes = { ...(S.settings.remTimes || {}), [i.dataset.rem]: i.value }; save(); renderMealNudge(); }
@@ -1309,7 +1334,7 @@ function renderDishes() {
       ${ph(f.photo) ? `<img class="dthumb" src="${esc(ph(f.photo))}" alt="">` : `<span class="dthumb">${prod ? "🏷️" : dishType(typesOf(f)[0])?.[2] || "🍽️"}</span>`}
       <span class="dtx"><b>${esc(f.name)}</b><span class="muted small">${typesOf(f).length ? typesOf(f).map(t => dishType(t)[1]).join(", ") + " · " : ""}${esc(f.portion)}${prod ? " · produit" : ""}${n ? ` · ${n} fois` : ""}</span>
         <span class="small num"><b>${r0(f.kcal)} kcal</b> · <span style="color:var(--prot);font-weight:700">${r0(f.p)} g protéines</span></span>
-        ${(m => m === null ? "" : `<span class="pn-badge ${m ? "" : "ok"}">🥫 ${m ? `il manque ${m} ingrédient${m > 1 ? "s" : ""}` : "tu as tout"}</span>`)(pnStatus(f))}</span>
+        ${(m => m === null ? "" : `<span class="pn-badge ${m ? "" : "ok"}">${ic("fridge")}${m ? `il manque ${m} ingrédient${m > 1 ? "s" : ""}` : "tu as tout"}</span>`)(pnStatus(f))}</span>
       <button class="plus" data-act="dish-to-meal" data-id="${esc(id)}" aria-label="Ajouter ${esc(f.name)} à un repas">+</button>
     </div>`).join("")
     : `<p class="muted small">${total ? "Aucun plat ne correspond." : "Aucun plat pour l'instant. Touche « Créer un plat » : tu peux simplement décrire ta recette ou la prendre en photo, Claude remplit la fiche."}</p>`;
@@ -1339,7 +1364,7 @@ const okUrl = u => /^https:\/\/[^\s]+\.[^\s]+/.test(u);
 function renderRecipes() {
   const mine = S.settings.recSites || [];
   const site = (n, u, d, i) => `<div class="rsite"><a href="${esc(u)}" target="_blank" rel="noopener"><b>${esc(n)}</b><span class="muted small">${esc(d || hostOf(u))}</span></a>${i != null ? `<button class="ing-x" data-act="rec-site-del" data-i="${i}" aria-label="Retirer ${esc(n)}">✕</button>` : `<span class="chev" aria-hidden="true">↗</span>`}</div>`;
-  $("#recCard").innerHTML = `<div class="card-h"><h2>📖 Recettes${helpQ("rec")}</h2></div>
+  $("#recCard").innerHTML = `<div class="card-h"><h2>${ic("book")}Recettes${helpQ("rec")}</h2></div>
     <div class="row"><input type="text" id="recUrl" placeholder="Coller le lien d'une recette" value="${esc(REC.url)}" autocomplete="off" inputmode="url" style="flex:1 1 180px"><button class="btn primary sm" data-act="rec-import">Importer</button></div>
     ${S.settings.apiKey ? "" : `<p class="note">Ajoute ta clé API OpenRouter dans Profil pour importer des recettes.</p>`}
     <div class="rsites">${RECIPE_SITES.map(([n, u, d]) => site(n, u, d)).join("")}${mine.map((x, i) => site(x.n, x.u, "", i)).join("")}</div>
@@ -1417,7 +1442,7 @@ function renderMenu() {
   const el = $("#menuCard"); if (!el) return;
   const days = menuDays(), n = days.reduce((a, k) => a + MEALS.reduce((b, [m]) => b + planItems(k, m).filter(x => !x.done).length, 0), 0);
   const dLab = k => k === TODAY() ? "Aujourd'hui" : k === addDays(TODAY(), 1) ? "Demain" : dateOf(k).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" });
-  el.innerHTML = `<div class="card-h"><h2>📅 Menu de la semaine${helpQ("menu")}</h2></div>
+  el.innerHTML = `<div class="card-h"><h2>${ic("cal")}Menu de la semaine${helpQ("menu")}</h2></div>
     <div class="hnav"><button data-act="menu-prev" aria-label="Semaine précédente" ${MENU.off <= 0 ? "disabled" : ""}>‹</button><b>${esc(dateOf(days[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))} – ${esc(dateOf(days[6]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}</b><button data-act="menu-next" aria-label="Semaine suivante" ${MENU.off >= 3 ? "disabled" : ""}>›</button></div>
     <div class="pl-act"><button class="btn primary pl-main" data-act="shop-open">🛒 Liste de courses${n || lowN() ? ` · ${[n ? `${n} plat${n > 1 ? "s" : ""}` : "", lowN() ? `${lowN()} à racheter` : ""].filter(Boolean).join(", ")}` : ""}</button><button class="btn pl-side" data-act="cook-open">🍳 Que cuisiner ?</button></div>
     ${days.map(k => {
@@ -1538,7 +1563,7 @@ function renderPantry() {
   const el = $("#pantryCard"); if (!el) return;
   el.hidden = BS.view !== "pantry"; if (el.hidden) return;
   const list = pantry(), lows = list.filter(x => x.low).length;
-  el.innerHTML = `<div class="card-h"><h2>🗄️ Mon garde-manger${helpQ("pantry")}</h2>${list.length ? `<span class="muted small num">${list.length} produit${list.length > 1 ? "s" : ""}</span>` : ""}</div>
+  el.innerHTML = `<div class="card-h"><h2>${ic("fridge")}Mon garde-manger${helpQ("pantry")}</h2>${list.length ? `<span class="muted small num">${list.length} produit${list.length > 1 ? "s" : ""}</span>` : ""}</div>
     <div class="pl-act"><button class="btn primary pl-main" data-act="pn-pick"><span aria-hidden="true">＋</span> Ajouter</button><button class="btn pl-side" data-act="cook-open">🍳 Que cuisiner ?</button></div>
     <details class="ai-edit" id="pnAiBox" ${PN.ai ? "open" : ""}><summary>📝 Remplir avec Claude<span class="muted small">Liste en vrac ou photo du frigo : Claude range tout</span></summary>
       <textarea id="pnText" placeholder="Ex. Frigo : 6 œufs, skyr, tofu fumé, épinards. Placard : lentilles corail, riz, flocons d'avoine.">${esc(PN.text)}</textarea>
@@ -2628,6 +2653,8 @@ document.addEventListener("click", e => {
       if (b.closest(".sheet")) b.textContent = isSessFav(id) ? "★ En favori" : "☆ Favori"; return toast(isSessFav(id) ? "Ajoutée à tes favoris ⭐" : "Retirée des favoris"); }
     case "lib-eq": LIBS.eq = b.dataset.eq; LIBS.open = null; return renderExLib();
     case "nudge-add": return openAdd(b.dataset.meal);
+    case "nudge-go": if (b.dataset.k === "renfo") { S.tab = "bouger"; renderHeader(); window.scrollTo(0, 0); }
+      else { S.tab = "profil"; renderHeader(); setTimeout(() => { const i = $("#qW"); i?.scrollIntoView({ block: "center" }); i?.focus(); }, 60); } return;
     case "nudge-skip": { const d = ensureDay(); d.skip = { ...(d.skip || {}), [b.dataset.meal]: 1 }; saveDay(); return renderMealNudge(); }
     case "reroll": challengeIdx = (challengeIdx + 1 + Math.floor(Math.random() * (SESSIONS.length - 1))) % SESSIONS.length; return renderMove();
     case "start": return startTimer(b.dataset.id);
