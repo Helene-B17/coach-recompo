@@ -442,3 +442,7 @@ details.ai-box[open] summary::after { content: " ▴" }
 .dtype .chip { flex: 0 0 auto }
 #dishFilter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none }
 #dishFilter .chip { flex: 0 0 auto }
+
+.ing-more { display: grid; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line) }
+.ing-more .ing-add { margin-top: 0 }
+.ing-add-ai { color: var(--prot) }

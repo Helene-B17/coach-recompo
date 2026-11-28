@@ -927,11 +927,10 @@ function saveDish() {
 /* ---------- ingredient picker ---------- */
 const ING = { q: "", cat: "all" };
 function openIngPicker() {
-  ING.q = ""; ING.cat = "all";
+  ING.q = ""; ING.cat = "all"; ING.ai = false;
   openModal(sheet("Ajouter un ingrédient", `<div id="ingList" class="est"></div>`,
     `<div class="row"><input type="search" id="ingSearch" placeholder="Chercher : œufs, crème, saumon…" autocomplete="off" style="flex:3 1 180px"><button class="btn soft" data-act="scan" data-meal="ing" style="flex:0 0 auto">Code-barre</button></div>
-     <div class="cats" id="ingCats"></div>
-     <div class="row"><input type="text" id="ingAi" placeholder="Pas dans la liste ? Ex. 30 g de graines de courge" style="flex:3 1 180px"><button class="btn soft sm" data-act="ing-ai" style="flex:0 0 auto">Ajouter avec Claude</button></div>`).replace('data-act="close"', 'data-act="ing-back"').replace('aria-label="Fermer">✕', 'aria-label="Retour au plat">←').replace('class="sheet"', 'class="sheet tall"'));
+     <div class="cats" id="ingCats"></div>`).replace('data-act="close"', 'data-act="ing-back"').replace('aria-label="Fermer">✕', 'aria-label="Retour au plat">←').replace('class="sheet"', 'class="sheet tall"'));
   $("#ingSearch").addEventListener("input", e => { ING.q = e.target.value; renderIngList(); });
   renderIngList();
 }
@@ -978,11 +977,14 @@ function renderIngList() {
   const q = norm(ING.q.trim()), all = ingSources();
   const list = all.filter(f => q ? norm(f.name).includes(q) : ING.cat === "all" || (ING.cat === "produits" ? !!f.ean : f.cat === ING.cat)).sort((a, b) => a.name.localeCompare(b.name));
   const h = f => f.per100 || (f.grams > 0 ? { kcal: f.kcal * 100 / f.grams, p: f.p * 100 / f.grams, g: f.g * 100 / f.grams, l: f.l * 100 / f.grams } : null);
-  const create = `<button class="ing-add" data-act="ing-new">＋ Créer « ${esc(ING.q.trim() || "un ingrédient")} »</button>`;
+  const create = `<div class="ing-more"><span class="muted small">Pas dans la liste ?</span>
+    <button class="ing-add" data-act="ing-new">＋ Créer « ${esc(ING.q.trim() || "un ingrédient")} » (valeurs du paquet)</button>
+    ${ING.ai ? `<div class="ai-box"><b>✨ Ajouter avec Claude</b><div class="row"><input type="text" id="ingAi" value="${esc(ING.q.trim())}" placeholder="Ex. 30 g de graines de courge" style="flex:3 1 180px"><button class="btn primary sm" data-act="ing-ai" style="flex:0 0 auto">Ajouter</button></div></div>`
+      : `<button class="ing-add ing-add-ai" data-act="ing-ai-open">✨ Demander à Claude</button>`}</div>`;
   $("#ingList").innerHTML = (list.length ? list.slice(0, 150).map(f => { const c = h(f) || f; return `<button class="food" data-act="ing-pick" data-id="${esc(f.id)}">
       <span><div class="nm">${esc(f.name)}</div><div class="mac">${h(f) ? "pour 100 g" : esc(f.portion)} · <b>P ${r1(c.p)}</b> · G ${r1(c.g)} · L ${r1(c.l)}</div></span>
       <span class="k num">${r0(c.kcal)} kcal<span class="plus">+</span></span></button>`; }).join("")
-    : `<p class="muted small">Rien trouvé pour « ${esc(ING.q.trim())} ». Crée-le ci-dessous avec les valeurs du paquet (pour 100 g), ou utilise Claude au-dessus.</p>`) + create;
+    : `<p class="muted small">Rien trouvé pour « ${esc(ING.q.trim())} ». Crée-le ci-dessous avec les valeurs du paquet (pour 100 g), ou demande à Claude.</p>`) + create;
 }
 
 /* ---------- barcode / label scan ---------- */
@@ -1265,10 +1267,11 @@ document.addEventListener("click", e => {
     case "ing-new": return openIngNew();
     case "ing-cat": ING.cat = b.dataset.cat; ING.q = ""; $("#ingSearch").value = ""; return renderIngList();
     case "ing-pick": { const f = ingSources().find(x => x.id === b.dataset.id); if (!f) return; DD.ings.push(ingFromFood(f)); showDish(); return toast(f.name + " ajouté"); }
+    case "ing-ai-open": { ING.ai = true; renderIngList(); const i = $("#ingAi"); i.scrollIntoView({ block: "center" }); i.focus(); return; }
     case "ing-ai": {
       const text = $("#ingAi").value.trim(); if (!text) return $("#ingAi").focus();
       b.disabled = true; b.textContent = "Claude cherche…";
-      (async () => { try { const r = await (await AI()).estimateIngredient(S.settings.apiKey, { text }); DD.ings.push(ingFromClaude(r)); showDish(); toast(r.name + " ajouté"); } catch (e) { toast(await aiMessage(e)); b.disabled = false; b.textContent = "Ajouter avec Claude"; } })();
+      (async () => { try { const r = await (await AI()).estimateIngredient(S.settings.apiKey, { text }); DD.ings.push(ingFromClaude(r)); showDish(); toast(r.name + " ajouté"); } catch (e) { toast(await aiMessage(e)); b.disabled = false; b.textContent = "Ajouter"; } })();
       return;
     }
     case "dd-ai": return dishAi("edit");
