@@ -463,3 +463,21 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 #dishEd .ing-k { grid-area: k; text-align: right }
 #dishEd .ing-q input { width: 76px }
 #dishEd select.unit { max-width: 170px }
+
+/* dish type dropdown (several allowed) */
+.tsel { border: 1px solid var(--line); border-radius: 12px; background: var(--surface) }
+.tsel summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; font-weight: 600 }
+.tsel summary::-webkit-details-marker { display: none }
+.tsel-c { color: var(--muted); transition: transform .15s }
+.tsel[open] .tsel-c { transform: rotate(180deg) }
+.tsel-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; padding: 0 12px 10px }
+.tsel-o { display: flex; align-items: center; gap: 8px; padding: 8px 4px; font-weight: 500 }
+.tsel-o input { width: 20px; height: 20px; flex: 0 0 auto }
+/* quantity step when picking an ingredient */
+.iq { display: grid; gap: 10px; padding: 4px 0 }
+.iq .linkbtn { justify-self: start }
+.iq-n { font-size: 1.1rem }
+.iq-row { display: flex; gap: 8px; align-items: center }
+.iq-row input { width: 110px; font-size: 1.2rem; font-weight: 700; text-align: right }
+.iq-row select.unit { max-width: 190px; padding: 10px 8px; font-size: .95rem }
+.iq-tot { font-size: 1rem }

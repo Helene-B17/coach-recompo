@@ -646,19 +646,20 @@ function dishUsage() {
 }
 const DISH_TYPES = [["pdj", "Petit-déj", "🥣", "pdj"], ["repas", "Plat", "🍽️", null], ["entree", "Entrée", "🥗", null], ["dessert", "Dessert", "🍰", null], ["gouter", "Goûter", "🍪", "gouter"], ["autre", "Autre", "🫙", null]];
 const dishType = t => DISH_TYPES.find(x => x[0] === t);
+const typesOf = f => (Array.isArray(f.types) ? f.types : f.type ? [f.type] : []).filter(dishType);
 function renderDishes() {
   const use = dishUsage(), q = norm(DS.q.trim());
   let list = Object.entries(S.foods).map(([id, f]) => ({ id, f, n: use[f.name.toLowerCase()] || 0, prod: !!f.ean }));
-  const present = DISH_TYPES.filter(([t]) => list.some(x => x.f.type === t)), untyped = list.some(x => !dishType(x.f.type));
+  const present = DISH_TYPES.filter(([t]) => list.some(x => typesOf(x.f).includes(t))), untyped = list.some(x => !typesOf(x.f).length);
   if (DS.f !== "all" && !present.some(([t]) => t === DS.f) && !(DS.f === "none" && untyped)) DS.f = "all";
   $("#dishFilter").innerHTML = present.length ? [["all", "Tous", ""], ...present, ...(untyped ? [["none", "Non classés", ""]] : [])].map(([t, l, i]) => `<button class="chip" data-df="${t}" aria-pressed="${DS.f === t}">${i ? i + " " : ""}${l}</button>`).join("") : "";
-  if (DS.f === "none") list = list.filter(x => !dishType(x.f.type)); else if (DS.f !== "all") list = list.filter(x => x.f.type === DS.f);
+  if (DS.f === "none") list = list.filter(x => !typesOf(x.f).length); else if (DS.f !== "all") list = list.filter(x => typesOf(x.f).includes(DS.f));
   if (q) list = list.filter(x => norm(x.f.name).includes(q));
   list.sort(DS.sort === "az" ? (a, b) => a.f.name.localeCompare(b.f.name) : DS.sort === "prot" ? (a, b) => b.f.p - a.f.p : (a, b) => b.n - a.n || a.f.name.localeCompare(b.f.name));
   const total = Object.keys(S.foods).length;
   $("#dishList").innerHTML = list.length ? list.map(({ id, f, n, prod }) => `<div class="drow dish-row" data-act="edit-dish" data-id="${esc(id)}" role="button" tabindex="0">
-      ${f.photo ? `<img class="dthumb" src="${f.photo}" alt="">` : `<span class="dthumb">${prod ? "🏷️" : dishType(f.type)?.[2] || "🍽️"}</span>`}
-      <span class="dtx"><b>${esc(f.name)}</b><span class="muted small">${dishType(f.type) ? dishType(f.type)[1] + " · " : ""}${esc(f.portion)}${prod ? " · produit" : ""}${n ? ` · ${n} fois` : ""}</span>
+      ${f.photo ? `<img class="dthumb" src="${f.photo}" alt="">` : `<span class="dthumb">${prod ? "🏷️" : dishType(typesOf(f)[0])?.[2] || "🍽️"}</span>`}
+      <span class="dtx"><b>${esc(f.name)}</b><span class="muted small">${typesOf(f).length ? typesOf(f).map(t => dishType(t)[1]).join(", ") + " · " : ""}${esc(f.portion)}${prod ? " · produit" : ""}${n ? ` · ${n} fois` : ""}</span>
         <span class="small num"><b>${r0(f.kcal)} kcal</b> · <span style="color:var(--prot);font-weight:700">${r0(f.p)} g protéines</span></span></span>
       <button class="plus" data-act="dish-to-meal" data-id="${esc(id)}" aria-label="Ajouter ${esc(f.name)} à un repas">+</button>
     </div>`).join("")
@@ -666,7 +667,7 @@ function renderDishes() {
 }
 function openDishToMeal(id) {
   const f = S.foods[id]; if (!f) return;
-  const dm = dishType(f.type)?.[3] || defaultMeal();
+  const tm = typesOf(f).map(t => dishType(t)[3]).filter(Boolean), dm = tm.includes(defaultMeal()) ? defaultMeal() : tm[0] || defaultMeal();
   openModal(sheet("Ajouter · " + f.name, `${f.photo ? `<img class="dbanner" src="${f.photo}" alt="">` : ""}
     <p class="muted small num">${esc(f.portion)} · ${r0(f.kcal)} kcal · ${r0(f.p)} g protéines</p>
     <div class="field"><label>Quantité</label><div class="chips" id="dmQty">${[0.5, 1, 1.5, 2].map(q => `<button class="chip num" data-q="${q}" aria-pressed="${q === 1}">×${q}</button>`).join("")}</div></div>
@@ -821,7 +822,7 @@ function dishVals() { return DD.ings.length ? per(ingTotal(DD.ings), Math.max(1,
 function openDish(id, presetName) {
   const f = id ? S.foods[id] : null;
   DD = { id, name: f?.name || presetName || "", portion: f?.portion || "", serv: f?.serv || 1, ings: clone(f?.ings || []),
-    manual: { kcal: f?.kcal || 0, p: f?.p || 0, g: f?.g || 0, l: f?.l || 0, fv: f?.fv || 0 }, ean: f?.ean || "", recipe: f?.recipe || "", photo: f?.photo || "", type: f?.type || (presetName ? "" : ""), msg: "", imp: null, aiOpen: !f };
+    manual: { kcal: f?.kcal || 0, p: f?.p || 0, g: f?.g || 0, l: f?.l || 0, fv: f?.fv || 0 }, ean: f?.ean || "", recipe: f?.recipe || "", photo: f?.photo || "", types: f ? typesOf(f) : [], msg: "", imp: null, aiOpen: !f };
   showDish();
 }
 // photo → small JPEG (max 480 px) so it fits in the phone's local storage and in backups
@@ -838,6 +839,10 @@ async function dishThumb(file) {
 function productToBase(f, grams) {
   return { name: f.name, portion: f.portion || (grams ? grams + " g" : "1 portion"), grams: grams || 0, cat: f.cat && f.cat !== "mes" ? f.cat : "epi", kcal: r0(f.kcal), p: r1(f.p), g: r1(f.g), l: r1(f.l), fv: f.fv || 0, ...(f.ean ? { ean: f.ean } : {}), custom: true };
 }
+function ingAdded() {
+  showDish();
+  requestAnimationFrame(() => { const rows = $$("#dishEd .ing"), last = rows[rows.length - 1]; (last || $("#dishEd .ing-add"))?.scrollIntoView({ block: "center" }); });
+}
 function showDish() {
   openModal(sheet(DD.id ? "Modifier le plat" : "Nouveau plat", `<div id="dishEd" class="dished"></div>`));
   renderDishEd();
@@ -852,6 +857,7 @@ function renderDishSum() {
     ${t ? `<span class="muted small num">Recette entière : ${r0(t.kcal)} kcal · ${r0(t.p)} g de protéines${DD.serv > 1 ? `, ÷ ${DD.serv} parts` : ""}</span>` : ""}`;
   DD.ings.forEach((it, i) => { const k = $("#ingk" + i); if (k) k.textContent = r0(ingVals(it).kcal) + " kcal"; });
 }
+function typeSummary() { return DD.types.length ? DD.types.map(t => dishType(t)[2] + " " + dishType(t)[1]).join(", ") : `<span class="muted">Choisir (petit-déj, plat, dessert…)</span>`; }
 function renderDishEd() {
   const el = $("#dishEd"); if (!el || !DD) return;
   const isProduct = !!DD.ean && !DD.ings.length, legacy = !DD.ings.length && !DD.ean && !!DD.id, hasIngs = DD.ings.length > 0;
@@ -863,7 +869,8 @@ function renderDishEd() {
     <div class="dphoto">${DD.photo ? `<img src="${DD.photo}" alt="Photo du plat"><div class="dphoto-b"><label class="btn sm" for="dPhoto">Changer</label><button class="btn sm" data-act="dd-photo-del">Retirer</button></div>`
       : `<label class="dphoto-add" for="dPhoto">📷 Ajouter une photo</label>`}<input type="file" id="dPhoto" accept="image/*" hidden></div>
     <input type="text" id="dName" class="dname" value="${esc(DD.name)}" placeholder="Nom du plat" aria-label="Nom du plat">
-    ${isProduct ? "" : `<div class="dtype" role="group" aria-label="Type de plat">${DISH_TYPES.map(([t, l, i]) => `<button class="chip" data-act="dd-type" data-t="${t}" aria-pressed="${DD.type === t}">${i} ${l}</button>`).join("")}</div>`}
+    ${isProduct ? "" : `<details class="tsel" ${DD.typeOpen ? "open" : ""}><summary><span class="muted small">Type</span><span id="tselTxt">${typeSummary()}</span><span class="tsel-c" aria-hidden="true">▾</span></summary>
+      <div class="tsel-list">${DISH_TYPES.map(([t, l, i]) => `<label class="tsel-o"><input type="checkbox" data-type="${t}" ${DD.types.includes(t) ? "checked" : ""}><span>${i} ${l}</span></label>`).join("")}</div></details>`}
     <div class="ds-top">
       <div class="field"><label for="dPortion">Nom d'une part <span class="muted">(facultatif)</span></label><input type="text" id="dPortion" value="${esc(DD.portion)}" placeholder="${isProduct ? "1 pot (125 g)" : `1 part (1/${DD.serv})`}"></div>
       ${isProduct ? "" : `<div class="field"><label>Parts</label><div class="stepper"><button data-act="dd-serv" data-d="-1" aria-label="Une part de moins">−</button><span class="num">${DD.serv}</span><button data-act="dd-serv" data-d="1" aria-label="Une part de plus">+</button></div></div>`}
@@ -895,6 +902,8 @@ function renderDishEd() {
     <div class="dfoot"><button class="btn primary" data-act="dd-save">Enregistrer</button>${DD.id ? `<button class="btn ghost danger sm" data-act="dish-del" data-id="${esc(DD.id)}">Supprimer le plat</button>` : ""}</div>`;
   $("#dName").oninput = e => { DD.name = e.target.value; };
   $("#dPortion").oninput = e => { DD.portion = e.target.value; };
+  $$("#dishEd [data-type]").forEach(cb => cb.onchange = () => { DD.types = DISH_TYPES.map(([t]) => t).filter(t => t === cb.dataset.type ? cb.checked : DD.types.includes(t)); $("#tselTxt").innerHTML = typeSummary(); });
+  const ts = $("#dishEd details.tsel"); if (ts) ts.ontoggle = () => { DD.typeOpen = ts.open; };
   $$("#dishEd [data-mk]").forEach(inp => inp.oninput = () => { DD.manual[inp.dataset.mk] = Math.max(0, num(inp.value)); renderDishSum(); });
   $$("#dishEd [data-ing]").forEach(inp => inp.oninput = () => { const it = DD.ings[num(inp.dataset.ing)]; it.amount = Math.max(0, num(inp.value)) * ingFactor(it); renderDishSum(); });
   $$("#dishEd [data-unit]").forEach(sel => sel.onchange = () => {
@@ -947,7 +956,7 @@ async function dishImprove() {
 function dishRecord(src) {
   const ings = src.ings, serv = Math.max(1, src.serv), v = ings.length ? per(ingTotal(ings), serv) : src.manual;
   return { name: src.name.trim().slice(0, 120), portion: (src.portion || "").trim().slice(0, 80) || (src.ean ? "1 portion" : `1 part (1/${serv})`), serv, ings,
-    kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), fv: r1(v.fv), recipe: ings.length ? ingsForClaude(ings).slice(0, 3000) : src.recipe, photo: src.photo || undefined, type: src.type || undefined };
+    kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), fv: r1(v.fv), recipe: ings.length ? ingsForClaude(ings).slice(0, 3000) : src.recipe, photo: src.photo || undefined, types: src.types?.length ? src.types : undefined, type: undefined };
 }
 function saveDish() {
   if (!DD.name.trim()) { $("#dName").focus(); return; }
@@ -963,7 +972,7 @@ function openIngPicker() {
   openModal(sheet("Ajouter un ingrédient", `<div id="ingList" class="est"></div>`,
     `<div class="row"><input type="search" id="ingSearch" placeholder="Chercher : œufs, crème, saumon…" autocomplete="off" style="flex:3 1 180px"><button class="btn soft" data-act="scan" data-meal="ing" style="flex:0 0 auto">Code-barre</button></div>
      <div class="cats" id="ingCats"></div>`).replace('data-act="close"', 'data-act="ing-back"').replace('aria-label="Fermer">✕', 'aria-label="Retour au plat">←').replace('class="sheet"', 'class="sheet tall"'));
-  $("#ingSearch").addEventListener("input", e => { ING.q = e.target.value; renderIngList(); });
+  $("#ingSearch").addEventListener("input", e => { ING.q = e.target.value; ING.sel = null; renderIngList(); });
   renderIngList();
 }
 function openIngNew() {
@@ -997,12 +1006,32 @@ function openIngNew() {
     const bid = "b" + uid();
     S.base[bid] = { name: name.slice(0, 120), portion: "100 g", grams: 100, cat: $("#inCat").value, kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), fv: v.fv, custom: true };
     DD.ings.push({ name: name.slice(0, 80), unit: "g", amount: q, src: bid, units: [], b: { kcal: v.kcal / 100, p: v.p / 100, g: v.g / 100, l: v.l / 100, fv: v.fv / 100 } });
-    save(); showDish(); toast(name + " ajouté au plat");
+    save(); ingAdded();
   };
 }
 function ingSources() {
   const dishes = Object.entries(S.foods).filter(([id, f]) => !f.ean && id !== DD?.id).map(([id, f]) => ({ ...f, id: "mes:" + id, cat: "plats" }));
   return [...baseFoods(), ...dishes];
+}
+function renderIngQty() {
+  const it = ING.sel, el = $("#ingList"); if (!it || !el) return;
+  const gUnit = it.unit === "g";
+  el.innerHTML = `<div class="iq">
+    <button class="linkbtn" data-act="ing-qty-back">← Retour à la liste</button>
+    <b class="iq-n">${esc(it.name)}</b>
+    <span class="muted small">${gUnit ? (it.ml ? `${r0(it.b.kcal * 100 * (it.dens || 1))} kcal / 100 ml` : `${r0(it.b.kcal * 100)} kcal / 100 g`) : esc(it.portion)}</span>
+    <div class="iq-row"><input type="number" id="iqQ" value="${r1(ingQty(it))}" min="0" step="${!gUnit || it.u ? 0.5 : 5}" inputmode="decimal" aria-label="Quantité">
+      ${gUnit ? `<select class="unit" id="iqU" aria-label="Unité"><option value="g" ${!it.u && !it.ml ? "selected" : ""}>g</option><option value="ml" ${!it.u && it.ml ? "selected" : ""}>ml</option>
+        ${(it.units || []).map((u, k) => `<option value="u${k}" ${it.u && it.u.n === u.n ? "selected" : ""}>${esc(u.n)} (${fr(u.g)} g)</option>`).join("")}</select>` : `<span class="muted">× ${esc(it.portion)}</span>`}</div>
+    <div class="iq-tot num" id="iqTot"></div>
+    <button class="btn primary" data-act="ing-qty-add">Ajouter au plat</button></div>`;
+  const tot = () => { const v = ingVals(it); $("#iqTot").innerHTML = `<b>${r0(v.kcal)} kcal</b> · <span style="color:var(--prot)">${fr(v.p)} g protéines</span>${gUnit && (it.u || it.ml) ? ` <span class="muted small">(${r0(it.amount)} g)</span>` : ""}`; };
+  const q = $("#iqQ");
+  q.oninput = () => { it.amount = Math.max(0, num(q.value)) * ingFactor(it); tot(); };
+  q.onkeydown = e => { if (e.key === "Enter") $("#ingList [data-act=ing-qty-add]").click(); };
+  const u = $("#iqU");
+  if (u) u.onchange = () => { const qty = num(q.value); it.u = u.value.startsWith("u") ? it.units[num(u.value.slice(1))] : null; it.ml = u.value === "ml"; if (it.ml && !it.dens) it.dens = density(it.name); it.amount = qty * ingFactor(it); q.step = it.u ? 0.5 : 5; tot(); };
+  tot(); q.focus(); q.select();
 }
 function renderIngList() {
   const cats = [["all", "Tout"], ...CATS.filter(([c]) => c !== "recent" && c !== "mes"), ["produits", "Produits scannés"], ["plats", "Mes plats"]];
@@ -1117,7 +1146,7 @@ function renderProduct(s, meal) {
     }
     if (meal === "ing" && DD) {
       DD.ings.push({ name: name.slice(0, 80), unit: "g", amount: grams, ...(s.prepared ? { ml: true, dens: 1 } : {}),...(keptId ? { src: keptId } : {}), units: keptId ? S.base[keptId]?.units || [] : [], b: { kcal: num($("#scK").value) / 100, p: num($("#scP").value) / 100, g: num($("#scG").value) / 100, l: num($("#scL").value) / 100, fv: 0 } });
-      showDish(); return toast(name + " ajouté au plat");
+      return ingAdded();
     }
     addEntry(meal, { name, portion: grams + " g", ...v }); closeModal(); toast(name + " ajouté");
   };
@@ -1294,7 +1323,6 @@ document.addEventListener("click", e => {
       S.base[nid] = productToBase(f, gr); delete S.foods[DD.id]; DD = null; save(); renderAll();
       BS.view = "base"; renderBase(); openBase(nid); return toast("Déplacé dans les aliments de base : choisis sa catégorie");
     }
-    case "dd-type": DD.type = DD.type === b.dataset.t ? "" : b.dataset.t; return $$("#dishEd [data-act=dd-type]").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.t === DD.type)));
     case "dd-unit-cancel": DD.unitNew = null; return renderDishEd();
     case "dd-unit-ok": {
       const it = DD.ings[num(b.dataset.i)], n = $("#unN").value.trim().slice(0, 30), g = num($("#unG").value);
@@ -1309,13 +1337,15 @@ document.addEventListener("click", e => {
     case "dd-add-ing": return openIngPicker();
     case "ing-back": return showDish();
     case "ing-new": return openIngNew();
-    case "ing-cat": ING.cat = b.dataset.cat; ING.q = ""; $("#ingSearch").value = ""; return renderIngList();
-    case "ing-pick": { const f = ingSources().find(x => x.id === b.dataset.id); if (!f) return; DD.ings.push(ingFromFood(f)); showDish(); return toast(f.name + " ajouté"); }
+    case "ing-cat": ING.cat = b.dataset.cat; ING.q = ""; ING.sel = null; $("#ingSearch").value = ""; return renderIngList();
+    case "ing-pick": { const f = ingSources().find(x => x.id === b.dataset.id); if (!f) return; ING.sel = ingFromFood(f); return renderIngQty(); }
+    case "ing-qty-back": ING.sel = null; return renderIngList();
+    case "ing-qty-add": { const it = ING.sel; if (!it) return; ING.sel = null; DD.ings.push(it); return ingAdded(); }
     case "ing-ai-open": { ING.ai = true; renderIngList(); const i = $("#ingAi"); i.scrollIntoView({ block: "center" }); i.focus(); return; }
     case "ing-ai": {
       const text = $("#ingAi").value.trim(); if (!text) return $("#ingAi").focus();
       b.disabled = true; b.textContent = "Claude cherche…";
-      (async () => { try { const r = await (await AI()).estimateIngredient(S.settings.apiKey, { text }); DD.ings.push(ingFromClaude(r)); showDish(); toast(r.name + " ajouté"); } catch (e) { toast(await aiMessage(e)); b.disabled = false; b.textContent = "Ajouter"; } })();
+      (async () => { try { const r = await (await AI()).estimateIngredient(S.settings.apiKey, { text }); DD.ings.push(ingFromClaude(r)); ingAdded(); } catch (e) { toast(await aiMessage(e)); b.disabled = false; b.textContent = "Ajouter"; } })();
       return;
     }
     case "dd-ai": return dishAi("edit");
@@ -1405,6 +1435,7 @@ if (!S.settings.seededPdj) {
   S.settings.seededPdj = true; save();
 }
 if (!S.settings.dishTypes) { for (const k of ["pdj", "pdjw"]) if (S.foods[k] && !S.foods[k].type) S.foods[k].type = "pdj"; S.settings.dishTypes = true; save(); }
+if (!S.settings.dishTypesMulti) { for (const f of Object.values(S.foods)) if (f.type && !f.types) { f.types = [f.type]; delete f.type; } S.settings.dishTypesMulti = true; save(); }
 if (!S.settings.productsInBase) { // scanned products are base foods, not dishes
   for (const [id, f] of Object.entries(S.foods)) if (f.ean && !f.ings?.length && !S.base[id]) { S.base[id] = productToBase(f, num(f.grams)); delete S.foods[id]; }
   S.settings.productsInBase = true; save();
