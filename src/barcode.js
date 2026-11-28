@@ -33,7 +33,7 @@ const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
 export async function lookupBarcode(code) {
   const clean = String(code).replace(/\D/g, "");
   if (clean.length < 8) return null;
-  const url = `https://world.openfoodfacts.org/api/v2/product/${clean}.json?fields=product_name,product_name_fr,generic_name_fr,brands,nutriments,serving_quantity,quantity`;
+  const url = `https://world.openfoodfacts.org/api/v2/product/${clean}.json?fields=product_name,product_name_fr,generic_name_fr,brands,nutriments,serving_quantity,quantity,product_quantity,product_quantity_unit`;
   const res = await fetch(url, { headers: { Accept: "application/json" } });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error("off_" + res.status);
@@ -50,6 +50,12 @@ export async function lookupBarcode(code) {
   };
   const sold = read("_100g"), prep = sold ? null : read("_prepared_100g"), v = sold || prep || { kcal: 0, p: 0, g: 0, l: 0 };
   const kcal = v.kcal;
+  // whole package in g or ml: "1 L", "33 cl", "4 x 125 g" → 1000, 330, 500
+  let pack = num(p.product_quantity);
+  if (!pack) {
+    const m = String(p.quantity || "").replace(",", ".").match(/(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(kg|g|l|cl|ml)\b/i);
+    if (m) pack = (m[1] ? num(m[1]) : 1) * num(m[2]) * ({ kg: 1000, l: 1000, cl: 10 }[m[3].toLowerCase()] || 1);
+  }
   const name = [p.product_name_fr || p.product_name || p.generic_name_fr, (p.brands || "").split(",")[0].trim()].filter(Boolean).join(" · ");
   return {
     ean: clean,
@@ -59,6 +65,8 @@ export async function lookupBarcode(code) {
     complete: !!kcal && (n.proteins_100g != null || n.proteins_prepared_100g != null),
     empty: !sold && !prep,
     prepared: !!prep,
+    pack: pack > 0 && pack <= 10000 ? Math.round(pack) : 0,
+    liquid: /^(l|cl|ml)$/i.test(p.product_quantity_unit || "") || /\d\s*(l|cl|ml)\b/i.test(p.quantity || ""),
     source: "off",
   };
 }

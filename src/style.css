@@ -522,3 +522,14 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .rsite { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 10px 2px; border-top: 1px solid var(--line) }
 .rsite a { display: grid; gap: 1px; color: inherit; text-decoration: none }
 .rsite a b { color: var(--accent) }
+
+/* meal sheet: amount in g/ml and part of the package */
+.ms-amt { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--muted) }
+.ms-amt input { width: 90px; padding: 6px 8px; text-align: right; font-weight: 700; color: var(--ink) }
+.ms-fr { grid-column: 1 / -1; display: grid; gap: 4px }
+.ms-fr .chips { flex-wrap: wrap; gap: 6px }
+.chip.sm { padding: 5px 11px; font-size: .85rem }
+.ms-fr .chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent) }
+.ms-pack { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border-radius: 10px; background: var(--sunk) }
+.ms-pack input { width: 90px; padding: 6px 8px }
+.ms-e > .linkbtn { grid-column: 1 / -1; justify-self: start }
