@@ -244,10 +244,32 @@ function recentActs() {
   }
   return out;
 }
+// Favourite activities, stored in settings (so they travel with backups).
+const favs = () => S.settings.favActs || [];
+const favLabel = f => f.detail || ACTS.find(x => x.id === f.actId)?.name || f.name;
+const favKey = f => [f.actId, (f.detail || "").trim().toLowerCase(), f.min, f.intensity].join("|");
+const defIntensity = ac => ac.group ? 2 : 1; // Aquatonic classes default to "Soutenue"
+function favFromLG() { return { id: uid(), actId: LG.actId, detail: LG.detail.trim().slice(0, 80), min: LG.min, intensity: LG.intensity, kcal: r0(LG.kcal), kcalMode: LG.kcalMode, renfo: LG.renfo }; }
+function logFav(f) {
+  const ac = ACTS.find(x => x.id === f.actId) || ACTS.find(x => x.id === "autre");
+  const kcal = f.kcalMode === "auto" ? actKcal(ac.met[f.intensity ?? 1], f.min) : f.kcal;
+  ensureDay().acts.push({ id: uid(), actId: ac.id, name: ac.name, detail: f.detail || "", min: f.min, intensity: f.intensity ?? 1, kcal, kcalMode: f.kcalMode, renfo: f.renfo, type: f.renfo ? "muscle" : "cardio" });
+  saveDay(); renderAll(); toast(`${favLabel(f)} · ${f.min} min noté`);
+}
+function openFavManage() {
+  openModal(sheet("Mes favoris", `<div id="favList" class="alist"></div><p class="muted small">Pour modifier un favori, enregistre l'activité avec les bons réglages en cochant « ⭐ Favori », puis retire l'ancien ici.</p>`));
+  renderFavManage();
+}
+function renderFavManage() {
+  const el = $("#favList"); if (!el) return;
+  el.innerHTML = favs().length ? favs().map((f, i) => `<div class="arow" style="grid-template-columns:46px 1fr auto;cursor:default"><span class="mic">${actIcon(f)}</span>
+      <span class="mtx"><b>${esc(favLabel(f))}</b><span class="muted small num">${f.min} min · ${INTENSITY[f.intensity ?? 1][0].toLowerCase()}${f.renfo ? " · renfo" : ""}</span></span>
+      <span class="row" style="flex-wrap:nowrap;gap:2px"><button class="btn ghost sm" data-act="fav-up" data-i="${i}" aria-label="Monter" ${i ? "" : "disabled"}>↑</button><button class="btn ghost sm danger" data-act="fav-del" data-id="${f.id}" aria-label="Retirer">✕</button></span></div>`).join("")
+    : `<p class="muted small">Aucun favori.</p>`;
+}
 function renderMove() {
   const d = day(), tg = targets(d), s = SESSIONS[challengeIdx], goal = S.settings.moveGoal || 30;
   const mins = d.acts.reduce((a, x) => a + x.min, 0), pct = Math.min(1, mins / goal), C = 2 * Math.PI * 52;
-  const rec = recentActs();
   $("#moveToday").innerHTML = `
     <h2>Bouger aujourd'hui</h2>
     <div class="mv-top">
@@ -263,7 +285,9 @@ function renderMove() {
       </div>
     </div>
     <button class="btn primary wide" data-act="log-open">+ Enregistrer une activité</button>
-    ${rec.length ? `<div class="redo"><span class="muted small">Refaire :</span>${rec.map((a, i) => `<button class="chip" data-act="relog" data-i="${i}">${actIcon(a)} ${esc(a.detail || a.name)} · ${a.min} min</button>`).join("")}</div>` : ""}
+    <div class="favs"><div class="card-h"><b>⭐ Mes favoris</b>${favs().length ? `<button class="linkbtn" data-act="fav-manage">Gérer</button>` : ""}</div>
+      ${favs().length ? `<div class="chips">${favs().map(f => `<button class="chip fav" data-act="fav-log" data-id="${f.id}">${actIcon(f)} ${esc(favLabel(f))} · ${f.min} min</button>`).join("")}</div><span class="muted small">Un toucher l'ajoute à ta journée.</span>`
+        : `<span class="muted small">Coche « ⭐ Favori » quand tu enregistres une activité : elle apparaîtra ici pour l'ajouter en un toucher.</span>`}</div>
     ${d.acts.length ? `<div class="alist">${d.acts.map(a => `<div class="arow" data-act="act-edit" data-id="${a.id}" role="button" tabindex="0">
         <span class="mic" aria-hidden="true">${actIcon(a)}</span>
         <span class="mtx"><b>${esc(a.name)}</b>${a.detail ? `<span class="muted small">${esc(a.detail)}</span>` : ""}<span class="muted small num">${a.min} min · ${a.kcal} kcal${isRenfo(a) ? ` · <span class="tag muscle">renfo</span>` : ""}</span></span>
@@ -317,6 +341,7 @@ function openLog(existing, preset) {
   const base = existing || preset;
   LG = base ? { id: existing?.id || null, actId: base.actId && ACTS.some(x => x.id === base.actId) ? base.actId : "autre", detail: base.detail || (base.actId && ACTS.some(x => x.id === base.actId) ? "" : base.name), min: base.min, intensity: base.intensity ?? 1, kcal: base.kcal, kcalMode: existing ? (base.kcalMode || "manual") : (base.kcalMode === "auto" ? "auto" : "manual"), renfo: isRenfo(base), comment: "" }
     : { id: null, actId: "marche", detail: "", min: 30, intensity: 1, kcal: 0, kcalMode: "auto", renfo: false, comment: "" };
+  LG.aquaOpen = false; LG.fav = favs().some(f => favKey(f) === favKey(LG));
   curMinDefault = existing ? -1 : LG.min;
   if (LG.kcalMode === "auto") LG.kcal = autoKcal();
   openModal(sheet(existing ? "Modifier l'activité" : "Enregistrer une activité", `<div id="logBody" class="logbody"></div>`), () => { LG = null; });
@@ -326,8 +351,9 @@ function renderLog() {
   const el = $("#logBody"); if (!el || !LG) return;
   el.innerHTML = `
     <div class="tiles">${ACTS.filter(a => !a.group).map(a => `<button class="tile" data-act="lg-type" data-id="${a.id}" aria-pressed="${a.id === LG.actId}"><span class="ti">${a.icon}</span><span>${esc(a.name)}</span></button>`).join("")}
-      <button class="tile" data-act="lg-aqua" aria-pressed="${!!curAct().group}"><span class="ti">🏊‍♀️</span><span>Cours à l'Aquatonic</span></button></div>
-    ${curAct().group ? `<div class="aqbox">
+      <button class="tile" data-act="lg-aqua" aria-pressed="${!!curAct().group}" aria-expanded="${!!LG.aquaOpen}"><span class="ti">🏊‍♀️</span><span>${curAct().group ? `Aquatonic · <b>${esc(curAct().name)}</b>` : "Cours à l'Aquatonic"}</span><span class="tchev">${LG.aquaOpen ? "▲" : "▼"}</span></button></div>
+    ${curAct().group && !LG.aquaOpen ? `<p class="small aqsum"><b>${esc(curAct().name)}</b> · ${esc(curAct().desc)} <span class="tag ${curAct().renfo ? "muscle" : "cardio"}">${curAct().renfo ? "renfo" : "cardio"}</span> <button class="linkbtn" data-act="lg-aqua">Changer de cours</button></p>` : ""}
+    ${curAct().group && LG.aquaOpen ? `<div class="aqbox">
       <b>Quel cours ?</b>
       <span class="label">Dans l'eau</span><div class="chips">${ACTS.filter(a => a.sub === "eau").map(a => `<button class="chip" data-act="lg-type" data-id="${a.id}" aria-pressed="${a.id === LG.actId}">${a.icon} ${esc(a.name)}</button>`).join("")}</div>
       <span class="label">En salle</span><div class="chips">${ACTS.filter(a => a.sub === "salle").map(a => `<button class="chip" data-act="lg-type" data-id="${a.id}" aria-pressed="${a.id === LG.actId}">${a.icon} ${esc(a.name)}</button>`).join("")}</div>
@@ -345,11 +371,13 @@ function renderLog() {
       ${LG.comment ? `<p class="note">${esc(LG.comment)}</p>` : ""}
     </div>
     <label class="switch"><input type="checkbox" id="lgRenfo" ${LG.renfo ? "checked" : ""}><span>Compte comme renforcement musculaire</span></label>
+    <label class="switch"><input type="checkbox" id="lgFav" ${LG.fav ? "checked" : ""}><span>⭐ Favori : l'ajouter en un toucher depuis Bouger</span></label>
     <div class="actions"><button class="btn primary" data-act="lg-save">${LG.id ? "Enregistrer" : "Ajouter à ma journée"}</button>${LG.id ? `<button class="btn ghost danger" data-act="lg-del">Supprimer</button>` : ""}</div>`;
   $("#lgDetail").oninput = e => { LG.detail = e.target.value; };
   $("#lgMin").oninput = e => { LG.min = Math.max(0, r0(num(e.target.value))); $$("[data-act=lg-min]").forEach(c => c.setAttribute("aria-pressed", String(num(c.dataset.min) === LG.min))); if (LG.kcalMode === "auto") { LG.kcal = autoKcal(); $("#lgK").value = LG.kcal; } };
   $("#lgK").oninput = e => { LG.kcal = Math.max(0, r0(num(e.target.value))); if (LG.kcalMode !== "manual") { LG.kcalMode = "manual"; $("#lgKsrc").textContent = "Chiffre saisi par toi."; } };
   $("#lgRenfo").onchange = e => { LG.renfo = e.target.checked; };
+  $("#lgFav").onchange = e => { LG.fav = e.target.checked; };
 }
 function logChange(fn) { fn(); if (LG.kcalMode === "auto") LG.kcal = autoKcal(); renderLog(); }
 async function askActKcal(btn) {
@@ -367,6 +395,9 @@ function saveLog() {
   const rec = { id: LG.id || uid(), actId: LG.actId, name: ac.name, detail: LG.detail.trim().slice(0, 80), min: LG.min, intensity: LG.intensity, kcal: r0(LG.kcal), kcalMode: LG.kcalMode, renfo: LG.renfo, type: LG.renfo ? "muscle" : "cardio" };
   const dd = ensureDay(), i = dd.acts.findIndex(x => x.id === rec.id);
   if (i >= 0) dd.acts[i] = rec; else dd.acts.push(rec);
+  const k = favKey(LG), has = favs().some(f => favKey(f) === k);
+  if (LG.fav && !has) S.settings.favActs = [...favs(), favFromLG()];
+  if (!LG.fav && has) S.settings.favActs = favs().filter(f => favKey(f) !== k);
   saveDay(); closeModal(); renderAll(); toast(i >= 0 ? "Activité modifiée" : `${rec.detail || rec.name} · ${rec.min} min noté`);
 }
 
@@ -974,9 +1005,12 @@ document.addEventListener("click", e => {
     case "water": { const dd = ensureDay(); dd.water = Math.max(0, (dd.water || 0) + num(b.dataset.d)); saveDay(); return renderSum(); }
     case "log-open": return openLog(null);
     case "act-edit": { const ac = day().acts.find(x => x.id === b.dataset.id); return ac && openLog(ac); }
-    case "relog": { const src = recentActs()[num(b.dataset.i)]; if (!src) return; ensureDay().acts.push({ ...src, id: uid() }); saveDay(); renderAll(); return toast(`${src.detail || src.name} · ${src.min} min noté`); }
-    case "lg-type": return logChange(() => { const ac = ACTS.find(x => x.id === b.dataset.id); LG.actId = ac.id; LG.renfo = ac.renfo; if (LG.min === curMinDefault) LG.min = curMinDefault = ac.min; LG.comment = ""; if (LG.kcalMode === "claude") LG.kcalMode = "auto"; });
-    case "lg-aqua": return logChange(() => { if (curAct().group) return; const last = recentActs().find(a => ACTS.find(x => x.id === a.actId)?.group); const ac = ACTS.find(x => x.id === (last?.actId || "aquawork")); LG.actId = ac.id; LG.renfo = ac.renfo; if (LG.min === curMinDefault) LG.min = curMinDefault = ac.min; LG.comment = ""; if (LG.kcalMode === "claude") LG.kcalMode = "auto"; });
+    case "fav-log": { const f = favs().find(x => x.id === b.dataset.id); return f && logFav(f); }
+    case "fav-manage": return openFavManage();
+    case "fav-del": S.settings.favActs = favs().filter(x => x.id !== b.dataset.id); save(); renderFavManage(); return renderMove();
+    case "fav-up": { const i = num(b.dataset.i), a2 = [...favs()]; [a2[i - 1], a2[i]] = [a2[i], a2[i - 1]]; S.settings.favActs = a2; save(); renderFavManage(); return renderMove(); }
+    case "lg-type": return logChange(() => { const ac = ACTS.find(x => x.id === b.dataset.id); if (!LG.id && !!ac.group !== !!curAct().group) LG.intensity = defIntensity(ac); if (ac.group) LG.aquaOpen = false; LG.actId = ac.id; LG.renfo = ac.renfo; if (LG.min === curMinDefault) LG.min = curMinDefault = ac.min; LG.comment = ""; if (LG.kcalMode === "claude") LG.kcalMode = "auto"; });
+    case "lg-aqua": return logChange(() => { if (curAct().group) { LG.aquaOpen = !LG.aquaOpen; return; } LG.aquaOpen = true; if (!LG.id) LG.intensity = 2; const last = recentActs().find(a => ACTS.find(x => x.id === a.actId)?.group); const ac = ACTS.find(x => x.id === (last?.actId || "aquawork")); LG.actId = ac.id; LG.renfo = ac.renfo; if (LG.min === curMinDefault) LG.min = curMinDefault = ac.min; LG.comment = ""; if (LG.kcalMode === "claude") LG.kcalMode = "auto"; });
     case "lg-min": return logChange(() => { LG.min = num(b.dataset.min); });
     case "lg-int": return logChange(() => { LG.intensity = num(b.dataset.i); });
     case "lg-auto": return logChange(() => { LG.kcalMode = "auto"; LG.comment = ""; });

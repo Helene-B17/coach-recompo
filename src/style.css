@@ -350,3 +350,9 @@ nav.tabs button { font-size: .7rem }
 .aqbox { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--accent-soft) }
 .aqbox .chip { background: var(--surface) }
 .aqbox .chip[aria-pressed="true"] { background: var(--ink) }
+
+.favs { display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: var(--sunk) }
+.chip.fav { background: var(--surface); border-color: color-mix(in srgb, #E0A100 45%, var(--line)) }
+.tile { position: relative }
+.tile .tchev { position: absolute; top: 6px; right: 8px; font-size: .6rem; color: var(--muted) }
+.aqsum { padding: 10px 12px; border-radius: 12px; background: var(--accent-soft) }
