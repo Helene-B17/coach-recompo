@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0E7A70">
   <title>Coach Recompo</title>
+  <script>
+    // Apply the saved theme before first paint (light by default).
+    try {
+      var t = (JSON.parse(localStorage.getItem("coach-recompo-v1") || "{}").settings || {}).theme || "light";
+      if (t === "auto") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = t;
+    } catch (e) { document.documentElement.dataset.theme = "light"; }
+  </script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
@@ -105,6 +113,14 @@
         <div class="card-h"><h2>Mes plats</h2><button class="btn soft sm" id="newDish">Créer un plat</button></div>
         <p class="muted small">Tes recettes maison et les produits scannés, avec les valeurs d'une portion.</p>
         <div id="dishList" class="est"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>Apparence</h2></div>
+        <div class="chips" id="themeChips">
+          <button class="chip" data-theme-pick="light" aria-pressed="false">Clair</button>
+          <button class="chip" data-theme-pick="dark" aria-pressed="false">Sombre</button>
+          <button class="chip" data-theme-pick="auto" aria-pressed="false">Comme le téléphone</button>
+        </div>
       </div>
       <div class="card">
         <h2>Réglages des besoins</h2>

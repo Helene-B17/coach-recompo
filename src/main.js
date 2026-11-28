@@ -284,6 +284,15 @@ function renderProfile() {
   $("#keyStatus").textContent = S.settings.apiKey ? "Clé enregistrée sur ce téléphone." : "Pas encore de clé : les fonctions Claude sont désactivées.";
   $("#backupStatus").textContent = S.lastBackup ? "Dernière sauvegarde : " + fmtDate(S.lastBackup) : "Aucune sauvegarde pour l'instant.";
 }
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+function applyTheme() {
+  const pick = S.settings.theme || "light";
+  const t = pick === "auto" ? (darkQuery.matches ? "dark" : "light") : pick;
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? "#0D1615" : "#0E7A70");
+  $$("#themeChips .chip").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.themePick === pick)));
+}
+darkQuery.addEventListener("change", applyTheme);
 function fillSettings() {
   const s = S.settings, set = (id, v) => { const el = $(id); if (el && document.activeElement !== el) el.value = v ?? ""; };
   set("#sWeight", s.weight); set("#sBmr", s.bmr); set("#sFactor", s.factor); set("#sDeficit", s.deficit);
@@ -556,7 +565,7 @@ async function importData(file) {
     Object.assign(S.days, o.days || {}); Object.assign(S.foods, o.foods || {}); Object.assign(S.measures, o.measures || {});
     const key = S.settings.apiKey;
     S.settings = { ...DEFAULTS, ...S.settings, ...(o.settings || {}), apiKey: key };
-    save(); fillSettings(); renderAll(); toast("Données restaurées");
+    save(); fillSettings(); applyTheme(); renderAll(); toast("Données restaurées");
   } catch (e) { toast("Ce fichier n'est pas une sauvegarde Coach Recompo."); }
 }
 
@@ -607,10 +616,11 @@ document.addEventListener("click", e => {
     }
   }
 });
-$$("nav.tabs button").forEach(btn => btn.addEventListener("click", () => { S.tab = btn.dataset.tab; try { localStorage.setItem("coach-recompo-tab", S.tab); } catch (e) {} renderHeader(); window.scrollTo(0, 0); }));
+$$("nav.tabs button").forEach(btn => btn.addEventListener("click", () => { S.tab = btn.dataset.tab; renderHeader(); window.scrollTo(0, 0); }));
 $("#prevDay").onclick = () => { S.date = addDays(S.date, -1); renderAll(); };
 $("#nextDay").onclick = () => { if (S.date < TODAY()) { S.date = addDays(S.date, 1); renderAll(); } };
 $("#dateLabel").onclick = () => { S.date = TODAY(); renderAll(); };
+$("#themeChips").addEventListener("click", e => { const c = e.target.closest("[data-theme-pick]"); if (c) { S.settings.theme = c.dataset.themePick; save(); applyTheme(); } });
 $("#sessFilter").addEventListener("click", e => { const c = e.target.closest(".chip"); if (c) { S.sessFilter = c.dataset.f; renderMove(); } });
 $("#estimateBtn").onclick = estimate;
 $("#suggestBtn").onclick = suggest;
@@ -645,8 +655,8 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && S.
 
 /* ---------- boot ---------- */
 load();
-try { const t = localStorage.getItem("coach-recompo-tab"); if (["jour", "bouger", "semaine", "profil"].includes(t)) S.tab = t; } catch (e) {}
-if (!S.settings.inbody) S.tab = "profil";
+applyTheme();
+S.tab = "jour"; // always open on Assiette; a banner points to Profil while it is empty
 S.wasToday = true;
 $("#mealSel").value = defaultMeal();
 $("#mDate").value = TODAY();

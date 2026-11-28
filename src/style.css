@@ -9,10 +9,11 @@
   --r: 14px; --nav-h: 64px;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) { :root {
+/* Dark palette: applied when the user picks "Sombre", or "Auto" on a phone in dark mode (set by JS). */
+:root[data-theme="dark"] {
   --bg: #0D1615; --surface: #15211F; --sunk: #1B2A27; --ink: #E2EEEB; --muted: #91A9A4; --line: #263C38;
   --accent: #3FC0B3; --accent-ink: #062320; --accent-soft: #173A36;
-  --prot: #C590E6; --carb: #F0B44A; --fat: #F08DAE; --ok: #5CC98A; --warn: #F0A050; color-scheme: dark } }
+  --prot: #C590E6; --carb: #F0B44A; --fat: #F08DAE; --ok: #5CC98A; --warn: #F0A050; color-scheme: dark }
 
 * { box-sizing: border-box }
 html, body { margin: 0 }
