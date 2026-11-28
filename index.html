@@ -93,13 +93,15 @@
       <div class="seg two" id="platsView"><button data-pv="base" aria-pressed="false"><b>Aliments de base</b></button><button data-pv="mine" aria-pressed="true"><b>Mes plats</b></button><button data-pv="rec" aria-pressed="false"><b>Recettes</b></button></div>
       <div class="card" id="recCard" hidden></div>
       <div class="card" id="baseCard" hidden>
-        <div class="card-h"><h2>Aliments de base<button class="help-q" data-act="help" data-h="base" aria-label="Explication">?</button></h2><button class="btn primary sm" data-act="base-new">+ Ajouter un aliment</button></div>
+        <div class="card-h"><h2>Aliments de base<button class="help-q" data-act="help" data-h="base" aria-label="Explication">?</button></h2></div>
+        <div class="pl-act"><button class="btn primary pl-main" data-act="base-new"><span aria-hidden="true">＋</span> Ajouter un aliment</button></div>
         <div class="row"><input type="search" id="baseSearch" placeholder="Chercher un aliment…" autocomplete="off" style="flex:2 1 160px">
           <select id="baseCat" aria-label="Catégorie" style="flex:1 1 120px"></select></div>
         <div id="baseList" class="dlist"></div>
       </div>
       <div class="card" id="mineCard">
-        <div class="card-h"><h2>Mes plats<button class="help-q" data-act="help" data-h="dishes" aria-label="Explication">?</button></h2><span class="row" style="gap:6px;flex:0 0 auto"><button class="btn sm" data-act="imp-open">📥 Importer</button><button class="btn primary sm" id="newDish">+ Créer</button></span></div>
+        <div class="card-h"><h2>Mes plats<button class="help-q" data-act="help" data-h="dishes" aria-label="Explication">?</button></h2></div>
+        <div class="pl-act"><button class="btn primary pl-main" id="newDish"><span aria-hidden="true">＋</span> Créer un plat</button><button class="btn pl-side" data-act="imp-open">📥 Importer</button></div>
         <div class="row"><input type="search" id="dishSearch" placeholder="Chercher un plat…" autocomplete="off" style="flex:2 1 160px">
           <select id="dishSort" aria-label="Trier" style="flex:1 1 120px"><option value="used">Plus utilisés</option><option value="az">A → Z</option><option value="prot">Protéinés</option></select></div>
         <div class="chips" id="dishFilter"></div>

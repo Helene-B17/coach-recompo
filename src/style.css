@@ -632,3 +632,10 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .bk-r { display: flex; align-items: center; gap: 2px }
 .bk-r .btn { flex: 0 1 auto }
 .helppop ul { margin: 6px 0; padding-left: 18px; display: grid; gap: 4px }
+
+/* Plats: same big action row in "Aliments de base" and "Mes plats" */
+.pl-act { display: flex; gap: 8px; margin: 2px 0 12px }
+.pl-act .btn { min-height: 48px; border-radius: 12px; font-size: 1rem; font-weight: 700 }
+.pl-act .pl-main { flex: 1 1 auto }
+.pl-act .pl-main span { font-size: 1.15rem; line-height: 1 }
+.pl-act .pl-side { flex: 0 0 auto; padding-inline: 16px }
