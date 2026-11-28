@@ -592,3 +592,16 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .pk-own { display: flex; align-items: center; gap: 6px }
 .pk-own input { width: 90px; padding: 6px 8px }
 .pk-add { grid-column: 1 / -1; justify-self: start; border: 1px dashed var(--line); background: none; border-radius: 99px; padding: 6px 12px; font-size: .82rem; font-weight: 600; color: var(--accent) }
+
+/* protein ideas: moments, hide, add */
+.idea-m { margin: 2px 0 10px }
+.idea { padding: 0; position: relative; display: block }
+.idea-add { display: grid; gap: 4px; width: 100%; padding: 10px 34px 10px 12px; border: 0; background: none; text-align: left; color: inherit; cursor: pointer; border-radius: 12px }
+.idea-x { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; border: 0; background: none; color: var(--muted); border-radius: 99px; font-size: .85rem; cursor: pointer }
+.idea-x:active { background: var(--sunk); color: var(--danger) }
+.idea-mine { font-size: .68rem; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); border-radius: 99px; padding: 0 6px; vertical-align: 1px }
+.idea-tools { gap: 8px; margin-top: 10px }
+.idea-foot { margin: 8px 0 0 }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer }
+.idea-form { display: grid; gap: 10px; margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--sunk) }
+.idea-form .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }

@@ -184,7 +184,7 @@ const HELP = {
     : "Décoché : ton objectif reste le même que tu bouges ou non. Le sport creuse ton déficit au lieu de t'autoriser à manger plus.",
   key: "Sert à « Raconte ton repas », à la lecture d'étiquettes, aux recettes importées et aux idées de repas. Crée une clé sur console.anthropic.com (rubrique API Keys) et colle-la ici. Elle reste sur ce téléphone et n'est jamais incluse dans les sauvegardes.",
   backup: "Tes données restent sur ce téléphone. Fais une sauvegarde de temps en temps : elle te permet de tout récupérer si tu changes de téléphone ou vides Chrome.",
-  ideas: () => `Des aliments riches en protéines pour combler ce qu'il te manque aujourd'hui. Un toucher ajoute l'idée au ${esc(mealLabel(defaultMeal()).toLowerCase())}.`,
+  ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Elles changent chaque jour, et 🔄 en propose d'autres.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (tu peux tout réafficher en bas). <b>＋ Ajouter une idée</b> crée les tiennes.`,
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>, même courts. Un jour se coche tout seul dès que tu enregistres une activité marquée « renfo » : une mini-séance « muscle », des haltères, du pilates, ou un cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). La marche et le vélo comptent dans tes minutes mais pas ici.`,
   hist: "Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail.",
   inbody: "Recopie ton dernier bilan InBody. Le poids et le métabolisme de base servent à calculer tes besoins.",
@@ -192,7 +192,7 @@ const HELP = {
   baseai: "Écris l'aliment et la portion (« 1 pot de skyr Siggi's 140 g », « 100 g de pois chiches cuits »), Claude donne les valeurs.",
   imp: "Claude garde ton repas mais propose 1 à 3 astuces pour ajouter des protéines « invisibles ».",
   fv: `<p><b>1 portion = 80 à 100 g</b>, soit à peu près la taille d'un poing : une pomme, 2 clémentines, une poignée de fruits rouges, un bol de soupe (½ à 2 portions selon la taille), une assiette de crudités, une demi-assiette de légumes cuits.</p>
-    <p><b>Ça compte</b> : frais, surgelés ou en conserve, crus ou cuits, en soupe, en compote sans sucre ajouté. Un verre de jus 100 % pur jus compte pour une seule portion par jour au maximum.</p>
+    <p><b>Ça compte</b> : frais, surgelés ou en conserve, crus ou cuits, en soupe, en compote sans sucre ajouté. Les <b>graines</b> (courge, chia, lin, tournesol, sésame) aussi : une poignée de 30 g = 1 portion, une cuillère à soupe = ½. Un verre de jus 100 % pur jus compte pour une seule portion par jour au maximum.</p>
     <p><b>Ça ne compte pas</b> : les pommes de terre (ce sont des féculents) et les légumes secs comme les lentilles ou les pois chiches (excellents pour les protéines, mais comptés à part).</p>
     <p>Touche les fruits pour voir ce qui a été compté aujourd'hui. Repère du PNNS (mangerbouger.fr).</p>`,
 };
@@ -232,17 +232,63 @@ function renderFv() {
 }
 
 /* ---------- render: protein ideas (bottom of the page) ---------- */
+// Ideas fitted to what is missing today: protein gap, calories left, chosen moment. Rotates daily; 🔄 reshuffles.
+const IDEA_MOM = { pdj: "m", dej: "r", diner: "r", gouter: "g" };
+const IDEA_CAP = { m: 30, r: 40, g: 22 };
+const IDX = { meal: null, spin: 0, form: false, msg: "" };
+const ideaAll = () => [...(S.settings.ideasMine || []).map(x => ({ ...x, mine: true })), ...IDEAS];
+function seeded(str) { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
+function pickIdeas(meal, gap, kLeft) {
+  const mom = IDEA_MOM[meal], hide = new Set(S.settings.ideasHide || []), eaten = new Set(day().entries.map(e => e.name.toLowerCase()));
+  const target = Math.max(6, Math.min(gap, IDEA_CAP[mom])), room = Math.max(kLeft, 150) + 80;
+  const c = ideaAll().filter(x => !hide.has(x.id) && (x.m || "mrg").includes(mom) && !eaten.has(x.n.toLowerCase()))
+    .map(x => ({ x, s: Math.abs(Math.min(x.p, gap + 5) - target) / target + (x.kcal > room ? 0.8 : 0) + (x.mine ? -0.15 : 0) }))
+    .sort((a, b) => a.s - b.s);
+  // a pool of the best fits, then a daily shuffle so it stays varied
+  const pool = c.slice(0, Math.max(10, c.filter(y => y.s < 0.45).length)), rnd = seeded(`${S.date}|${meal}|${IDX.spin}`);
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  // your own ideas first (up to 2), when they fit
+  const mineP = pool.filter(y => y.x.mine).slice(0, 2), rest = pool.filter(y => !mineP.includes(y));
+  return [...mineP, ...rest].slice(0, 4).map(y => y.x).sort((a, b) => b.p - a.p);
+}
 function renderIdeas() {
   const d = day(), t = totals(d), tg = targets(d), gap = r0(tg.p - t.p), card = $("#ideas");
-  if (gap <= 5) { card.innerHTML = `<h2>Idées protéinées</h2><p class="muted small">Protéines atteintes aujourd'hui (${r0(t.p)} g). Bravo !</p>`; return; }
-  const eaten = new Set(d.entries.map(e => e.name)), target = Math.min(gap, 25);
-  const list = IDEAS.map(([id, tip]) => ({ f: baseFoods().find(x => x.id === id), tip })).filter(x => x.f && !eaten.has(x.f.name))
-    .sort((a, b) => Math.abs(a.f.p - target) - Math.abs(b.f.p - target)).slice(0, 4);
-  const meal = defaultMeal();
-  card.innerHTML = `
-    <div class="card-h"><h2>Idées protéinées${helpQ("ideas")}</h2><span class="small num" style="color:var(--prot);font-weight:700">il manque ${gap} g</span></div>
-    <div class="ideas">${list.map(x => `<button class="idea" data-act="idea" data-id="${x.f.id}" data-meal="${meal}"><span><b>${esc(x.f.name)}</b> <span class="muted small">${esc(x.f.portion)}</span></span><span class="p num">+${x.f.p} g protéines · ${x.f.kcal} kcal</span><span class="muted small">${esc(x.tip)}</span></button>`).join("")}</div>`;
+  const meal = IDX.meal || defaultMeal(), kLeft = r0(tg.kcal - t.kcal), hidden = (S.settings.ideasHide || []).length, mine = (S.settings.ideasMine || []).length;
+  const head = `<div class="card-h"><h2>Idées protéinées${helpQ("ideas")}</h2>${gap > 5 ? `<span class="small num" style="color:var(--prot);font-weight:700">il manque ${gap} g</span>` : ""}</div>`;
+  const moments = `<div class="chips idea-m" role="group" aria-label="Pour quel repas">${MEALS.map(([k, l]) => `<button class="chip sm" data-act="idea-meal" data-m="${k}" aria-pressed="${k === meal}">${esc(l)}</button>`).join("")}</div>`;
+  const list = gap > 5 ? pickIdeas(meal, gap, kLeft) : [];
+  card.innerHTML = head + (gap > 5 ? moments + `<div class="ideas">${list.map(x => `<div class="idea">
+      <button class="idea-add" data-act="idea" data-id="${esc(x.id)}" data-meal="${meal}" aria-label="Ajouter ${esc(x.n)} au ${esc(mealLabel(meal).toLowerCase())}"><span><b>${esc(x.n)}</b>${x.mine ? ` <span class="idea-mine">à moi</span>` : ""}</span><span class="muted small">${esc(x.q)}</span><span class="p num">+${fr(r1(x.p))} g protéines · ${r0(x.kcal)} kcal${x.fv ? ` · <span style="color:var(--ok)">${fr(r1(x.fv))} 🥦</span>` : ""}</span>${x.tip ? `<span class="muted small">${esc(x.tip)}</span>` : ""}</button>
+      <button class="idea-x" data-act="idea-hide" data-id="${esc(x.id)}" aria-label="Ne plus proposer ${esc(x.n)}">✕</button></div>`).join("") || `<p class="muted small">Plus d'idée pour ce moment : réaffiche celles que tu as retirées ou ajoute les tiennes.</p>`}</div>`
+      : `<p class="muted small">Protéines atteintes aujourd'hui (${r0(t.p)} g). Bravo !</p>`)
+    + `<div class="row idea-tools">${gap > 5 ? `<button class="btn sm" data-act="idea-spin">🔄 Autres idées</button>` : ""}<button class="btn sm" data-act="idea-form">${IDX.form ? "Fermer" : "＋ Ajouter une idée"}</button></div>`
+    + (IDX.form ? ideaForm() : "")
+    + (hidden || mine ? `<p class="muted small idea-foot">${mine ? `${mine} idée${mine > 1 ? "s" : ""} à toi` : ""}${mine && hidden ? " · " : ""}${hidden ? `${hidden} retirée${hidden > 1 ? "s" : ""} <button class="linkbtn" data-act="idea-unhide">Tout réafficher</button>` : ""}</p>` : "")
+    + (IDX.msg ? `<p class="note">${esc(IDX.msg)}</p>` : "");
 }
+function ideaForm() {
+  const opts = [...Object.values(S.foods).filter(f => !f.ean), ...baseFoods()].map(f => `<option value="${esc(f.name)}"></option>`).join("");
+  return `<div class="idea-form">
+    <div class="field"><label for="idN">Nom</label><input type="text" id="idN" list="idNl" maxlength="80" placeholder="Ex. Skyr, kiwi et graines de chia" autocomplete="off"><datalist id="idNl">${opts}</datalist></div>
+    <div class="field"><label for="idQ">Quantité</label><input type="text" id="idQ" maxlength="80" placeholder="Ex. 150 g + 1 kiwi"></div>
+    <div class="field"><label for="idT">Astuce (facultatif)</label><input type="text" id="idT" maxlength="120" placeholder="Ex. Prêt en 2 minutes"></div>
+    <div class="grid2">
+      <div class="field"><label for="idP">Protéines (g)</label><input type="number" id="idP" step="0.1" min="0" inputmode="decimal"></div>
+      <div class="field"><label for="idK">Calories</label><input type="number" id="idK" step="1" min="0" inputmode="decimal"></div>
+      <div class="field"><label for="idG">Glucides (g)</label><input type="number" id="idG" step="0.1" min="0" inputmode="decimal"></div>
+      <div class="field"><label for="idL">Lipides (g)</label><input type="number" id="idL" step="0.1" min="0" inputmode="decimal"></div>
+    </div>
+    <div class="field"><span class="label">Plutôt pour</span><div class="chips" role="group" aria-label="Moments">${[["m", "Petit-déj"], ["r", "Repas"], ["g", "En-cas"]].map(([k, l]) => `<button class="chip sm" data-act="idea-fm" data-k="${k}" aria-pressed="true">${l}</button>`).join("")}</div></div>
+    <p class="muted small">Tape le nom d'un de tes plats ou aliments pour remplir les valeurs.</p>
+    <button class="btn primary" data-act="idea-save">Enregistrer l'idée</button></div>`;
+}
+function ideaFill() {
+  const n = $("#idN")?.value.trim().toLowerCase(); if (!n) return;
+  const f = [...Object.values(S.foods), ...baseFoods()].find(x => x.name.toLowerCase() === n); if (!f) return;
+  $("#idQ").value = f.portion || ""; $("#idP").value = r1(f.p); $("#idK").value = r0(f.kcal); $("#idG").value = r1(f.g); $("#idL").value = r1(f.l);
+  $("#idN").dataset.fv = f.fv || 0;
+}
+document.addEventListener("change", e => { if (e.target.id === "idN") ideaFill(); });
 
 /* ---------- render: meals (compact rows; tap a row for details) ---------- */
 const MEAL_ICON = { pdj: "☕", dej: "🥗", gouter: "🍎", diner: "🍲" };
@@ -1523,7 +1569,27 @@ document.addEventListener("click", e => {
       return toast(`${f.name} ajouté · ${P.g0 ? r0(P.amt) + (P.ml ? " ml" : " g") : "×" + fr(P.amt)}`);
     }
     case "new-dish-from-add": return openDish(null, addState.q.trim());
-    case "quick": case "idea": { const f = a === "quick" ? S.foods[b.dataset.id] : baseFoods().find(x => x.id === b.dataset.id); if (f) { addEntry(b.dataset.meal, f); toast(f.name + " ajouté"); } return; }
+    case "quick": { const f = S.foods[b.dataset.id]; if (f) { addEntry(b.dataset.meal, f); toast(f.name + " ajouté"); } return; }
+    case "idea": { const x = ideaAll().find(y => y.id === b.dataset.id); if (x) { addEntry(b.dataset.meal, { name: x.n, portion: x.q, kcal: x.kcal, p: x.p, g: x.g, l: x.l, fv: x.fv || 0 }); toast(x.n + " ajouté au " + mealLabel(b.dataset.meal).toLowerCase()); } return; }
+    case "idea-meal": IDX.meal = b.dataset.m; IDX.spin = 0; return renderIdeas();
+    case "idea-spin": IDX.spin++; return renderIdeas();
+    case "idea-hide": {
+      const id = b.dataset.id, mineL = S.settings.ideasMine || [];
+      if (mineL.some(x => x.id === id)) { S.settings.ideasMine = mineL.filter(x => x.id !== id); IDX.msg = "Ton idée est supprimée."; }
+      else { S.settings.ideasHide = [...new Set([...(S.settings.ideasHide || []), id])]; IDX.msg = ""; }
+      save(); return renderIdeas();
+    }
+    case "idea-unhide": S.settings.ideasHide = []; IDX.msg = ""; save(); return renderIdeas();
+    case "idea-form": IDX.form = !IDX.form; IDX.msg = ""; renderIdeas(); if (IDX.form) $("#idN")?.focus(); return;
+    case "idea-fm": b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true"); return;
+    case "idea-save": {
+      const n = $("#idN").value.trim(), p = num($("#idP").value), k = num($("#idK").value);
+      const m = $$(".idea-form [data-act=idea-fm][aria-pressed=true]").map(x => x.dataset.k).join("");
+      if (!n || !(p > 0) || !(k > 0)) return toast("Il faut au moins un nom, les protéines et les calories.");
+      if (!m) return toast("Choisis au moins un moment.");
+      S.settings.ideasMine = [{ id: "u" + uid(), n: n.slice(0, 80), q: $("#idQ").value.trim().slice(0, 80) || "1 portion", tip: $("#idT").value.trim().slice(0, 120), kcal: r0(k), p: r1(p), g: r1(num($("#idG").value)), l: r1(num($("#idL").value)), fv: r1(num($("#idN").dataset.fv)), m }, ...(S.settings.ideasMine || [])].slice(0, 200);
+      IDX.form = false; IDX.msg = "Idée ajoutée : elle sera proposée quand elle colle à ce qu'il te manque."; save(); return renderIdeas();
+    }
     case "copy-y": { const y = S.days[addDays(S.date, -1)]; y.entries.filter(x => x.meal === b.dataset.meal).forEach(x => addEntry(x.meal, x, x.qty)); return toast("Repas d'hier recopié"); }
     case "qty": {
       const dd = ensureDay(), en = dd.entries.find(x => x.id === b.dataset.id); if (!en) return;
@@ -1720,6 +1786,23 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && S.
 
 /* ---------- boot ---------- */
 load();
+// Seeds now count as fruit/veg (30 g = 1 portion): update what was saved before.
+if (!S.settings.seedFv) {
+  const SEEDS = /^(graines?|sésame|chia\b|lin\b)/i, PER_G = 0.033, fixed = new Map();
+  for (const [id, o] of Object.entries(S.base)) if (SEEDS.test(o.name || "") && !(o.fv > 0) && o.grams > 0) o.fv = r1(o.grams * PER_G);
+  for (const f of Object.values(S.foods)) {
+    if (!f.ings?.length) continue;
+    let ch = false;
+    for (const it of f.ings) if (SEEDS.test(it.name) && !(it.b?.fv > 0)) { it.b.fv = it.unit === "x" ? 0.5 : PER_G; ch = true; }
+    if (ch) { f.fv = r1(ingTotal(f.ings).fv / Math.max(1, num(f.serv, 1))); fixed.set(f.name.toLowerCase(), f.fv); }
+  }
+  for (const dd of Object.values(S.days)) for (const e of dd.entries || []) {
+    const nm = String(e.name).toLowerCase();
+    if (fixed.has(nm) && fixed.get(nm) > (e.fv || 0)) e.fv = fixed.get(nm);
+    else if (SEEDS.test(e.name) && !(e.fv > 0)) { const a = entryAmount(e); e.fv = r1(a ? a.g0 * PER_G : 0.5); }
+  }
+  S.settings.seedFv = true; save();
+}
 if (!S.settings.seededPdj) {
   for (const [id, f] of Object.entries(STARTER_DISHES)) if (!S.foods[id]) S.foods[id] = { ...f };
   S.settings.seededPdj = true; save();
