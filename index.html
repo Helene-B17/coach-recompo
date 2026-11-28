@@ -34,6 +34,7 @@
     <!-- ASSIETTE -->
     <section class="panel" id="tab-jour">
       <div class="card banner" id="backupBanner" hidden></div>
+      <div class="card recap" id="weekRecap" hidden></div>
       <div class="card" id="sum"></div>
       <div class="card meals" id="meals"></div>
       <div class="card" id="water"></div>
@@ -111,13 +112,14 @@
 
     <!-- HISTORIQUE -->
     <section class="panel" id="tab-semaine" hidden>
-      <div class="seg two" id="histMode"><button data-hm="week" aria-pressed="true"><b>Semaine</b></button><button data-hm="month" aria-pressed="false"><b>Mois</b></button></div>
+      <div class="seg two three" id="histMode"><button data-hm="week" aria-pressed="true"><b>Semaine</b></button><button data-hm="month" aria-pressed="false"><b>Mois</b></button><button data-hm="quarter" aria-pressed="false"><b>3 mois</b></button></div>
       <div class="card" id="histCal"></div>
       <div class="card" id="histGoals"></div>
+      <div class="card" id="histBadges"></div>
       <div class="card" id="histAvg"></div>
-      <div class="card"><div class="card-h"><h2>Calories</h2><span class="legend"><span><b style="background:var(--accent)"></b>mangé</span><span><b style="background:var(--ink)"></b>objectif</span></span></div><div class="chart" id="chartKcal"></div></div>
-      <div class="card"><div class="card-h"><h2>Protéines</h2><span class="legend"><span><b style="background:var(--prot)"></b>mangé</span><span><b style="background:var(--ink)"></b>objectif</span></span></div><div class="chart" id="chartProt"></div></div>
-      <div class="card"><div class="card-h"><h2>Activité</h2><span class="legend"><span><b style="background:var(--move)"></b>cardio</span><span><b style="background:var(--danger)"></b>renfo</span></span></div><div class="chart" id="chartMove"></div></div>
+      <div class="card"><div class="card-h"><h2>Calories</h2><span class="legend"><span><b style="background:var(--accent)"></b>mangé</span><span><b style="background:var(--ink)"></b>objectif</span></span></div><p class="muted small qnote" hidden>Moyenne par jour noté, semaine par semaine</p><div class="chart" id="chartKcal"></div></div>
+      <div class="card"><div class="card-h"><h2>Protéines</h2><span class="legend"><span><b style="background:var(--prot)"></b>mangé</span><span><b style="background:var(--ink)"></b>objectif</span></span></div><p class="muted small qnote" hidden>Moyenne par jour noté, semaine par semaine</p><div class="chart" id="chartProt"></div></div>
+      <div class="card"><div class="card-h"><h2>Activité</h2><span class="legend"><span><b style="background:var(--move)"></b>cardio</span><span><b style="background:var(--danger)"></b>renfo</span></span></div><p class="muted small qnote" hidden>Total de minutes, semaine par semaine</p><div class="chart" id="chartMove"></div></div>
     </section>
 
     <!-- PROFIL -->
@@ -131,6 +133,7 @@
           <div class="field"><label for="mPoids">Poids (kg)</label><input type="number" id="mPoids" step="0.1" inputmode="decimal"></div>
           <div class="field"><label for="mTgc">Masse grasse (%)</label><input type="number" id="mTgc" step="0.1" inputmode="decimal"></div>
           <div class="field"><label for="mMms">Muscle MMS (kg)</label><input type="number" id="mMms" step="0.1" inputmode="decimal"></div>
+          <div class="field"><label for="mTaille">Tour de taille (cm)</label><input type="number" id="mTaille" step="0.5" inputmode="decimal"></div>
         </div>
         <div><button class="btn primary sm" id="addMeasure">Ajouter la mesure</button></div>
         <div class="tablewrap" id="measures"></div>

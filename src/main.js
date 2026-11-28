@@ -54,10 +54,55 @@ function load() {
     try { if (raw) localStorage.setItem(LS_KEY + ".illisible-" + Date.now(), raw); } catch {}
   }
 }
+
+/* ---------- dish photos live in IndexedDB (much more room than localStorage) ----------
+   A dish keeps "idb:<id>" in its photo field; the pictures are loaded in memory at start.
+   A new photo stays in localStorage until IndexedDB has really stored it, so nothing is lost. */
+const PHOTOS = new Map(), PH_BUSY = new Set();
+let phDbP = null;
+function phDb() {
+  if (!phDbP) phDbP = new Promise((res, rej) => {
+    if (!("indexedDB" in self)) return rej(new Error("no idb"));
+    const r = indexedDB.open("coach-recompo-photos", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("p");
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }).catch(e => { phDbP = null; throw e; });
+  return phDbP;
+}
+const phTx = async (mode, fn) => { const db = await phDb(); return new Promise((res, rej) => { const tx = db.transaction("p", mode), st = tx.objectStore("p"), out = fn(st); tx.oncomplete = () => res(out.result); tx.onerror = tx.onabort = () => rej(tx.error); }); };
+const ph = v => typeof v === "string" && v.startsWith("idb:") ? PHOTOS.get(v.slice(4)) || "" : v || "";
+// move new data-URL photos out of localStorage once IndexedDB has them
+function stashPhotos() {
+  for (const f of Object.values(S.foods)) {
+    const data = f.photo;
+    if (typeof data !== "string" || !data.startsWith("data:image/") || PH_BUSY.has(data)) continue;
+    PH_BUSY.add(data);
+    const id = uid();
+    phTx("readwrite", st => st.put(data, id)).then(() => {
+      PHOTOS.set(id, data);
+      for (const g of Object.values(S.foods)) if (g.photo === data) g.photo = "idb:" + id;
+      save();
+    }).catch(() => {}).finally(() => PH_BUSY.delete(data));
+  }
+}
+async function loadPhotos() {
+  try {
+    const [keys, vals] = await Promise.all([phTx("readonly", st => st.getAllKeys()), phTx("readonly", st => st.getAll())]);
+    keys.forEach((k, i) => PHOTOS.set(k, vals[i]));
+    // pictures of deleted dishes are removed
+    const used = new Set(Object.values(S.foods).map(f => String(f.photo || "")).filter(p => p.startsWith("idb:")).map(p => p.slice(4)));
+    const orphans = keys.filter(k => !used.has(k));
+    if (orphans.length) await phTx("readwrite", st => { orphans.forEach(k => st.delete(k)); return {}; });
+    orphans.forEach(k => PHOTOS.delete(k));
+  } catch {}
+}
+// photos written out in full, for export files
+const foodsWithPhotos = () => Object.fromEntries(Object.entries(S.foods).map(([id, f]) => [id, f.photo ? { ...f, photo: ph(f.photo) || undefined } : f]));
 let saveT, savePending = false;
 function writeNow() {
   clearTimeout(saveT); savePending = false;
   if (S.loadFailed) return;
+  stashPhotos();
   try {
     localStorage.setItem(LS_KEY, JSON.stringify({ days: S.days, foods: S.foods, measures: S.measures, base: S.base, settings: S.settings, lastBackup: S.lastBackup }));
     if (S.saveFailed) { S.saveFailed = false; renderBanner(); }
@@ -65,7 +110,10 @@ function writeNow() {
     if (!S.saveFailed) { S.saveFailed = true; renderBanner(); }
   }
 }
+let celeQ = false;
 function save() {
+  // after any change, check for goals reached / new badges (once, after the current action)
+  if (!celeQ) { celeQ = true; setTimeout(() => { celeQ = false; celebrate(); }, 0); }
   clearTimeout(saveT); savePending = true;
   saveT = setTimeout(writeNow, 150);
   askPersist();
@@ -110,6 +158,25 @@ function baseFoods(withHidden = false) {
 function allFoods() {
   const mine = Object.entries(S.foods).map(([id, f]) => ({ ...f, id: "mes:" + id, cat: "mes" }));
   return [...mine, ...baseFoods().filter(f => !S.foods[f.id])];
+}
+// What you usually have at this meal: last 6 weeks, more weight to recent days. Not what's already in it today.
+function habitFoods(meal) {
+  const today = TODAY(), from = addDays(today, -45), score = new Map(), last = new Map();
+  for (const k of Object.keys(S.days).sort()) {
+    if (k < from) continue;
+    const w = 1 - (dateOf(today) - dateOf(k)) / 864e5 / 60;
+    for (const e of S.days[k].entries || []) {
+      if (e.meal !== meal) continue;
+      const key = e.name.toLowerCase();
+      const cur = score.get(key) || { s: 0, n: 0 }; cur.s += w; cur.n++; score.set(key, cur); last.set(key, e);
+    }
+  }
+  const now = new Set(day(today).entries.filter(e => e.meal === meal).map(e => e.name.toLowerCase()));
+  return [...score.entries()].filter(([k, v]) => v.n >= 2 && !now.has(k)).sort((a, b) => b[1].s - a[1].s).slice(0, 15).map(([key, v]) => {
+    const e = last.get(key), a = entryAmount(e);
+    return { id: "rec:" + key, name: e.name, portion: e.portion, kcal: e.kcal, p: e.p, g: e.g, l: e.l, fv: e.fv || 0, cat: "hab", times: v.n,
+      ...(a ? { grams: a.g0, ml: a.ml, ...(e.unitSet ? { unitSet: true } : {}) } : {}), ...(e.pack ? { pack: e.pack } : {}) };
+  });
 }
 function recentFoods() {
   const seen = new Set(), out = [];
@@ -344,7 +411,7 @@ const MEAL_SHARE = { pdj: 0.25, dej: 0.35, gouter: 0.10, diner: 0.30 };
 const mealSub = (d, m) => d.entries.filter(e => e.meal === m).reduce((a, e) => ({ k: a.k + e.kcal * e.qty, p: a.p + e.p * e.qty, g: a.g + e.g * e.qty, l: a.l + e.l * e.qty }), { k: 0, p: 0, g: 0, l: 0 });
 function renderMeals() {
   const d = day(), tg = targets(d);
-  const photos = new Map(Object.values(S.foods).filter(f => f.photo).map(f => [f.name.toLowerCase(), f.photo]));
+  const photos = new Map(Object.values(S.foods).filter(f => ph(f.photo)).map(f => [f.name.toLowerCase(), ph(f.photo)]));
   $("#meals").innerHTML = `<h2>Repas</h2>` + MEALS.map(([m, label]) => {
     const es = d.entries.filter(e => e.meal === m), sub = mealSub(d, m);
     // the photo of the most caloric dish of this meal, if it has one
@@ -714,14 +781,11 @@ const H = { mode: "week", anchor: null };
 function periodKeys(anchor) {
   const a = anchor || H.anchor || TODAY();
   if (H.mode === "week") return weekKeys(a);
+  if (H.mode === "quarter") { const end = weekKeys(a)[6]; return Array.from({ length: 91 }, (_, i) => addDays(end, i - 90)); }
   const d = dateOf(a), first = new Date(d.getFullYear(), d.getMonth(), 1), n = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
   return Array.from({ length: n }, (_, i) => keyOf(new Date(first.getFullYear(), first.getMonth(), i + 1)));
 }
-function shiftPeriod(dir) {
-  const a = dateOf(H.anchor || TODAY());
-  if (H.mode === "week") a.setDate(a.getDate() + 7 * dir); else { a.setDate(1); a.setMonth(a.getMonth() + dir); }
-  H.anchor = keyOf(a); renderWeek();
-}
+function shiftPeriod(dir) { H.anchor = shiftKey(dir); renderWeek(); }
 function streak() {
   let k = TODAY(), n = 0;
   if (!day(k).entries.length) k = addDays(k, -1);
@@ -739,15 +803,15 @@ function periodScore(sts, today) {
   const of = days.length * goals + bonus, ok = per.k + per.p + per.m + per.fv + bonus;
   return { n: days.length + (bonus ? 1 : 0), past: days.length, of, ok, pct: of ? ok / of * 100 : 0, per };
 }
-const shiftKey = dir => { const a = dateOf(H.anchor || TODAY()); if (H.mode === "week") a.setDate(a.getDate() + 7 * dir); else { a.setDate(1); a.setMonth(a.getMonth() + dir); } return keyOf(a); };
+const shiftKey = dir => { const a = dateOf(H.anchor || TODAY()); if (H.mode === "week") a.setDate(a.getDate() + 7 * dir); else if (H.mode === "quarter") a.setDate(a.getDate() + 91 * dir); else { a.setDate(1); a.setMonth(a.getMonth() + dir); } return keyOf(a); };
 const cheer = p => p >= 85 ? "Exceptionnel ! 🎉" : p >= 70 ? "Très belle période 💪" : p >= 50 ? "Sur la bonne voie 👍" : p >= 30 ? "Ça se construit 🌱" : "Chaque jour compte 🌱";
-function insight(sc, isWeek) {
+function insight(sc, when) {
   const fvOn = S.settings.fvShow !== false, L = { k: "les calories", p: "les protéines", m: "le mouvement", fv: "les fruits et légumes" };
   const keys = ["k", "p", "m", ...(fvOn ? ["fv"] : [])].sort((a, b) => sc.per[b] - sc.per[a]);
   const top = keys[0], low = keys.at(-1);
   if (!sc.past) return `Premiers objectifs atteints aujourd'hui. Continue !`;
   if (sc.per[low] === sc.past) return `Tous tes objectifs atteints chaque jour. Garde ce rythme !`;
-  return `Ton point fort : ${L[top]} (${sc.per[top]}/${sc.past} jours). À travailler ${isWeek ? "cette semaine" : "ce mois-ci"} : ${L[low]} (${sc.per[low]}/${sc.past}).`;
+  return `Ton point fort : ${L[top]} (${sc.per[top]}/${sc.past} jours). À travailler ${when} : ${L[low]} (${sc.per[low]}/${sc.past}).`;
 }
 function scoreRing(pct, n) {
   const r = 40, C = 2 * Math.PI * r, v = Math.max(0, Math.min(100, pct));
@@ -758,8 +822,9 @@ function scoreRing(pct, n) {
 }
 function renderWeek() {
   const keys = periodKeys(), today = TODAY(), sts = keys.map(dayStats), past = sts.filter(s => s.k <= today);
-  const isWeek = H.mode === "week", canNext = keys.at(-1) < today, logged = past.filter(s => s.logged), nl = logged.length || 1;
-  const title = isWeek ? `${dateOf(keys[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} – ${dateOf(keys[6]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`
+  const isWeek = H.mode === "week", isQ = H.mode === "quarter", canNext = keys.at(-1) < today,
+    when = isWeek ? "cette semaine" : isQ ? "ces 3 mois" : "ce mois-ci", logged = past.filter(s => s.logged), nl = logged.length || 1;
+  const title = isWeek || isQ ? `${dateOf(keys[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} – ${dateOf(keys.at(-1)).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`
     : dateOf(keys[0]).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
   $$("#histMode button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.hm === H.mode)));
   const cell = st => {
@@ -770,7 +835,15 @@ function renderWeek() {
       <span class="hd-n num">${dd}</span></button>`;
   };
   const lead = isWeek ? 0 : (dateOf(keys[0]).getDay() + 6) % 7;
-  $("#histCal").innerHTML = `
+  const fvQ = S.settings.fvShow !== false, nG = fvQ ? 4 : 3;
+  const lvl = s => [s.kOk, s.pOk, s.mOk, fvQ && s.fvOk].filter(Boolean).length;
+  const heat = () => { const rows = []; for (let i = 0; i < keys.length; i += 7) rows.push(sts.slice(i, i + 7));
+    return `<div class="heat">${rows.map(r => `<div class="heat-r"><span class="heat-l">${esc(dateOf(r[0].k).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }).replace(".", ""))}</span>${r.map(s => s.k > today ? `<i class="fut"></i>`
+      : `<button class="heat-c" data-act="hist-day" data-k="${s.k}" style="--a:${s.logged || s.mins ? (lvl(s) / nG * 100).toFixed(0) : 0}%" aria-label="${esc(fmtDate(s.k))} : ${lvl(s)} objectifs sur ${nG}">${perfect(s) ? "★" : ""}</button>`).join("")}</div>`).join("")}
+      <div class="heat-r heat-k"><span class="heat-l"></span>${"LMMJVSD".split("").map(c => `<span>${c}</span>`).join("")}</div></div>
+      <div class="hlegend">${helpQ("hist")}<span>Objectifs atteints dans la journée :</span><span class="heat-scale">${Array.from({ length: nG + 1 }, (_, i) => `<i style="--a:${(i / nG * 100).toFixed(0)}%"></i>`).join("")}</span><span>0 → ${nG}</span><span><span class="star">★</span> parfaite</span></div>`; };
+  if (isQ) { $("#histCal").innerHTML = `<div class="hnav"><button data-act="hist-prev" aria-label="Période précédente">‹</button><b>${esc(title)}</b><button data-act="hist-next" aria-label="Période suivante" ${canNext ? "" : "disabled"}>›</button></div>${heat()}`; }
+  else $("#histCal").innerHTML = `
     <div class="hnav"><button data-act="hist-prev" aria-label="Période précédente">‹</button><b>${esc(title)}</b><button data-act="hist-next" aria-label="Période suivante" ${canNext ? "" : "disabled"}>›</button></div>
     ${isWeek ? "" : `<div class="hgrid hhead">${"LMMJVSD".split("").map(c => `<span>${c}</span>`).join("")}</div>`}
     <div class="hgrid">${"<span></span>".repeat(lead)}${sts.map(cell).join("")}</div>
@@ -794,18 +867,18 @@ function renderWeek() {
   $("#histGoals").innerHTML = `
     <div class="hhero">
       <div class="hh-ring">${scoreRing(sc.pct, sc.n)}</div>
-      <div class="hh-t"><span class="label">${isWeek ? "Ta semaine" : "Ton mois"}</span>
+      <div class="hh-t"><span class="label">${isWeek ? "Ta semaine" : isQ ? "Tes 3 mois" : "Ton mois"}</span>
         <b>${sc.n ? cheer(sc.pct) : "Pas encore de jour noté"}</b>
         <span class="muted small">${sc.n ? `${sc.ok} objectif${sc.ok > 1 ? "s" : ""} atteint${sc.ok > 1 ? "s" : ""} sur ${sc.of}` : "Note tes repas pour voir ton score."}</span>
-        ${delta != null ? `<span class="hh-d ${delta >= 0 ? "up" : "down"}">${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta)} pts vs ${isWeek ? "semaine" : "mois"} précédent${isWeek ? "e" : ""}</span>` : ""}</div>
+        ${delta != null ? `<span class="hh-d ${delta >= 0 ? "up" : "down"}">${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta)} pts vs ${isWeek ? "semaine précédente" : isQ ? "3 mois d'avant" : "mois précédent"}</span>` : ""}</div>
     </div>
-    ${sc.n ? `<p class="hh-msg">${esc(insight(sc, isWeek))}</p>` : ""}
+    ${sc.n ? `<p class="hh-msg">${esc(insight(sc, when))}</p>` : ""}
     <div class="hstats3">
       <div class="h3"><span class="h3-i">🔥</span><b class="num">${st}</b><span class="small muted">jour${st > 1 ? "s" : ""} d'affilée</span></div>
       <div class="h3"><span class="h3-i">🏆</span><b class="num">${best}</b><span class="small muted">record</span></div>
       <div class="h3"><span class="h3-i" style="color:#E0A100">★</span><b class="num">${perf}</b><span class="small muted">journée${perf > 1 ? "s" : ""} parfaite${perf > 1 ? "s" : ""}</span></div>
     </div>
-    <h2>Objectifs ${isWeek ? "de la semaine" : "du mois"}</h2>
+    <h2>Objectifs ${isWeek ? "de la semaine" : isQ ? "des 3 mois" : "du mois"}</h2>
     ${goal("🍽️", "Calories dans la cible", past.filter(s => s.kOk).length, past.length, "var(--accent)", `entre 85 et 108 % · ${past.filter(s => s.over).length} jour${past.filter(s => s.over).length > 1 ? "s" : ""} au-dessus`, s => s.kOk)}
     ${goal("🥚", "Protéines", past.filter(s => s.pOk).length, past.length, "var(--prot)", "au moins 80 % de l'objectif", s => s.pOk)}
     ${goal("👟", `Bouger ${S.settings.moveGoal || 30} min`, past.filter(s => s.mOk).length, past.length, "var(--move)", "toutes activités confondues", s => s.mOk)}
@@ -823,6 +896,19 @@ function renderWeek() {
     </div>`;
 
   const lab = (s, i) => isWeek ? dateOf(s.k).toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "") : (i % 5 === 0 ? String(dateOf(s.k).getDate()) : "");
+  renderBadges();
+  if (isQ) {
+    const wks = []; for (let i = 0; i < sts.length; i += 7) wks.push(sts.slice(i, i + 7));
+    const avg = (arr, f) => arr.length ? arr.reduce((a, s) => a + f(s), 0) / arr.length : 0;
+    const wl = (w, i) => i % 2 === 0 ? String(dateOf(w[0].k).getDate()) + "/" + (dateOf(w[0].k).getMonth() + 1) : "";
+    const rowsOf = f => wks.map((w, i) => { const lg = w.filter(s => s.logged && s.k <= today); return { label: wl(w, i), today: w.some(s => s.k === today), ...f(w, lg) }; });
+    barChart($("#chartKcal"), rowsOf((w, lg) => ({ v: avg(lg, s => s.t.kcal), t: avg(lg, s => s.tg.kcal), color: avg(lg, s => s.t.kcal) > avg(lg, s => s.tg.kcal) * 1.08 ? "var(--warn)" : "var(--accent)" })), { tick: 500, min: 1800, color: "var(--accent)", label: "Calories moyennes par semaine" });
+    barChart($("#chartProt"), rowsOf((w, lg) => ({ v: avg(lg, s => s.t.p), t: avg(lg, s => s.tg.p) })), { tick: 25, min: 100, color: "var(--prot)", label: "Protéines moyennes par semaine" });
+    barChart($("#chartMove"), rowsOf(w => ({ v: w.reduce((a, s) => a + s.d.acts.filter(x => !isRenfo(x)).reduce((b, x) => b + x.min, 0), 0), v2: w.reduce((a, s) => a + s.d.acts.filter(isRenfo).reduce((b, x) => b + x.min, 0), 0) })), { tick: 60, min: 150, color: "var(--move)", color2: "var(--danger)", label: "Minutes d'activité par semaine" });
+    $$(".qnote").forEach(x => x.hidden = false);
+    return;
+  }
+  $$(".qnote").forEach(x => x.hidden = true);
   barChart($("#chartKcal"), sts.map((s, i) => ({ label: lab(s, i), v: s.t.kcal, t: s.k <= today ? s.tg.kcal : 0, today: s.k === today, color: s.over ? "var(--warn)" : "var(--accent)" })), { tick: 500, min: 1800, color: "var(--accent)", label: "Calories" });
   barChart($("#chartProt"), sts.map((s, i) => ({ label: lab(s, i), v: s.t.p, t: s.k <= today ? s.tg.p : 0, today: s.k === today })), { tick: 25, min: 100, color: "var(--prot)", label: "Protéines" });
   barChart($("#chartMove"), sts.map((s, i) => ({ label: lab(s, i), v: s.d.acts.filter(a => !isRenfo(a)).reduce((a, x) => a + x.min, 0), v2: s.d.acts.filter(isRenfo).reduce((a, x) => a + x.min, 0), today: s.k === today })), { tick: 15, min: 45, color: "var(--move)", color2: "var(--danger)", label: "Minutes d'activité" });
@@ -845,10 +931,19 @@ function openHistDay(k) {
 
 // Body measures over time: inBody reference + "Suivi des mesures".
 const WC = { k: "poids" };
-const WK = { poids: ["Poids", "kg", "var(--accent)"], tgc: ["Masse grasse", "%", "var(--fat)"], mms: ["Muscle", "kg", "var(--prot)"] };
+const WK = { poids: ["Poids", "kg", "var(--accent)"], taille: ["Taille", "cm", "var(--carb)"], tgc: ["Gras", "%", "var(--fat)"], mms: ["Muscle", "kg", "var(--prot)"] };
+// one measure per date: a new value fills in that date without erasing the others
+function addMeasure(date, vals) {
+  const id = "m" + date.replace(/-/g, ""), cur = S.measures[id] || { date };
+  const next = { ...cur, date };
+  for (const [k, v] of Object.entries(vals)) if (v > 0) next[k] = r1(v);
+  S.measures[id] = next;
+  const latest = Object.values(S.measures).filter(m => m.poids).sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (latest?.poids) S.settings.weight = latest.poids;
+}
 function measureSeries() {
   const ib = S.settings.inbody;
-  return [...(ib && ib.date ? [{ id: "ib", date: ib.date, poids: ib.poids, tgc: ib.tgc, mms: ib.mms, ref: true }] : []), ...Object.entries(S.measures).map(([id, m]) => ({ id, ...m }))]
+  return [...(ib && ib.date ? [{ id: "ib", date: ib.date, poids: ib.poids, tgc: ib.tgc, mms: ib.mms, taille: ib.taille, ref: true }] : []), ...Object.entries(S.measures).map(([id, m]) => ({ id, ...m }))]
     .filter(m => m.date).sort((a, b) => a.date.localeCompare(b.date));
 }
 function lineChart(pts, unit, color) {
@@ -879,12 +974,113 @@ function renderWeightCard() {
   const first = pts[0], last = pts.at(-1), d = pts.length > 1 ? last.v - first.v : 0;
   // for fat and weight going down is the goal; for muscle going up
   const good = WC.k === "mms" ? d > 0 : d < 0;
+  const todayW = S.measures["m" + TODAY().replace(/-/g, "")]?.poids;
   card.innerHTML = `<div class="card-h"><h2>Mon évolution</h2></div>
+    <div class="weigh"><span>⚖️ <b>Mon poids aujourd'hui</b></span><span class="weigh-in"><input type="number" id="qW" step="0.1" min="20" max="300" inputmode="decimal" value="${todayW ? esc(todayW) : ""}" placeholder="${esc(fr(S.settings.weight || 60))}" aria-label="Poids du jour en kg"><span>kg</span><button class="btn primary sm" data-act="q-weigh">${todayW ? "Modifier" : "Noter"}</button></span></div>
     <div class="chips" role="group" aria-label="Mesure">${Object.entries(WK).map(([k, [l]]) => `<button class="chip sm" data-act="wc" data-k="${k}" aria-pressed="${k === WC.k}">${l}</button>`).join("")}</div>
     ${pts.length ? `${pts.length > 1 ? `<div class="wc-d"><b class="num ${Math.abs(d) < 0.05 ? "" : good ? "good" : "bad"}">${d > 0 ? "+" : d < 0 ? "−" : ""}${fr(Math.abs(d))} ${unit}</b><span class="muted small">depuis le ${esc(fmtDate(first.date))}</span></div>` : ""}
       <div class="chart wc">${lineChart(pts, unit, color)}</div>
       ${pts.length < 2 ? `<p class="muted small">Ajoute une nouvelle mesure ci-dessous pour voir ta courbe.</p>` : ""}`
     : `<p class="muted small">Pas encore de ${lab.toLowerCase()} noté. Ajoute une mesure ci-dessous.</p>`}`;
+}
+
+
+/* ---------- Sunday recap (Assiette): Sunday from 4 pm for this week, Monday for last week ---------- */
+function renderRecap() {
+  const el = $("#weekRecap"); if (!el) return;
+  const now = new Date(), dow = now.getDay(), today = TODAY();
+  const wk = dow === 0 && now.getHours() >= 16 ? weekKeys(today) : dow === 1 ? weekKeys(addDays(today, -7)) : null;
+  if (!wk || S.settings.recapSeen === wk[0] || S.date !== today) { el.hidden = true; return; }
+  const sts = wk.map(dayStats), prevSts = weekKeys(addDays(wk[0], -7)).map(dayStats);
+  if (!sts.some(s => s.logged)) { el.hidden = true; return; }
+  const sc = periodScore(sts, today), pv = periodScore(prevSts, today), delta = pv.n ? Math.round(sc.pct - pv.pct) : null;
+  const fvOn = S.settings.fvShow !== false, lvl = s => [s.kOk, s.pOk, s.mOk, fvOn && s.fvOk].filter(Boolean).length;
+  const best = [...sts].filter(s => s.k <= today && s.logged).sort((a, b) => lvl(b) - lvl(a) || b.t.p - a.t.p)[0];
+  const cnt = (arr, f) => arr.filter(s => s.k < today || s.k === today).filter(f).length;
+  const G = [["🍽️", "Calories", s => s.kOk], ["🥚", "Protéines", s => s.pOk], ["👟", "Bouger", s => s.mOk], ["💪", "Renfo", s => s.renfo], ...(fvOn ? [["🥦", "Fruits et lég.", s => s.fvOk]] : [])];
+  const rows = G.map(([i, l, f]) => { const a = cnt(sts, f), b = cnt(prevSts, f); return { i, l, a, d: a - b }; });
+  const low = rows.filter(r => r.l !== "Renfo").sort((a, b) => a.a - b.a)[0], renfo = rows.find(r => r.l === "Renfo");
+  const next = renfo.a < 3 ? `faire ${renfo.a < 2 ? "2 à 3" : "3"} séances de renfo` : `viser ${Math.min(7, low.a + 2)} jours pour « ${low.l.toLowerCase()} »`;
+  el.hidden = false;
+  el.innerHTML = `<div class="card-h"><h2>🗓️ Bilan de ta semaine</h2><button class="close" data-act="recap-close" aria-label="Fermer le bilan">✕</button></div>
+    <div class="hhero"><div class="hh-ring">${scoreRing(sc.pct, sc.n)}</div><div class="hh-t"><b>${cheer(sc.pct)}</b>
+      <span class="muted small">${sc.ok} objectifs atteints sur ${sc.of}</span>
+      ${delta != null ? `<span class="hh-d ${delta >= 0 ? "up" : "down"}">${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta)} pts vs la semaine d'avant</span>` : ""}</div></div>
+    <div class="rc-rows">${rows.map(r => `<div class="rc-r"><span>${r.i} ${r.l}</span><b class="num">${r.a} j</b><span class="rc-d ${r.d > 0 ? "up" : r.d < 0 ? "down" : ""}">${r.d > 0 ? "+" + r.d : r.d < 0 ? r.d : "="}</span></div>`).join("")}</div>
+    ${best ? `<p class="small">🏅 Meilleur jour : <b>${esc(dateOf(best.k).toLocaleDateString("fr-FR", { weekday: "long" }))}</b> (${lvl(best)}/${fvOn ? 4 : 3} objectifs${perfect(best) ? ", journée parfaite ★" : ""})</p>` : ""}
+    <p class="hh-msg">🎯 Pour la semaine prochaine : <b>${esc(next)}</b>.</p>
+    <button class="btn sm" data-act="recap-open" data-k="${wk[0]}">Voir le détail</button>`;
+}
+/* ---------- badges & celebrations ---------- */
+// All computed from the history, so they survive a restore. S.settings.badges keeps the date each was first seen.
+function badgeList() {
+  const keys = Object.keys(S.days).filter(k => k <= TODAY()).sort(), sts = keys.map(dayStats).filter(s => s.logged || s.mins);
+  const logged = sts.filter(s => s.logged), count = f => sts.filter(f).length;
+  // longest run of consecutive logged days
+  let run = 0, best = 0, prev = null;
+  for (const s of logged) { run = prev && addDays(prev, 1) === s.k ? run + 1 : 1; best = Math.max(best, run); prev = s.k; }
+  // per ISO week: renfo days, active minutes, score
+  const weeks = {};
+  for (const s of sts) { const w = weekKeys(s.k)[0], o = weeks[w] || (weeks[w] = { renfo: 0, min: 0 }); if (s.renfo) o.renfo++; o.min += s.mins; }
+  const wk = Object.values(weeks), weekScores = Object.keys(weeks).filter(w => addDays(w, 6) < TODAY()).map(w => periodScore(weekKeys(w).map(dayStats), TODAY()));
+  const nMeas = Object.keys(S.measures).length, nDish = Object.values(S.foods).filter(f => f.ings?.length).length;
+  const B = (id, icon, name, desc, cur, goal) => ({ id, icon, name, desc, cur: Math.min(cur, goal), goal, got: cur >= goal });
+  return [
+    B("first", "🌱", "Premier pas", "Noter ta première journée", logged.length, 1),
+    B("streak7", "🔥", "Une semaine", "7 jours notés d'affilée", best, 7),
+    B("streak30", "🌋", "Un mois", "30 jours notés d'affilée", best, 30),
+    B("perfect1", "⭐", "Journée parfaite", "Calories, protéines et 30 min de mouvement le même jour", count(perfect), 1),
+    B("perfect10", "🌟", "Dix étoiles", "10 journées parfaites", count(perfect), 10),
+    B("prot10", "🥚", "Protéinée", "Protéines atteintes 10 jours", count(s => s.pOk), 10),
+    B("prot50", "🦾", "Pro des protéines", "Protéines atteintes 50 jours", count(s => s.pOk), 50),
+    B("renfo3", "💪", "Semaine musclée", "3 jours de renfo dans la même semaine", Math.max(0, ...wk.map(w => w.renfo)), 3),
+    B("renfo4w", "🏋️‍♀️", "Régulière", "4 semaines avec 3 jours de renfo", wk.filter(w => w.renfo >= 3).length, 4),
+    B("move150", "👟", "150 minutes", "150 min d'activité dans la semaine (repère OMS)", Math.max(0, ...wk.map(w => w.min)), 150),
+    B("fv7", "🥦", "Arc-en-ciel", "5 fruits et légumes, 7 jours", count(s => s.fvOk), 7),
+    B("week80", "🏆", "Semaine en or", "Une semaine terminée à 80 % des objectifs ou plus", Math.max(0, ...weekScores.map(x => Math.round(x.pct))), 80),
+    B("chef", "👩‍🍳", "Cheffe", "10 plats avec leurs ingrédients", nDish, 10),
+    B("measure", "📏", "Suivi du corps", "4 mesures notées", nMeas, 4),
+  ];
+}
+function renderBadges() {
+  const el = $("#histBadges"); if (!el) return;
+  const list = badgeList(), got = list.filter(b => b.got).length, seen = S.settings.badges || {};
+  el.innerHTML = `<div class="card-h"><h2>Badges</h2><span class="muted small num">${got} / ${list.length}</span></div>
+    <div class="badges">${list.map(b => `<button class="badge ${b.got ? "got" : ""}" data-act="badge" data-id="${b.id}" aria-label="${esc(b.name)} : ${esc(b.desc)}${b.got ? ", obtenu" : `, ${b.cur} sur ${b.goal}`}">
+      <span class="bd-i">${b.icon}</span><b>${esc(b.name)}</b>
+      ${b.got ? `<span class="muted small">${/^\d{4}-/.test(seen[b.id] || "") ? esc(dateOf(seen[b.id]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })) : "obtenu"}</span>` : `<span class="bd-p"><i style="width:${b.cur / b.goal * 100}%"></i></span>`}</button>`).join("")}</div>`;
+}
+// confetti, unless the phone asks for less motion
+function confetti() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cv = document.createElement("canvas"), dpr = devicePixelRatio || 1;
+  cv.className = "confetti"; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; document.body.appendChild(cv);
+  const c = cv.getContext("2d"), cs = getComputedStyle(document.documentElement);
+  const cols = ["--accent", "--prot", "--carb", "--fat", "--move", "--ok"].map(v => cs.getPropertyValue(v).trim() || "#0E7A70");
+  const P = Array.from({ length: 110 }, () => ({ x: innerWidth / 2 + (Math.random() - .5) * 80, y: innerHeight * .35, vx: (Math.random() - .5) * 11, vy: -Math.random() * 12 - 4, r: Math.random() * 6.28, vr: (Math.random() - .5) * .3, w: 6 + Math.random() * 6, h: 4 + Math.random() * 4, col: cols[Math.floor(Math.random() * cols.length)] }));
+  const t0 = performance.now();
+  const step = t => {
+    const dt = t - t0; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, innerWidth, innerHeight);
+    for (const p of P) { p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr; c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.globalAlpha = Math.max(0, 1 - dt / 2200); c.fillStyle = p.col; c.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); c.restore(); }
+    if (dt < 2200) requestAnimationFrame(step); else cv.remove();
+  };
+  requestAnimationFrame(step);
+}
+// After a change: celebrate goals reached today and new badges (once each). The first run only records.
+function celebrate() {
+  if (S.loadFailed) return;
+  const first = !S.settings.badges, seen = { ...(S.settings.badges || {}) }, fresh = [];
+  for (const b of badgeList()) if (b.got && !seen[b.id]) { seen[b.id] = first ? "avant" : TODAY(); fresh.push(b); }
+  const st = dayStats(TODAY()), d = S.days[TODAY()], msgs = [];
+  if (d && st.logged) {
+    const done = d.cele || {}, goals = [["p", st.t.p >= st.tg.p, "Objectif protéines atteint 🥚"], ["m", st.mOk, "30 minutes de mouvement 👟"], ["fv", S.settings.fvShow !== false && st.fvOk, "5 fruits et légumes 🥦"], ["perfect", perfect(st), "Journée parfaite ★"]];
+    for (const [k, ok, m] of goals) if (ok && !done[k]) { done[k] = 1; msgs.push(m); }
+    if (msgs.length) d.cele = done;
+  }
+  if (fresh.length || msgs.length || first) { S.settings.badges = seen; save(); }
+  if (first || S.celeQuiet) return;
+  if (fresh.length) { confetti(); toast(`🏅 Nouveau badge : ${fresh.map(b => b.name).join(", ")}`); }
+  else if (msgs.length) { confetti(); toast("🎉 " + msgs.at(-1)); }
 }
 /* ---------- render: profile ---------- */
 let editingInbody = false;
@@ -913,14 +1109,14 @@ function renderProfile() {
   const ms = [...(ib && ib.date ? [{ id: "ib", date: ib.date, poids: ib.poids, tgc: ib.tgc, mms: ib.mms, ref: true }] : []), ...Object.entries(S.measures).map(([id, m]) => ({ id, ...m }))].sort((a, b) => b.date.localeCompare(a.date));
   renderWeightCard();
   const mv = v => v ? esc(fr(num(v))) : "–";
-  $("#measures").innerHTML = ms.length ? `<table class="mtable"><thead><tr><th>Date</th><th>Poids <span>kg</span></th><th>Gras <span>%</span></th><th>Muscle <span>kg</span></th><th></th></tr></thead><tbody>${ms.map(m => `<tr><td class="num">${esc(dateOf(m.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" }))}</td><td class="num">${mv(m.poids)}</td><td class="num">${mv(m.tgc)}</td><td class="num">${mv(m.mms)}</td><td>${m.ref ? `<span class="mref" title="Bilan de départ">★</span>` : `<button class="btn ghost sm" data-act="del-measure" data-id="${esc(m.id)}" aria-label="Supprimer">✕</button>`}</td></tr>`).join("")}</tbody></table>` : "";
+  $("#measures").innerHTML = ms.length ? `<table class="mtable"><thead><tr><th>Date</th><th>Poids<br><span>kg</span></th><th>Gras<br><span>%</span></th><th>Muscle<br><span>kg</span></th><th>Taille<br><span>cm</span></th><th></th></tr></thead><tbody>${ms.map(m => `<tr><td class="num">${esc(dateOf(m.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" }))}</td><td class="num">${mv(m.poids)}</td><td class="num">${mv(m.tgc)}</td><td class="num">${mv(m.mms)}</td><td class="num">${mv(m.taille)}</td><td>${m.ref ? `<span class="mref" title="Bilan de départ">★</span>` : `<button class="btn ghost sm" data-act="del-measure" data-id="${esc(m.id)}" aria-label="Supprimer">✕</button>`}</td></tr>`).join("")}</tbody></table>` : "";
   $("#keyStatus").textContent = S.settings.apiKey ? "Clé enregistrée sur ce téléphone." : "Pas encore de clé : les fonctions Claude sont désactivées.";
   // localStorage holds about 5 million characters per site in Chrome; photos take most of it
   const used = (() => { try { return (localStorage.getItem(LS_KEY) || "").length; } catch { return 0; } })(), pct = Math.min(100, used / 5e6 * 100);
   const nPh = Object.values(S.foods).filter(f => f.photo).length;
   $("#backupStatus").innerHTML = `${esc(S.lastBackup ? "Dernière sauvegarde : " + fmtDate(S.lastBackup) : "Aucune sauvegarde pour l'instant.")}
     <div class="store"><div class="bar mini"><i style="width:${pct.toFixed(1)}%;background:${pct > 80 ? "var(--danger)" : pct > 60 ? "var(--warn)" : "var(--ok)"}"></i></div>
-    <span class="small">Espace utilisé : <b class="num">${pct < 1 ? "moins de 1" : Math.round(pct)} %</b>${nPh ? ` · ${nPh} photo${nPh > 1 ? "s" : ""} de plats` : ""}${pct > 60 ? " · pense à exporter puis à retirer des photos" : ""}</span></div>`;
+    <span class="small">Espace utilisé : <b class="num">${pct < 1 ? "moins de 1" : Math.round(pct)} %</b>${nPh ? ` · ${nPh} photo${nPh > 1 ? "s" : ""} de plats, rangées à part` : ""}${pct > 60 ? " · pense à exporter tes données" : ""}</span></div>`;
 }
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 function applyTheme() {
@@ -990,7 +1186,7 @@ function renderDishes() {
   list.sort(DS.sort === "az" ? (a, b) => a.f.name.localeCompare(b.f.name) : DS.sort === "prot" ? (a, b) => b.f.p - a.f.p : (a, b) => b.n - a.n || a.f.name.localeCompare(b.f.name));
   const total = Object.keys(S.foods).length;
   $("#dishList").innerHTML = list.length ? list.map(({ id, f, n, prod }) => `<div class="drow dish-row" data-act="edit-dish" data-id="${esc(id)}" role="button" tabindex="0">
-      ${f.photo ? `<img class="dthumb" src="${esc(f.photo)}" alt="">` : `<span class="dthumb">${prod ? "🏷️" : dishType(typesOf(f)[0])?.[2] || "🍽️"}</span>`}
+      ${ph(f.photo) ? `<img class="dthumb" src="${esc(ph(f.photo))}" alt="">` : `<span class="dthumb">${prod ? "🏷️" : dishType(typesOf(f)[0])?.[2] || "🍽️"}</span>`}
       <span class="dtx"><b>${esc(f.name)}</b><span class="muted small">${typesOf(f).length ? typesOf(f).map(t => dishType(t)[1]).join(", ") + " · " : ""}${esc(f.portion)}${prod ? " · produit" : ""}${n ? ` · ${n} fois` : ""}</span>
         <span class="small num"><b>${r0(f.kcal)} kcal</b> · <span style="color:var(--prot);font-weight:700">${r0(f.p)} g protéines</span></span></span>
       <button class="plus" data-act="dish-to-meal" data-id="${esc(id)}" aria-label="Ajouter ${esc(f.name)} à un repas">+</button>
@@ -1000,7 +1196,7 @@ function renderDishes() {
 function openDishToMeal(id) {
   const f = S.foods[id]; if (!f) return;
   const tm = typesOf(f).map(t => dishType(t)[3]).filter(Boolean), dm = tm.includes(defaultMeal()) ? defaultMeal() : tm[0] || defaultMeal();
-  openModal(sheet("Ajouter · " + f.name, `${f.photo ? `<img class="dbanner" src="${esc(f.photo)}" alt="">` : ""}
+  openModal(sheet("Ajouter · " + f.name, `${ph(f.photo) ? `<img class="dbanner" src="${esc(ph(f.photo))}" alt="">` : ""}
     <p class="muted small num">${esc(f.portion)} · ${r0(f.kcal)} kcal · ${r0(f.p)} g protéines</p>
     <div class="field"><label>Quantité</label><div class="chips" id="dmQty">${[0.5, 1, 1.5, 2].map(q => `<button class="chip num" data-q="${q}" aria-pressed="${q === 1}">×${q}</button>`).join("")}</div></div>
     <div class="field"><label>Repas</label><div class="mealpick">${MEALS.map(([m, label]) => `<button class="btn ${m === dm ? "primary" : ""}" data-act="dish-add" data-id="${esc(id)}" data-meal="${m}">${MEAL_ICON[m]} ${label}</button>`).join("")}</div></div>
@@ -1144,7 +1340,7 @@ function openBase(id) {
     save(); closeModal(); renderAll(); toast("Aliment enregistré");
   };
 }
-function renderAll() { renderHeader(); renderDishes(); renderBase(); renderBanner(); renderSum(); renderIdeas(); renderMeals(); renderMealSheet(); renderMove(); renderWeek(); renderProfile(); }
+function renderAll() { renderHeader(); renderDishes(); renderBase(); renderBanner(); renderRecap(); renderSum(); renderIdeas(); renderMeals(); renderMealSheet(); renderMove(); renderWeek(); renderProfile(); }
 
 /* ---------- modal plumbing ---------- */
 let onClose = null;
@@ -1170,7 +1366,7 @@ const sheet = (title, body, extraHead = "") => `<div class="sheet" role="dialog"
 let addState = { meal: "dej", cat: "recent", q: "" };
 const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe").replace(/([a-z])\1+/g, "$1");
 function openAdd(meal) {
-  addState = { meal, cat: recentFoods().length ? "recent" : "prot", q: "" };
+  addState = { meal, cat: habitFoods(meal).length ? "hab" : recentFoods().length ? "recent" : "prot", q: "" };
   openModal(sheet("Ajouter · " + mealLabel(meal), `<div id="foodList" class="est"></div>`,
     `<div class="row"><input type="search" id="foodSearch" placeholder="Chercher : skyr, quiche, lentilles…" autocomplete="off" style="flex:3 1 200px"><button class="btn soft" data-act="scan" data-meal="${meal}" style="flex:0 0 auto">Code-barre</button></div><div class="cats" id="foodCats"></div>`).replace('class="sheet"', 'class="sheet tall"'));
   const s = $("#foodSearch"); s.addEventListener("input", () => { addState.q = s.value; addState.sel = null; renderFoodList(); });
@@ -1178,12 +1374,14 @@ function openAdd(meal) {
 }
 function renderFoodList() {
   const q = norm(addState.q.trim());
-  $("#foodCats").innerHTML = CATS.map(([c, l]) => `<button class="chip" data-act="cat" data-cat="${c}" aria-pressed="${!q && addState.cat === c}">${l}</button>`).join("");
+  const hab = habitFoods(addState.meal);
+  $("#foodCats").innerHTML = [...(hab.length ? [["hab", "⭐ Habituels"]] : []), ...CATS].map(([c, l]) => `<button class="chip" data-act="cat" data-cat="${c}" aria-pressed="${!q && addState.cat === c}">${l}</button>`).join("");
   let list;
-  if (q) { const seen = new Set(); list = [...recentFoods(), ...allFoods()].filter(f => { const n = norm(f.name); if (!n.includes(q) || seen.has(n)) return false; seen.add(n); return true; }); }
+  if (!q && addState.cat === "hab") list = hab;
+  else if (q) { const seen = new Set(); list = [...recentFoods(), ...allFoods()].filter(f => { const n = norm(f.name); if (!n.includes(q) || seen.has(n)) return false; seen.add(n); return true; }); }
   else list = addState.cat === "recent" ? recentFoods() : allFoods().filter(f => f.cat === addState.cat);
-  $("#foodList").innerHTML = (list.length ? list.slice(0, 80).map(f => `<button class="food" data-act="pick" data-id="${esc(f.id)}">
-      <span><div class="nm">${esc(f.name)}</div><div class="mac">${esc(f.portion)} · <b>P ${r1(f.p)}</b> · G ${r1(f.g)} · L ${r1(f.l)}</div></span>
+  $("#foodList").innerHTML = (!q && addState.cat === "hab" && list.length ? `<p class="muted small hab-h">Ce que tu prends souvent au ${esc(mealLabel(addState.meal).toLowerCase())} ces dernières semaines</p>` : "") + (list.length ? list.slice(0, 80).map(f => `<button class="food" data-act="pick" data-id="${esc(f.id)}">
+      <span><div class="nm">${esc(f.name)}</div><div class="mac">${esc(f.portion)} · <b>P ${r1(f.p)}</b> · G ${r1(f.g)} · L ${r1(f.l)}${f.times ? ` · <span class="hab-n">${f.times} fois</span>` : ""}</div></span>
       <span class="k num">${r0(f.kcal)} kcal<span class="plus">+</span></span></button>`).join("")
     : `<p class="muted small">${addState.cat === "mes" && !q ? "Pas encore de plat enregistré." : addState.cat === "recent" && !q ? "Tes aliments récents apparaîtront ici." : "Rien trouvé. Crée ce plat, scanne le code-barre, ou décris-le dans « Raconte ton repas »."}</p>`)
     + `<button class="btn soft sm" data-act="new-dish-from-add" style="justify-self:start;margin-top:8px">Créer un plat${q ? " « " + esc(addState.q.trim()) + " »" : ""}</button>`;
@@ -1222,7 +1420,7 @@ function renderPickQty() {
   }
   const pk = $("#pickPackV"); if (pk) pk.onkeydown = ev => { if (ev.key === "Enter") $("#foodList [data-act=pick-pack-ok]").click(); };
 }
-const findFood = id => [...recentFoods(), ...allFoods()].find(f => f.id === id);
+const findFood = id => [...habitFoods(addState.meal), ...recentFoods(), ...allFoods()].find(f => f.id === id);
 
 /* ---------- dish editor (Yazio-style: a dish = ingredients with quantities) ---------- */
 // Ingredient: { name, unit: "g" | "x", amount, portion (for "x"), b: values per gram ("g") or per portion ("x") }
@@ -1310,7 +1508,7 @@ function renderDishEd() {
       <div class="row"><label class="btn sm" for="dAiPhoto">📷 Photo</label><input type="file" id="dAiPhoto" accept="image/*" hidden><span class="note" id="dAiPhotoName" style="flex:1 1 80px"></span><button class="btn primary sm" data-act="dd-ai">${hasIngs ? "Appliquer" : "Créer la liste"}</button></div>
     </details>`;
   el.innerHTML = `${DD.top && DD.msg ? `<p class="dtop ${DD.busy ? "busy" : ""}" role="status">${DD.busy ? `<span class="spin" aria-hidden="true"></span>` : ""}<span>${esc(DD.msg)}</span></p>` : ""}
-    <div class="dphoto">${DD.photo ? `<img src="${esc(DD.photo)}" alt="Photo du plat"><div class="dphoto-b"><label class="btn sm" for="dPhotoCam">📷 Reprendre</label><label class="btn sm" for="dPhoto">🖼️ Galerie</label><button class="btn sm" data-act="dd-photo-del">Retirer</button></div>`
+    <div class="dphoto">${ph(DD.photo) ? `<img src="${esc(ph(DD.photo))}" alt="Photo du plat"><div class="dphoto-b"><label class="btn sm" for="dPhotoCam">📷 Reprendre</label><label class="btn sm" for="dPhoto">🖼️ Galerie</label><button class="btn sm" data-act="dd-photo-del">Retirer</button></div>`
       : `<div class="dphoto-adds"><label class="dphoto-add" for="dPhotoCam">📷 Prendre une photo</label><label class="dphoto-add" for="dPhoto">🖼️ Depuis la galerie</label></div>`}<input type="file" id="dPhoto" accept="image/*" hidden><input type="file" id="dPhotoCam" accept="image/*" capture="environment" hidden></div>
     <input type="text" id="dName" class="dname" value="${esc(DD.name)}" placeholder="Nom du plat" aria-label="Nom du plat">
     ${isProduct ? "" : `<details class="tsel" ${DD.typeOpen ? "open" : ""}><summary><span class="muted small">Type</span><span id="tselTxt">${typeSummary()}</span><span class="tsel-c" aria-hidden="true">▾</span></summary>
@@ -1767,13 +1965,13 @@ function downloadFile(name, text, type) {
 }
 function exportData() {
   const { apiKey, ...settings } = S.settings;
-  const data = { app: "coach-recompo", kind: "tout", version: 1, exportedAt: new Date().toISOString(), days: S.days, foods: S.foods, measures: S.measures, base: S.base, settings };
+  const data = { app: "coach-recompo", kind: "tout", version: 1, exportedAt: new Date().toISOString(), days: S.days, foods: foodsWithPhotos(), measures: S.measures, base: S.base, settings };
   downloadFile(`coach-recompo-tout-${TODAY()}.json`, JSON.stringify(data, null, 1), "application/json");
   S.lastBackup = TODAY(); save(); renderAll(); toast("Sauvegarde complète téléchargée");
 }
 function exportDishes() {
   const n = Object.keys(S.foods).length; if (!n) return toast("Aucun plat à exporter.");
-  const data = { app: "coach-recompo", kind: "plats", version: 1, exportedAt: new Date().toISOString(), foods: S.foods, base: S.base };
+  const data = { app: "coach-recompo", kind: "plats", version: 1, exportedAt: new Date().toISOString(), foods: foodsWithPhotos(), base: S.base };
   downloadFile(`coach-recompo-plats-${TODAY()}.json`, JSON.stringify(data, null, 1), "application/json");
   toast(`${n} plat${n > 1 ? "s" : ""} exporté${n > 1 ? "s" : ""}`);
 }
@@ -2028,7 +2226,12 @@ document.addEventListener("click", e => {
     case "dish-add": { const f = S.foods[b.dataset.id], q = num($("#dmQty [aria-pressed=true]")?.dataset.q, 1); if (!f) return; closeModal(); addEntry(b.dataset.meal, f, q); return toast(`${f.name} ajouté au ${mealLabel(b.dataset.meal).toLowerCase()}`); }
     case "dish-del": { const id = b.dataset.id; if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Confirmer la suppression"; return; } delete S.foods[id]; save(); closeModal(); renderAll(); return toast("Plat supprimé"); }
     case "del-dish": if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Supprimer ?"; return; } delete S.foods[b.dataset.id]; save(); return renderAll();
+    case "recap-close": { const k = weekKeys(new Date().getDay() === 1 ? addDays(TODAY(), -7) : TODAY())[0]; S.settings.recapSeen = k; save(); return renderRecap(); }
+    case "recap-open": H.mode = "week"; H.anchor = b.dataset.k; S.tab = "semaine"; renderHeader(); renderWeek(); return window.scrollTo(0, 0);
+    case "badge": { const x = badgeList().find(y => y.id === b.dataset.id); if (x) toast(`${x.icon} ${x.name} : ${x.desc}${x.got ? " ✓" : ` (${x.cur}/${x.goal})`}`); return; }
     case "wc": WC.k = b.dataset.k; return renderWeightCard();
+    case "q-weigh": { const v = num($("#qW").value); if (!(v >= 20 && v <= 300)) { toast("Indique ton poids en kg."); return $("#qW").focus(); }
+      addMeasure(TODAY(), { poids: v }); WC.k = "poids"; save(); fillSettings(); renderAll(); return toast(`${fr(v)} kg noté`); }
     case "del-measure": delete S.measures[b.dataset.id]; save(); return renderAll();
     case "ib-edit": editingInbody = true; return renderProfile();
     case "ib-cancel": editingInbody = false; return renderProfile();
@@ -2061,11 +2264,10 @@ $("#dishSort").onchange = e => { DS.sort = e.target.value; renderDishes(); };
 $("#exportBtn").onclick = exportData;
 $("#importFile").onchange = e => { const f = e.target.files[0]; if (f) importData(f); e.target.value = ""; };
 $("#addMeasure").onclick = () => {
-  const date = $("#mDate").value || TODAY(), poids = num($("#mPoids").value), tgc = num($("#mTgc").value), mms = num($("#mMms").value);
-  if (!poids && !tgc && !mms) { $("#mPoids").focus(); return; }
-  S.measures["m" + date.replace(/-/g, "")] = { date, poids: poids || null, tgc: tgc || null, mms: mms || null };
-  if (poids) S.settings.weight = poids;
-  ["#mPoids", "#mTgc", "#mMms"].forEach(s => $(s).value = "");
+  const date = $("#mDate").value || TODAY(), poids = num($("#mPoids").value), tgc = num($("#mTgc").value), mms = num($("#mMms").value), taille = num($("#mTaille").value);
+  if (!poids && !tgc && !mms && !taille) { $("#mPoids").focus(); return; }
+  addMeasure(date, { poids, tgc, mms, taille });
+  ["#mPoids", "#mTgc", "#mMms", "#mTaille"].forEach(s => $(s).value = "");
   save(); fillSettings(); renderAll(); toast("Mesure ajoutée");
 };
 $("#wShow").onchange = saveWater;
@@ -2140,6 +2342,7 @@ S.wasToday = true;
 $("#mealSel").value = defaultMeal();
 $("#mDate").value = TODAY();
 fillSettings();
-renderAll();
+S.celeQuiet = true; renderAll(); celebrate();
+loadPhotos().then(() => { renderAll(); celebrate(); S.celeQuiet = false; if (!S.loadFailed) save(); });
 sharedRecipe();
 if ("serviceWorker" in navigator && import.meta.env.PROD) navigator.serviceWorker.register("./sw.js").catch(() => {});
