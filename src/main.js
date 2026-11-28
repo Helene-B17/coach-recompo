@@ -182,7 +182,7 @@ const HELP = {
   needs: "Objectif calories = métabolisme de base × facteur d'activité − léger déficit, plus une part de l'activité notée dans la journée (si l'option sport est cochée). Les protéines sont calculées par kilo de poids, les lipides en % des calories, les glucides complètent.",
   sport: () => S.settings.sportOn !== false ? `Coché : les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif, et les glucides et lipides permis augmentent avec. Les protéines restent fixes.`
     : "Décoché : ton objectif reste le même que tu bouges ou non. Le sport creuse ton déficit au lieu de t'autoriser à manger plus.",
-  key: "Sert à « Raconte ton repas », à la lecture d'étiquettes, aux recettes importées et aux idées de repas. Crée une clé sur console.anthropic.com (rubrique API Keys) et colle-la ici. Elle reste sur ce téléphone et n'est jamais incluse dans les sauvegardes.",
+  key: "Sert à « Raconte ton repas », à la lecture d'étiquettes, aux recettes importées et aux idées de repas. Crée une clé sur openrouter.ai (menu Keys, après avoir ajouté quelques dollars de crédit) et colle-la ici. Elle commence par sk-or-. Elle reste sur ce téléphone et n'est jamais incluse dans les sauvegardes.",
   backup: "Tes données restent sur ce téléphone. Fais une sauvegarde de temps en temps : elle te permet de tout récupérer si tu changes de téléphone ou vides Chrome.",
   ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Elles changent chaque jour, et 🔄 en propose d'autres.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (tu peux tout réafficher en bas). <b>＋ Ajouter une idée</b> crée les tiennes.`,
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>, même courts. Un jour se coche tout seul dès que tu enregistres une activité marquée « renfo » : une mini-séance « muscle », des haltères, du pilates, ou un cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). La marche et le vélo comptent dans tes minutes mais pas ici.`,
@@ -875,7 +875,7 @@ function renderRecipes() {
   const site = (n, u, d, i) => `<div class="rsite"><a href="${esc(u)}" target="_blank" rel="noopener"><b>${esc(n)}</b><span class="muted small">${esc(d || hostOf(u))}</span></a>${i != null ? `<button class="ing-x" data-act="rec-site-del" data-i="${i}" aria-label="Retirer ${esc(n)}">✕</button>` : `<span class="chev" aria-hidden="true">↗</span>`}</div>`;
   $("#recCard").innerHTML = `<div class="card-h"><h2>Recettes${helpQ("rec")}</h2></div>
     <div class="row"><input type="text" id="recUrl" placeholder="Coller le lien d'une recette" value="${esc(REC.url)}" autocomplete="off" inputmode="url" style="flex:1 1 180px"><button class="btn primary sm" data-act="rec-import">Importer</button></div>
-    ${S.settings.apiKey ? "" : `<p class="note">Ajoute ta clé API Claude dans Profil pour importer des recettes.</p>`}
+    ${S.settings.apiKey ? "" : `<p class="note">Ajoute ta clé API OpenRouter dans Profil pour importer des recettes.</p>`}
     <div class="rsites">${RECIPE_SITES.map(([n, u, d]) => site(n, u, d)).join("")}${mine.map((x, i) => site(x.n, x.u, "", i)).join("")}</div>
     ${REC.addOpen ? `<div class="unit-new"><input type="text" id="rsN" placeholder="Nom du site" aria-label="Nom du site"><input type="text" id="rsU" placeholder="https://…" aria-label="Adresse du site" inputmode="url">
       <button class="btn primary sm" data-act="rec-site-ok">OK</button><button class="btn ghost sm" data-act="rec-site-add">Annuler</button></div>`
@@ -891,7 +891,7 @@ async function photoFromUrl(u) {
 async function importRecipe(url) {
   url = String(url || "").trim();
   if (!okUrl(url)) { toast("Colle le lien complet de la recette (https://…)."); return $("#recUrl")?.focus(); }
-  if (!S.settings.apiKey) return toast("Ajoute ta clé API Claude dans Profil pour importer des recettes.");
+  if (!S.settings.apiKey) return toast("Ajoute ta clé API OpenRouter dans Profil pour importer des recettes.");
   openDish(null);
   const d = DD; d.url = url; d.aiOpen = false; d.msg = `📖 Claude lit la recette sur ${hostOf(url)}… (20 à 40 secondes)`; renderDishEd();
   try {

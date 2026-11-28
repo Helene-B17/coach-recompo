@@ -1,21 +1,35 @@
-// Claude calls, made from the phone with the user's own API key.
-// The key never leaves this device except to api.anthropic.com.
+// Claude calls, made from the phone with the user's own OpenRouter API key.
+// The key never leaves this device except to openrouter.ai, which forwards to Claude.
 import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 
-const MODEL = "claude-sonnet-5-5"; // half the price of Opus, plenty for meal estimates
+// OpenRouter speaks the Anthropic Messages API at this address (the SDK appends /v1/messages).
+const BASE_URL = "https://openrouter.ai/api";
+const MODEL = "anthropic/claude-haiku-5.5"; // ~20x cheaper than Sonnet, fine for meal estimates
 
 export class AiError extends Error {
   constructor(code, message) { super(message || code); this.code = code; }
 }
 
+// OpenRouter's CORS only lets a browser send a fixed list of headers: drop the SDK's
+// anthropic-* and helper headers so the phone's preflight request passes.
+const ALLOWED = /^(authorization|content-type|accept|x-title|http-referer|x-stainless-(lang|package-version|os|arch|runtime|runtime-version|retry-count|timeout))$/i;
+function corsFetch(url, init = {}) {
+  const headers = new Headers();
+  new Headers(init.headers).forEach((v, k) => { if (ALLOWED.test(k)) headers.set(k, v); });
+  headers.set("X-Title", "Recompo");
+  return fetch(url, { ...init, headers });
+}
+
 let client = null, clientKey = null;
 function getClient(apiKey) {
   if (!apiKey) throw new AiError("no_key");
+  if (/^sk-ant-/.test(apiKey)) throw new AiError("old_key");
   if (!client || clientKey !== apiKey) {
     // Personal app: the key is typed by its owner and stored on her phone only.
-    client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 2, timeout: 120_000 });
+    // OpenRouter wants the key as "Authorization: Bearer", hence authToken and no apiKey.
+    client = new Anthropic({ apiKey: null, authToken: apiKey, baseURL: BASE_URL, fetch: corsFetch, dangerouslyAllowBrowser: true, maxRetries: 2, timeout: 120_000 });
     clientKey = apiKey;
   }
   return client;
@@ -28,12 +42,12 @@ async function ask(apiKey, content, schema, { effort = "low", signal, tools } = 
     let res;
     // server tools (web fetch) may pause a long turn: send it back so the server carries on
     for (let i = 0; i < 4; i++) {
-      res = await c.beta.messages.parse({
+      res = await c.messages.parse({
         model: MODEL,
         max_tokens: 16000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        output_config: { effort, format: betaZodOutputFormat(schema) },
+        output_config: { effort, format: zodOutputFormat(schema) },
+        // only route to OpenRouter providers that support every field sent (structured output, effort)
+        provider: { require_parameters: true },
         ...(tools ? { tools } : {}),
         messages,
       }, { signal });
@@ -51,6 +65,7 @@ async function ask(apiKey, content, schema, { effort = "low", signal, tools } = 
     if (e instanceof Anthropic.PermissionDeniedError) throw new AiError("auth");
     if (e instanceof Anthropic.RateLimitError) throw new AiError("rate");
     if (e instanceof Anthropic.BadRequestError) throw new AiError("bad_request", e.message);
+    if (e instanceof Anthropic.APIError && e.status === 402) throw new AiError("credit");
     if (e instanceof Anthropic.APIConnectionError) throw new AiError("offline");
     if (e instanceof Anthropic.APIError) throw new AiError("api", e.message);
     throw new AiError("parse", e && e.message);
@@ -59,9 +74,11 @@ async function ask(apiKey, content, schema, { effort = "low", signal, tools } = 
 
 export function aiMessage(e) {
   switch (e && e.code) {
-    case "no_key": return "Ajoute ta clé API Claude dans Profil → Réglages pour utiliser cette fonction.";
-    case "auth": return "Clé API refusée. Vérifie-la dans Profil → Réglages.";
-    case "rate": return "Trop de demandes ou crédit épuisé. Réessaie dans quelques minutes.";
+    case "no_key": return "Ajoute ta clé API OpenRouter dans Profil → Réglages pour utiliser cette fonction.";
+    case "old_key": return "Cette clé vient d'Anthropic (sk-ant-…). L'app passe maintenant par OpenRouter : colle une clé OpenRouter (sk-or-…) dans Profil → Réglages.";
+    case "auth": return "Clé API refusée. Vérifie ta clé OpenRouter dans Profil → Réglages.";
+    case "credit": return "Crédit OpenRouter épuisé. Recharge ton compte sur openrouter.ai.";
+    case "rate": return "Trop de demandes. Réessaie dans quelques minutes.";
     case "offline": return "Pas de connexion internet. Réessaie quand tu es en ligne.";
     case "refusal": return "Claude n'a pas pu répondre à cette demande. Reformule-la.";
     case "cancelled": return "";
@@ -101,7 +118,7 @@ const ActSchema = z.object({ kcal: z.number(), comment: z.string() });
 const IdeasSchema = z.object({ ideas: z.array(z.object({ titre: z.string(), description: z.string(), kcal: z.number(), p: z.number() })) });
 
 const FV_RULE = `fv : nombre de portions de fruits et légumes au sens du PNNS, au demi près (1 portion = 80 à 100 g de fruits ou légumes frais, surgelés, en conserve, en soupe ou en compote sans sucre ajouté ; un verre de jus compte 1 au maximum ; les graines (courge, chia, lin, tournesol, sésame…) comptent : 30 g = 1 portion ; les pommes de terre et les légumes secs comme les lentilles ne comptent pas ; 0 si aucun)`;
-const profileLine = prefs => `Profil de l'utilisatrice : ${prefs || "femme adulte, objectif recomposition corporelle (moins de gras, plus de muscle), priorité aux protéines."}`;
+const profileLine = prefs => `Profil de l'utilisatrice : ${prefs || "femme adulte, objectif recomposition corporelle (moins de gras, plus de muscle), priorité aux protéines."} Elle mange végétarien (œufs, laitiers et soja bienvenus) ; comme poisson seulement thon, saumon, maquereau (à la moutarde) ; pas de viande. Les idées et astuces proposées doivent respecter ça.`;
 
 /* ---------- features ---------- */
 export async function estimateMeal(apiKey, { text, files, prefs, signal }) {
@@ -127,7 +144,7 @@ export async function estimateDish(apiKey, { name, recipe, servings, signal }) {
   const prompt = `Tu es diététicien. Voici une recette maison${name ? " (" + name + ")" : ""} pour ${servings} portions :
 """${recipe}"""
 Calcule les valeurs nutritionnelles pour UNE portion : kcal, p (protéines g), g (glucides g), l (lipides g).
-comment : une phrase en français sur la teneur en protéines et une astuce simple pour l'augmenter, sans soja.`;
+comment : une phrase en français sur la teneur en protéines et une astuce simple pour l'augmenter.`;
   return ask(apiKey, prompt, DishSchema, { signal });
 }
 
@@ -137,24 +154,25 @@ export async function createDish(apiKey, { text, files, current, servings, prefs
 Si des quantités manquent, prends une recette française typique.${servings ? " La recette fait " + servings + " portions." : ""} Rends :
 name : nom court du plat en français ; servings : nombre de portions de la recette ; portion : description d'une portion (ex. "1 part (1/6 de quiche)") ;
 ${ING_RULE} ;
-comment : une phrase courte en français sur les protéines, avec une astuce simple pour en ajouter si utile (pas de soja).
+comment : une phrase courte en français sur les protéines, avec une astuce simple pour en ajouter si utile.
 ${profileLine(prefs)}`;
   return ask(apiKey, await withImages(files, prompt), NewDishSchema, { signal });
 }
 
 export async function importRecipe(apiKey, { url, types, prefs, signal }) {
   const schema = NewDishSchema.extend({ ok: z.boolean(), image: z.string(), types: z.array(z.enum(types)) });
-  const prompt = `Tu es diététicien. Lis la recette publiée à cette adresse avec l'outil web_fetch : ${url}
+  const prompt = `Tu es diététicien. Lis la recette publiée à cette adresse avec ton outil de lecture de page web : ${url}
 Rends :
 ok : false si la page ne peut pas être lue ou ne contient pas de recette (alors laisse le reste vide) ;
 name : le nom de la recette en français, court ; servings : le nombre de portions indiqué par la recette ; portion : description d'une portion (ex. "1 part (1/4 du plat)") ;
 ${ING_RULE}. Reprends exactement les ingrédients et quantités de la recette (convertis cuillères, pièces et sachets en grammes ou ml) ; ignore le sel, le poivre et les ingrédients "facultatifs" sans quantité ;
 image : l'adresse https complète de la photo principale de la recette (balise og:image), ou "" ;
 types : 1 ou 2 types parmi ${types.join(", ")} (repas = plat principal) ;
-comment : une phrase courte en français sur les protéines du plat, avec une astuce simple pour en ajouter si utile (pas de soja).
+comment : une phrase courte en français sur les protéines du plat, avec une astuce simple pour en ajouter si utile.
 Ne recopie pas les étapes de préparation.
 ${profileLine(prefs)}`;
-  const r = await ask(apiKey, prompt, schema, { signal, tools: [{ type: "web_fetch_20260209", name: "web_fetch", max_uses: 3 }] });
+  // OpenRouter's own fetch tool (Anthropic's web_fetch does not go through OpenRouter)
+  const r = await ask(apiKey, prompt, schema, { signal, tools: [{ type: "openrouter:web_fetch", parameters: { max_uses: 3 } }] });
   if (!r.ok || !r.ingredients.length) throw new AiError("fetch");
   return r;
 }
@@ -194,7 +212,7 @@ const ING_RULE = `ingredients : la liste des ingrédients de la recette ENTIÈRE
 const IMPROVE_RULES = `Propose une version AMÉLIORÉE qui reste le même repas : on doit le reconnaître et avoir envie de le manger.
 - 1 à 3 changements maximum, simples, avec des produits de supermarché français.
 - Priorité aux protéines "invisibles" : graines de courge ou de chanvre, fromage blanc ou skyr dans une sauce, whey neutre ou chocolat dans le lait, pain complet ou aux céréales à la place du pain blanc, pâtes aux lentilles ou pois chiches, parmesan, seitan, lait ou yaourt à la place de l'eau ou de la crème, etc. Ensuite fibres et fruits/légumes.
-- Jamais de soja. Respecte les goûts et contraintes indiqués.
+- Respecte les goûts et contraintes indiqués.
 - Les calories peuvent rester proches ou baisser un peu, mais n'explosent pas.
 Pour chaque changement : type ("ajout" ou "remplacement"), avant (ce qui est remplacé, ou "" pour un ajout), apres (le nouvel ingrédient avec sa quantité), pourquoi (une phrase courte), gainP (protéines gagnées en g, arrondi).`;
 
