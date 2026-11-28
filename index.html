@@ -62,13 +62,15 @@
 
     <!-- BOUGER -->
     <section class="panel" id="tab-bouger" hidden>
-      <div class="card challenge" id="challenge"></div>
       <div class="card" id="moveToday"></div>
+      <div class="card challenge" id="challenge"></div>
+      <div class="card" id="renfoWeek"></div>
       <div class="card">
         <div class="card-h"><h2>Mini-séances</h2><span class="muted small">2 à 10 min, avec minuteur</span></div>
+        <p class="muted small">Touche une séance pour voir chaque exercice expliqué. Le minuteur affiche aussi la consigne pendant l'effort.</p>
         <div class="chips" id="sessFilter">
           <button class="chip" data-f="all" aria-pressed="true">Toutes</button>
-          <button class="chip" data-f="muscle" aria-pressed="false">Muscle</button>
+          <button class="chip" data-f="muscle" aria-pressed="false">Renfo</button>
           <button class="chip" data-f="cardio" aria-pressed="false">Cardio</button>
           <button class="chip" data-f="short" aria-pressed="false">≤ 3 min</button>
         </div>
@@ -90,7 +92,15 @@
 
     <!-- PLATS -->
     <section class="panel" id="tab-plats" hidden>
-      <div class="card">
+      <div class="seg two" id="platsView"><button data-pv="mine" aria-pressed="true"><b>Mes plats</b></button><button data-pv="base" aria-pressed="false"><b>Aliments de base</b></button></div>
+      <div class="card" id="baseCard" hidden>
+        <div class="card-h"><h2>Aliments de base</h2><button class="btn primary sm" data-act="base-new">+ Ajouter un aliment</button></div>
+        <p class="muted small">Les aliments simples qu'on retrouve en ajoutant un repas, rangés par catégorie. Touche un aliment pour corriger ses valeurs ou le masquer.</p>
+        <div class="row"><input type="search" id="baseSearch" placeholder="Chercher un aliment…" autocomplete="off" style="flex:2 1 160px">
+          <select id="baseCat" aria-label="Catégorie" style="flex:1 1 120px"></select></div>
+        <div id="baseList" class="dlist"></div>
+      </div>
+      <div class="card" id="mineCard">
         <div class="card-h"><h2>Mes plats</h2><button class="btn primary sm" id="newDish">+ Créer un plat</button></div>
         <p class="muted small">Tes recettes maison et les produits scannés. Touche un plat pour le modifier, ou « + » pour l'ajouter à un repas.</p>
         <div class="row"><input type="search" id="dishSearch" placeholder="Chercher un plat…" autocomplete="off" style="flex:2 1 160px">

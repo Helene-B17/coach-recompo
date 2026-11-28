@@ -255,3 +255,50 @@ th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color:
 .dtx > b { overflow-wrap: anywhere }
 .mealpick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
 nav.tabs button { font-size: .7rem }
+
+/* ---- Bouger ---- */
+.mv-top { display: grid; grid-template-columns: 120px 1fr; gap: 16px; align-items: center }
+.ring.sm { width: 120px; height: 120px }
+.ring.sm .big { font-size: 1.7rem }
+.mv-stats { display: grid; gap: 8px }
+.mv-stats div { display: flex; align-items: baseline; gap: 8px }
+.mv-stats b { font-family: var(--display); font-size: 1.3rem; font-weight: 800; min-width: 44px }
+.mv-stats span { color: var(--muted); font-size: .85rem }
+.btn.wide { width: 100%; padding: 12px; font-size: 1rem }
+.redo { display: flex; gap: 6px; flex-wrap: wrap; align-items: center }
+.alist { display: grid }
+.arow { display: grid; grid-template-columns: 46px 1fr 16px; gap: 12px; align-items: center; padding: 10px 2px; border-top: 1px solid var(--line); cursor: pointer }
+.arow:active { background: var(--sunk) }
+.chev { color: var(--muted); font-size: 1.3rem }
+.week7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center }
+.wd { display: grid; justify-items: center; gap: 4px }
+.wd-c { width: 38px; height: 38px; border-radius: 99px; background: var(--sunk); display: grid; place-items: center; font-size: 1.1rem; border: 2px solid transparent }
+.wd.on .wd-c { background: color-mix(in srgb, var(--prot) 22%, transparent) }
+.wd.today .wd-c { border-color: var(--prot) }
+.wd-l { font-size: .75rem; font-weight: 700; color: var(--muted) }
+.wd.today .wd-l { color: var(--prot) }
+.sess { cursor: pointer }
+.flowline { display: flex; flex-wrap: wrap; gap: 4px }
+.flow { font-size: .75rem; padding: 3px 8px; border-radius: 99px; background: var(--accent-soft); font-weight: 600 }
+.flow.rest { background: var(--sunk); color: var(--muted); font-weight: 500 }
+.exlist { display: grid; gap: 12px }
+.ex { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start }
+.ex p { margin-top: 2px }
+.exn { width: 28px; height: 28px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; font-size: .85rem }
+.timer .how { max-width: 420px; font-size: .95rem }
+.logbody { display: grid; gap: 14px }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px }
+.tile { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 10px 6px; display: grid; justify-items: center; gap: 4px; font-size: .78rem; font-weight: 600; text-align: center; line-height: 1.2 }
+.tile .ti { font-size: 1.6rem }
+.tile[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent) }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px }
+.seg button { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 4px; display: grid; gap: 1px; font-size: .85rem }
+.seg button span { font-size: .72rem; color: var(--muted) }
+.seg button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft) }
+.kbox { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--sunk) }
+.kbox input { background: var(--surface) }
+.kbox .btn { justify-self: start }
+
+.seg.two { grid-template-columns: 1fr 1fr; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 4px }
+.seg.two button { border: 0; padding: 10px 4px }
+.muted-row { cursor: default; opacity: .8 }

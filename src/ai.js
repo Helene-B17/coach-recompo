@@ -89,6 +89,7 @@ const NewDishSchema = z.object({
   name: z.string(), portion: z.string(), servings: z.number(), recipe: z.string(),
   kcal: z.number(), p: z.number(), g: z.number(), l: z.number(), comment: z.string(),
 });
+const ActSchema = z.object({ kcal: z.number(), comment: z.string() });
 const IdeasSchema = z.object({ ideas: z.array(z.object({ titre: z.string(), description: z.string(), kcal: z.number(), p: z.number() })) });
 
 const profileLine = prefs => `Profil de l'utilisatrice : ${prefs || "femme adulte, objectif recomposition corporelle (moins de gras, plus de muscle), priorité aux protéines."}`;
@@ -141,6 +142,22 @@ Propose 3 idées simples et réalistes pour ce repas (préparation courte, ingr�
 Pour chaque idée : titre, description (une ou deux phrases), kcal, p (protéines g).`;
   const r = await ask(apiKey, prompt, IdeasSchema, { effort: "medium", signal });
   return r.ideas.slice(0, 3);
+}
+
+export async function estimateActivity(apiKey, { activity, detail, minutes, intensity, weight, signal }) {
+  const prompt = `Tu es coach sportif. Estime les calories dépensées (en plus du métabolisme de repos, comme les montres de sport) par une femme de ${weight} kg pour cette activité :
+activité : ${activity}${detail ? " (" + detail + ")" : ""} ; durée : ${minutes} min ; intensité ressentie : ${intensity}.
+Rends kcal (nombre entier réaliste, ni optimiste ni pessimiste) et comment : une phrase courte en français qui explique l'estimation (par exemple la fourchette habituelle).`;
+  return ask(apiKey, prompt, ActSchema, { signal });
+}
+
+export async function estimateFood(apiKey, { text, cats, signal }) {
+  const schema = z.object({ name: z.string(), portion: z.string(), cat: z.enum(cats.map(c => c[0])), kcal: z.number(), p: z.number(), g: z.number(), l: z.number() });
+  const prompt = `Tu es diététicien. Donne les valeurs nutritionnelles de cet aliment, pour la portion indiquée (sinon une portion française habituelle) :
+"""${text}"""
+Utilise les valeurs des tables françaises (Ciqual) ou de l'étiquette du produit s'il s'agit d'une marque connue.
+Rends : name (nom court en français, avec la marque si citée), portion (ex. "1 pot (140 g)"), cat (catégorie parmi : ${cats.map(c => c[0] + " = " + c[1]).join(", ")}), kcal, p (protéines g), g (glucides g), l (lipides g), arrondis.`;
+  return ask(apiKey, prompt, schema, { signal });
 }
 
 export async function testKey(apiKey) {

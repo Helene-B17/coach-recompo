@@ -90,32 +90,69 @@ export const IDEAS = [
   ["parmesan", "Sur les pâtes, soupes et légumes rôtis."],
 ];
 
+// Activities you can log. met = [douce, modérée, soutenue]. renfo = counts as a strength day.
 export const ACTS = [
-  { id: "marche", name: "Marche", met: 3.5, mins: [10, 20, 30, 45], type: "cardio" },
-  { id: "velo", name: "Vélo d'appartement", met: 5.5, mins: [10, 20, 30], type: "cardio" },
-  { id: "aquatonic", name: "Aquatonic", met: 6.5, mins: [30, 45], type: "cardio" },
-  { id: "danse", name: "Danse", met: 5, mins: [5, 10, 20], type: "cardio" },
-  { id: "halteres", name: "Haltères", met: 3.5, mins: [5, 10, 15], type: "muscle" },
-  { id: "menage", name: "Ménage actif", met: 3.3, mins: [15, 30], type: "cardio" },
+  { id: "marche", name: "Marche", icon: "🚶‍♀️", met: [2.8, 3.5, 4.5], renfo: false, min: 30 },
+  { id: "velo", name: "Vélo d'appartement", icon: "🚴‍♀️", met: [3.5, 5.5, 7], renfo: false, min: 30 },
+  { id: "pedalier", name: "Pédalier sous le bureau", icon: "🦶", met: [2, 2.5, 3.5], renfo: false, min: 30 },
+  { id: "aquatonic", name: "Aquatonic", icon: "🌊", met: [5, 6.5, 8], renfo: true, min: 30 },
+  { id: "natation", name: "Natation", icon: "🏊‍♀️", met: [5, 6, 8], renfo: false, min: 30 },
+  { id: "danse", name: "Danse", icon: "💃", met: [3.5, 5, 6.5], renfo: false, min: 10 },
+  { id: "halteres", name: "Renforcement / haltères", icon: "🏋️‍♀️", met: [2.8, 3.5, 5], renfo: true, min: 10 },
+  { id: "pilates", name: "Pilates / yoga", icon: "🧘‍♀️", met: [2.5, 3, 4], renfo: true, min: 20 },
+  { id: "menage", name: "Ménage actif", icon: "🧹", met: [2.8, 3.3, 4], renfo: false, min: 20 },
+  { id: "autre", name: "Autre activité", icon: "✨", met: [3, 4, 6], renfo: false, min: 20 },
 ];
+export const INTENSITY = [["Douce", "tu peux chanter"], ["Modérée", "tu peux parler"], ["Soutenue", "tu es essoufflée"]];
+
+// How to do each exercise: what the mini-sessions and the timer show.
+export const EX = {
+  repos: { name: "Repos", rest: true, how: "Souffle, bois une gorgée d'eau, secoue les bras et les jambes." },
+  recup: { name: "Récupère", rest: true, how: "Ralentis et reprends ton souffle tranquillement." },
+  squat: { name: "Squats lents", how: "Pieds écartés à largeur d'épaules, pointes un peu vers l'extérieur. Descends en 3 secondes comme pour t'asseoir sur une chaise, fesses en arrière. Remonte en poussant dans les talons.", tip: "Genoux dans l'axe des pieds, dos droit. Trop dur ? Descends moins bas." },
+  pointes: { name: "Montées sur pointes", how: "Debout, mains posées sur un plan de travail. Monte sur la pointe des pieds en 1 seconde, tiens 1 seconde, redescends lentement.", tip: "Bon pour les mollets et la circulation des jambes." },
+  curl: { name: "Curl biceps", how: "Debout, un haltère dans chaque main, paumes vers l'avant, coudes collés au corps. Plie les coudes pour monter les haltères vers les épaules, puis redescends en 3 secondes.", tip: "Seuls les avant-bras bougent : ne balance pas le dos." },
+  devepaules: { name: "Développé épaules", how: "Haltères à hauteur des oreilles, paumes vers l'avant. Pousse vers le plafond sans bloquer les coudes, puis redescends lentement.", tip: "Serre le ventre pour ne pas creuser le bas du dos." },
+  rowing: { name: "Rowing penché", how: "Genoux un peu pliés, buste penché vers l'avant, dos bien plat, bras tendus vers le sol. Tire les haltères vers les hanches en serrant les omoplates, puis redescends.", tip: "Regarde le sol un peu devant toi pour garder la nuque alignée." },
+  triceps: { name: "Extension triceps", how: "Assise ou debout, un haltère tenu à deux mains derrière la tête, coudes pointés vers le plafond. Tends les bras vers le haut, puis redescends l'haltère derrière la tête.", tip: "Garde les coudes près des oreilles." },
+  lateral: { name: "Élévations latérales", how: "Bras le long du corps, un haltère dans chaque main. Monte les bras sur les côtés jusqu'à hauteur des épaules, coudes légèrement pliés, puis redescends en 3 secondes.", tip: "Ne monte pas plus haut que les épaules. Trop dur ? Plie davantage les coudes." },
+  danse: { name: "Danse libre", how: "Mets une chanson rythmée et bouge comme tu veux : pas sur place, bras en l'air, tours sur toi-même. Le but est d'être un peu essoufflée.", tip: "Personne ne regarde : plus c'est grand, plus ça compte." },
+  chaise: { name: "Chaise contre le mur", how: "Dos collé au mur, glisse vers le bas jusqu'à plier les genoux (à angle droit si tu peux, sinon moins). Tiens la position en respirant calmement.", tip: "Genoux au-dessus des chevilles. Version brossage de dents : un demi-squat suffit." },
+  pompesbureau: { name: "Pompes contre le bureau", how: "Mains sur le bord d'un bureau stable, à largeur d'épaules. Recule les pieds pour que ton corps forme une planche. Plie les coudes pour amener la poitrine vers le bureau, puis repousse.", tip: "Plus les pieds sont loin, plus c'est dur. Contre un mur, c'est plus facile." },
+  assisdebout: { name: "Assis-debout", how: "Assise au bord de la chaise, pieds à plat. Lève-toi sans t'aider des mains, puis rassieds-toi lentement en 3 secondes.", tip: "Pour corser : bras croisés sur la poitrine." },
+  etirement: { name: "Étirement bras au ciel", how: "Debout, doigts entrelacés, pousse les paumes vers le plafond. Grandis-toi en respirant profondément, puis penche-toi doucement d'un côté, puis de l'autre.", tip: "Aucune douleur : juste une sensation d'étirement." },
+  pont: { name: "Pont fessier", how: "Allongée sur le dos, genoux pliés, pieds à plat. Pousse dans les talons pour monter le bassin jusqu'à aligner genoux, hanches et épaules. Serre les fesses 1 seconde, puis redescends.", tip: "Ce sont les fesses qui travaillent : ne creuse pas le bas du dos." },
+  planche: { name: "Planche sur les genoux", how: "Avant-bras au sol, coudes sous les épaules, genoux posés. Aligne tête, dos et cuisses, rentre le ventre et tiens la position.", tip: "Les fesses ne montent pas et ne s'affaissent pas. Respire normalement." },
+  deadbug: { name: "Dead bug", how: "Allongée sur le dos, bras tendus vers le plafond, genoux pliés au-dessus des hanches. Descends lentement le bras droit derrière la tête et la jambe gauche vers le sol, reviens, puis change de côté.", tip: "Le bas du dos reste collé au sol tout le temps." },
+  superman: { name: "Superman", how: "Allongée sur le ventre, bras tendus devant toi. Décolle un peu les bras, la poitrine et les jambes du sol, tiens 2 secondes, puis redescends.", tip: "Regarde le sol, nuque longue. Un petit mouvement suffit." },
+  fentes: { name: "Fentes alternées", how: "Debout, fais un grand pas en avant et descends le genou arrière vers le sol. Le genou avant reste au-dessus de la cheville. Remonte et change de jambe.", tip: "Tiens-toi à un dossier de chaise si l'équilibre est difficile." },
+  abducg: { name: "Abductions, côté gauche", how: "Allongée sur le côté droit, tête posée sur le bras, jambes tendues. Monte la jambe gauche d'environ 40 cm, pointe de pied vers l'avant, puis redescends lentement.", tip: "Ne bascule pas le bassin vers l'arrière." },
+  abducd: { name: "Abductions, côté droit", how: "Même mouvement allongée sur le côté gauche : monte la jambe droite d'environ 40 cm, puis redescends lentement.", tip: "Ne bascule pas le bassin vers l'arrière." },
+  pompescanape: { name: "Pompes inclinées", how: "Mains sur l'assise du canapé (ou d'une chaise calée contre un mur), corps en planche. Descends la poitrine vers l'assise, puis repousse.", tip: "Genoux au sol si c'est trop dur." },
+  escaliers: { name: "Escaliers", how: "Monte et descends les escaliers à ton rythme, en t'aidant de la rampe.", tip: "Tu dois être essoufflée tout en pouvant encore parler." },
+  velovite: { name: "Pédale vite", how: "Augmente la cadence ou la résistance : tu dois être bien essoufflée, sans pouvoir tenir une conversation.", tip: "30 secondes seulement : donne tout." },
+  velocalme: { name: "Pédale tranquille", rest: true, how: "Pédale doucement pour récupérer avant la prochaine accélération." },
+  marche: { name: "Marche", how: "Marche d'un bon pas, dehors ou dans l'appartement, épaules relâchées et bras qui balancent.", tip: "Après un repas, ça aide aussi la digestion." },
+};
 
 const rep = (n, steps) => Array.from({ length: n }, () => steps).flat();
+// steps: [exercise key, seconds]
 export const SESSIONS = [
-  { id: "cafe", name: "Squats café", when: "Pendant que l'eau chauffe", type: "muscle", met: 5, steps: [["Squats lents (descends en 3 s)", 40], ["Repos", 20], ["Squats lents", 40], ["Repos", 20], ["Montées sur la pointe des pieds", 40]] },
-  { id: "bras", name: "Bras 2 kg", when: "Haltères posés à côté du bureau", type: "muscle", met: 3.5, steps: [["Curl biceps", 45], ["Repos", 15], ["Développé épaules", 45], ["Repos", 15], ["Rowing penché, dos plat", 45], ["Repos", 15], ["Extensions triceps derrière la tête", 45], ["Repos", 15], ["Élévations latérales", 45]] },
-  { id: "chanson", name: "Une chanson, une danse", when: "Entre deux réunions", type: "cardio", met: 5, steps: [["Mets ta chanson préférée et bouge", 210]] },
-  { id: "dents", name: "Chaise du brossage", when: "Pendant le brossage de dents", type: "muscle", met: 3, steps: [["Chaise contre le mur (ou demi-squat)", 40], ["Montées sur pointes", 40], ["Chaise contre le mur", 40]] },
-  { id: "bureau", name: "Fin de réunion", when: "Dès que tu raccroches", type: "muscle", met: 4, steps: [["Pompes contre le bureau", 40], ["Repos", 15], ["Assis-debout depuis ta chaise", 40], ["Repos", 15], ["Étirement : bras au ciel, dos long", 30]] },
-  { id: "canape", name: "Gainage canapé", when: "Pendant un épisode", type: "muscle", met: 3.5, steps: [["Pont fessier", 40], ["Repos", 20], ["Planche sur les genoux", 30], ["Repos", 20], ["Dead bug : bras et jambe opposés", 40], ["Repos", 20], ["Superman allongée sur le ventre", 30]] },
-  { id: "tv", name: "Jambes devant la TV", when: "Pendant la pub ou le générique", type: "muscle", met: 4, steps: [["Fentes alternées", 40], ["Repos", 20], ["Abductions allongée, côté gauche", 40], ["Abductions allongée, côté droit", 40], ["Repos", 20], ["Pompes inclinées sur le canapé", 30]] },
-  { id: "escaliers", name: "Snack escaliers", when: "Si tu as des escaliers à portée", type: "cardio", met: 8, steps: [["Monte et descends à ton rythme", 60], ["Récupère", 30], ["Monte et descends", 60]] },
-  { id: "velohiit", name: "Vélo fractionné doux", when: "Avec une série devant toi", type: "cardio", met: 6.5, steps: rep(5, [["Pédale vite", 30], ["Tranquille", 90]]) },
-  { id: "digest", name: "Marche digestive", when: "Juste après le déjeuner", type: "cardio", met: 3.5, steps: [["Marche dehors ou dans l'appart", 600]] },
+  { id: "cafe", name: "Squats café", when: "Pendant que l'eau chauffe", type: "muscle", target: "Cuisses et fessiers", met: 5, steps: [["squat", 40], ["repos", 20], ["squat", 40], ["repos", 20], ["pointes", 40]] },
+  { id: "bras", name: "Bras 2 kg", when: "Haltères posés à côté du bureau", type: "muscle", target: "Bras, épaules et haut du dos", met: 3.5, steps: [["curl", 45], ["repos", 15], ["devepaules", 45], ["repos", 15], ["rowing", 45], ["repos", 15], ["triceps", 45], ["repos", 15], ["lateral", 45]] },
+  { id: "chanson", name: "Une chanson, une danse", when: "Entre deux réunions", type: "cardio", target: "Cœur et bonne humeur", met: 5, steps: [["danse", 210]] },
+  { id: "dents", name: "Chaise du brossage", when: "Pendant le brossage de dents", type: "muscle", target: "Cuisses et mollets", met: 3, steps: [["chaise", 40], ["pointes", 40], ["chaise", 40]] },
+  { id: "bureau", name: "Fin de réunion", when: "Dès que tu raccroches", type: "muscle", target: "Pectoraux, bras et cuisses", met: 4, steps: [["pompesbureau", 40], ["repos", 15], ["assisdebout", 40], ["repos", 15], ["etirement", 30]] },
+  { id: "canape", name: "Gainage canapé", when: "Pendant un épisode", type: "muscle", target: "Ventre, dos et fessiers", met: 3.5, steps: [["pont", 40], ["repos", 20], ["planche", 30], ["repos", 20], ["deadbug", 40], ["repos", 20], ["superman", 30]] },
+  { id: "tv", name: "Jambes devant la TV", when: "Pendant la pub ou le générique", type: "muscle", target: "Cuisses, fessiers et bras", met: 4, steps: [["fentes", 40], ["repos", 20], ["abducg", 40], ["abducd", 40], ["repos", 20], ["pompescanape", 30]] },
+  { id: "escaliers", name: "Snack escaliers", when: "Si tu as des escaliers à portée", type: "cardio", target: "Cœur et cuisses", met: 8, steps: [["escaliers", 60], ["recup", 30], ["escaliers", 60]] },
+  { id: "velohiit", name: "Vélo fractionné doux", when: "Avec une série devant toi", type: "cardio", target: "Cœur, endurance", met: 6.5, steps: rep(5, [["velovite", 30], ["velocalme", 90]]) },
+  { id: "digest", name: "Marche digestive", when: "Juste après le déjeuner", type: "cardio", target: "Digestion et glycémie", met: 3.5, steps: [["marche", 600]] },
 ];
 export const sessSec = s => s.steps.reduce((a, x) => a + x[1], 0);
-export const REST_STEPS = new Set(["Repos", "Récupère", "Tranquille"]);
+export const isRest = k => !!EX[k]?.rest;
 
 export const DEFAULTS = {
-  weight: 60, bmr: 1300, factor: 1.35, deficit: 100, protPerKg: 1.6, fatPct: 30, actShare: 80, waterGoal: 8, waterShow: true, waterMl: 250,
+  weight: 60, bmr: 1300, factor: 1.35, deficit: 100, protPerKg: 1.6, fatPct: 30, actShare: 80, waterGoal: 8, waterShow: true, waterMl: 250, moveGoal: 30,
   apiKey: "", prefs: "", inbody: null, theme: "light",
 };
