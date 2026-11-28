@@ -747,3 +747,23 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .rem:last-child { border-bottom: 0 }
 .rem > span { display: grid; min-width: 0 }
 .rem input[type=time] { width: 92px; padding: 6px 6px }
+
+/* pantry */
+.pn-add { display: grid; grid-template-columns: 1fr auto; gap: 8px }
+.pn-add input { grid-column: 1 / -1 }
+.pn-h { margin: 10px 0 2px; font-size: .82rem; font-weight: 700; color: var(--ink) }
+.pn-h .muted { font-weight: 500 }
+.pn-list { display: flex; flex-wrap: wrap; gap: 6px }
+.pn-i { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); overflow: hidden }
+.pn-n { border: 0; background: none; color: inherit; padding: 6px 4px 6px 12px; font-size: .85rem; font-weight: 600 }
+.pn-x { border: 0; background: none; color: var(--muted); padding: 6px 10px 6px 6px; font-size: .8rem }
+.ai-box .spin { display: inline-block; vertical-align: -3px; width: 14px; height: 14px; border-radius: 99px; border: 2px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; animation: dspin .8s linear infinite }
+.shop-i.have { background: color-mix(in srgb, var(--ok) 13%, transparent); border-radius: 10px; padding-left: 8px; padding-right: 8px }
+.have-t { display: block; font-style: normal; font-size: .75rem; color: var(--ok); font-weight: 600 }
+.have-n { margin: 4px 0 0; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--ok) 13%, transparent) }
+/* seasonal fruits & veg */
+.fv-sea { display: grid; gap: 6px; margin-top: 8px; padding: 10px; border-radius: 12px; background: color-mix(in srgb, var(--ok) 9%, var(--surface)) }
+.fv-sea .chips { flex-wrap: wrap }
+/* profile sections */
+.psec { margin: 14px 4px -4px; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700 }
+.psec:first-child { margin-top: 2px }

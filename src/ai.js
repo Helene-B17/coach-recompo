@@ -244,6 +244,16 @@ Rends name (nom court en français), grams (la quantité indiquée en grammes ou
   return ask(apiKey, prompt, Ing, { signal });
 }
 
+export async function fillPantry(apiKey, { text, files, tags, signal }) {
+  const schema = z.object({ items: z.array(z.object({ name: z.string(), tag: z.enum(tags.map(t => t[0])) })), comment: z.string() });
+  const prompt = `Aide-moi à faire l'inventaire de mon garde-manger.
+${files && files.length ? "Des photos de mon frigo ou de mes placards sont jointes : liste les produits que tu reconnais avec assez de certitude." : ""}
+Ce que j'ai écrit : """${text || "voir les photos"}"""
+Pour chaque produit : name (nom court et générique en français, avec une majuscule, sans quantité ni marque, ex. « Pois chiches en conserve », « Skyr nature », « Cumin »), tag (rangement) parmi : ${tags.map(t => `${t[0]} = ${t[2]}`).join(" ; ")}.
+Un produit par élément, sans doublon. comment : une phrase courte en français (ce que tu n'as pas pu identifier, s'il y a lieu ; sinon une remarque utile).`;
+  return ask(apiKey, await withImages(files, prompt), schema, { signal });
+}
+
 export async function testKey(apiKey) {
   await ask(apiKey, "Réponds avec ok = true.", z.object({ ok: z.boolean() }));
   return true;

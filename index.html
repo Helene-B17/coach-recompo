@@ -63,8 +63,8 @@
     <!-- BOUGER -->
     <section class="panel" id="tab-bouger" hidden>
       <div class="card" id="moveToday"></div>
-      <div class="card challenge" id="challenge"></div>
       <div class="card" id="renfoWeek"></div>
+      <div class="card challenge" id="challenge"></div>
       <div class="card">
         <div class="card-h"><h2>Mini-séances<button class="help-q" data-act="help" data-h="sess" aria-label="Explication">?</button></h2><span class="muted small">2 à 10 min, avec minuteur</span></div>
         <div class="chips" id="sessFilter">
@@ -91,9 +91,10 @@
 
     <!-- PLATS -->
     <section class="panel" id="tab-plats" hidden>
-      <div class="seg two" id="platsView"><button data-pv="base" aria-pressed="false"><b>Aliments de base</b></button><button data-pv="mine" aria-pressed="true"><b>Mes plats</b></button><button data-pv="rec" aria-pressed="false"><b>Recettes</b></button><button data-pv="menu" aria-pressed="false"><b>Menu</b></button></div>
+      <div class="seg two" id="platsView"><button data-pv="base" aria-pressed="false"><b>Aliments</b></button><button data-pv="mine" aria-pressed="true"><b>Mes plats</b></button><button data-pv="rec" aria-pressed="false"><b>Recettes</b></button><button data-pv="menu" aria-pressed="false"><b>Menu</b></button></div>
       <div class="card" id="recCard" hidden></div>
       <div class="card" id="menuCard" hidden></div>
+      <div class="card" id="pantryCard" hidden></div>
       <div class="card" id="baseCard" hidden>
         <div class="card-h"><h2>Aliments de base<button class="help-q" data-act="help" data-h="base" aria-label="Explication">?</button></h2></div>
         <div class="pl-act"><button class="btn primary pl-main" data-act="base-new"><span aria-hidden="true">＋</span> Ajouter un aliment</button></div>
@@ -125,10 +126,10 @@
 
     <!-- PROFIL -->
     <section class="panel" id="tab-profil" hidden>
-      <div class="card" id="inbody"></div>
+      <h3 class="psec">Mon corps</h3>
       <div class="card" id="weightCard"></div>
       <div class="card">
-        <div class="card-h"><h2>Suivi des mesures</h2><span class="muted small">Toutes les 4–6 semaines</span></div>
+        <div class="card-h"><h2>Mes mesures</h2><span class="muted small">Toutes les 4–6 semaines</span></div>
         <div class="form-grid">
           <div class="field"><label for="mDate">Date</label><input type="date" id="mDate"></div>
           <div class="field"><label for="mPoids">Poids (kg)</label><input type="number" id="mPoids" step="0.1" inputmode="decimal"></div>
@@ -139,13 +140,22 @@
         <div><button class="btn primary sm" id="addMeasure">Ajouter la mesure</button></div>
         <div class="tablewrap" id="measures"></div>
       </div>
+      <div class="card" id="inbody"></div>
+      <h3 class="psec">Mes objectifs</h3>
       <div class="card">
-        <div class="card-h"><h2>Apparence</h2></div>
-        <div class="chips" id="themeChips">
-          <button class="chip" data-theme-pick="light" aria-pressed="false">Clair</button>
-          <button class="chip" data-theme-pick="dark" aria-pressed="false">Sombre</button>
-          <button class="chip" data-theme-pick="auto" aria-pressed="false">Comme le téléphone</button>
+        <div class="card-h"><h2>Mes besoins du jour<button class="help-q" data-act="help" data-h="needs" aria-label="Explication">?</button></h2></div>
+        <div class="form-grid">
+          <div class="field"><label for="sWeight">Poids (kg)</label><input type="number" id="sWeight" step="0.1" inputmode="decimal"></div>
+          <div class="field"><label for="sBmr">Métabolisme de base (kcal)</label><input type="number" id="sBmr" step="1" inputmode="numeric"></div>
+          <div class="field"><label for="sFactor">Facteur d'activité</label><input type="number" id="sFactor" step="0.05" inputmode="decimal"></div>
+          <div class="field"><label for="sDeficit">Déficit (kcal)</label><input type="number" id="sDeficit" step="10" inputmode="numeric"></div>
+          <div class="field"><label for="sProt">Protéines (g/kg)</label><input type="number" id="sProt" step="0.1" inputmode="decimal"></div>
+          <div class="field"><label for="sFat">Lipides (% des kcal)</label><input type="number" id="sFat" step="1" inputmode="numeric"></div>
+          <div class="field" id="sActF"><label for="sAct">Activité comptée (%)</label><input type="number" id="sAct" step="5" inputmode="numeric"></div>
         </div>
+        <div class="row" style="flex-wrap:nowrap;gap:6px"><label class="switch"><input type="checkbox" id="sSport"><span>Mon sport augmente mes calories et macros du jour</span></label><button class="help-q" data-act="help" data-h="sport" aria-label="Explication">?</button></div>
+        <div class="field"><label for="sPrefs">Mes goûts et contraintes (lus par Claude)</label><textarea id="sPrefs" placeholder="Peu de viande, pas de soja, œufs seulement brouillés bien cuits ou en quiche…"></textarea></div>
+        <div><button class="btn primary sm" id="saveSettings">Enregistrer</button></div>
       </div>
       <div class="card">
         <div class="card-h"><h2>Fruits et légumes<button class="help-q" data-act="help" data-h="fvset" aria-label="Explication">?</button></h2><label class="switch"><input type="checkbox" id="fvShow"><span>Afficher sur Assiette</span></label></div>
@@ -165,29 +175,10 @@
         </div>
         <p class="muted small" id="wSum"></p>
       </div>
-      <div class="card">
-        <h2>Réglages des besoins<button class="help-q" data-act="help" data-h="needs" aria-label="Explication">?</button></h2>
-        <div class="form-grid">
-          <div class="field"><label for="sWeight">Poids (kg)</label><input type="number" id="sWeight" step="0.1" inputmode="decimal"></div>
-          <div class="field"><label for="sBmr">Métabolisme de base (kcal)</label><input type="number" id="sBmr" step="1" inputmode="numeric"></div>
-          <div class="field"><label for="sFactor">Facteur d'activité</label><input type="number" id="sFactor" step="0.05" inputmode="decimal"></div>
-          <div class="field"><label for="sDeficit">Déficit (kcal)</label><input type="number" id="sDeficit" step="10" inputmode="numeric"></div>
-          <div class="field"><label for="sProt">Protéines (g/kg)</label><input type="number" id="sProt" step="0.1" inputmode="decimal"></div>
-          <div class="field"><label for="sFat">Lipides (% des kcal)</label><input type="number" id="sFat" step="1" inputmode="numeric"></div>
-          <div class="field" id="sActF"><label for="sAct">Activité comptée (%)</label><input type="number" id="sAct" step="5" inputmode="numeric"></div>
-        </div>
-        <div class="row" style="flex-wrap:nowrap;gap:6px"><label class="switch"><input type="checkbox" id="sSport"><span>Mon sport augmente mes calories et macros du jour</span></label><button class="help-q" data-act="help" data-h="sport" aria-label="Explication">?</button></div>
-        <div class="field"><label for="sPrefs">Mes goûts et contraintes (lus par Claude)</label><textarea id="sPrefs" placeholder="Peu de viande, pas de soja, œufs seulement brouillés bien cuits ou en quiche…"></textarea></div>
-        <div><button class="btn primary sm" id="saveSettings">Enregistrer</button></div>
-      </div>
-      <div class="card">
-        <h2>Claude (via OpenRouter)<button class="help-q" data-act="help" data-h="key" aria-label="Explication">?</button></h2>
-        <div class="row"><input type="password" id="sKey" placeholder="sk-or-…" autocomplete="off" style="flex:3 1 220px"><button class="btn soft" id="testKey" style="flex:0 0 auto">Enregistrer et tester</button></div>
-        <div class="note" id="keyStatus"></div>
-      </div>
       <div class="card" id="remCard"></div>
+      <h3 class="psec">Mes données et l'app</h3>
       <div class="card">
-        <h2>Sauvegarde<button class="help-q" data-act="help" data-h="backup" aria-label="Explication">?</button></h2>
+        <div class="card-h"><h2>Sauvegarde<button class="help-q" data-act="help" data-h="backup" aria-label="Explication">?</button></h2></div>
         <div class="bk">
           <div class="bk-r"><button class="btn primary sm" id="exportBtn">⬇️ Tout exporter</button><button class="help-q" data-act="help" data-h="expall" aria-label="Ce que contient ce fichier">?</button></div>
           <div class="bk-r"><button class="btn sm" data-act="exp-dishes">🍽️ Exporter mes plats</button><button class="help-q" data-act="help" data-h="expdish" aria-label="Ce que contient ce fichier">?</button></div>
@@ -196,6 +187,19 @@
           <input type="file" id="importFile" accept="application/json,.json,.md,.markdown,.txt,text/markdown,text/plain" hidden>
         </div>
         <div class="note" id="backupStatus"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>Claude<button class="help-q" data-act="help" data-h="key" aria-label="Explication">?</button></h2><span class="label">via OpenRouter</span></div>
+        <div class="row"><input type="password" id="sKey" placeholder="sk-or-…" autocomplete="off" style="flex:3 1 220px"><button class="btn soft" id="testKey" style="flex:0 0 auto">Enregistrer et tester</button></div>
+        <div class="note" id="keyStatus"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>Apparence</h2></div>
+        <div class="chips" id="themeChips">
+          <button class="chip" data-theme-pick="light" aria-pressed="false">Clair</button>
+          <button class="chip" data-theme-pick="dark" aria-pressed="false">Sombre</button>
+          <button class="chip" data-theme-pick="auto" aria-pressed="false">Comme le téléphone</button>
+        </div>
       </div>
     </section>
   </main>

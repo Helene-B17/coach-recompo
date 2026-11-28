@@ -442,3 +442,21 @@ export const DEFAULTS = {
   weight: 60, bmr: 1300, factor: 1.35, deficit: 100, protPerKg: 1.6, fatPct: 30, actShare: 80, waterGoal: 8, waterShow: true, waterMl: 250, moveGoal: 30, fvShow: true, fvGoal: 5,
   apiKey: "", prefs: "", inbody: null, theme: "light",
 };
+
+// Fruits and vegetables in season in France. [emoji, name, f = fruit / l = légume, months]
+const SM = r => { const out = []; for (const part of r.split(",")) { const [a, b = a] = part.split("-").map(Number); for (let m = a; ; m = m % 12 + 1) { out.push(m); if (m === b) break; } } return out; };
+export const SEASON = [
+  ["🍎", "Pomme", "f", "8-4"], ["🍐", "Poire", "f", "8-3"], ["🍊", "Clémentine", "f", "11-2"], ["🍊", "Orange", "f", "12-4"],
+  ["🥝", "Kiwi", "f", "11-4"], ["🍋", "Citron", "f", "12-3"], ["🍊", "Pamplemousse", "f", "1-4"], ["🍓", "Fraise", "f", "4-7"],
+  ["🍒", "Cerise", "f", "5-7"], ["🍑", "Abricot", "f", "6-8"], ["🍑", "Pêche", "f", "6-9"], ["🍈", "Melon", "f", "6-9"],
+  ["🍉", "Pastèque", "f", "7-8"], ["🫐", "Myrtille", "f", "7-9"], ["🍓", "Framboise", "f", "6-9"], ["🍇", "Raisin", "f", "8-10"],
+  ["🟣", "Prune", "f", "7-9"], ["🟤", "Figue", "f", "8-10"], ["🌿", "Rhubarbe", "f", "4-6"], ["🍏", "Coing", "f", "10-11"],
+  ["🥕", "Carotte", "l", "1-12"], ["🥬", "Poireau", "l", "9-4"], ["🥬", "Chou vert", "l", "10-3"], ["🟣", "Chou rouge", "l", "10-3"],
+  ["🥦", "Brocoli", "l", "6-11"], ["🥦", "Chou-fleur", "l", "9-4"], ["🥬", "Chou de Bruxelles", "l", "10-2"], ["🎃", "Potiron", "l", "9-2"],
+  ["🎃", "Butternut", "l", "9-2"], ["🥒", "Courgette", "l", "6-9"], ["🍆", "Aubergine", "l", "7-9"], ["🍅", "Tomate", "l", "6-9"],
+  ["🫑", "Poivron", "l", "7-10"], ["🥒", "Concombre", "l", "5-9"], ["🥗", "Salade", "l", "4-10"], ["🌱", "Mâche", "l", "10-3"],
+  ["🥬", "Endive", "l", "10-4"], ["🍃", "Épinards", "l", "3-5,9-11"], ["🟣", "Betterave", "l", "7-3"], ["🥔", "Céleri-rave", "l", "10-3"],
+  ["⚪", "Navet", "l", "10-3"], ["🥕", "Panais", "l", "10-3"], ["🔴", "Radis", "l", "4-7"], ["🫛", "Petits pois", "l", "5-7"],
+  ["🫛", "Haricots verts", "l", "6-9"], ["🌿", "Asperge", "l", "4-6"], ["🌸", "Artichaut", "l", "5-9"], ["🌿", "Fenouil", "l", "6-10"],
+  ["🍄", "Champignons", "l", "1-12"], ["🥔", "Topinambour", "l", "10-3"], ["🥬", "Blettes", "l", "6-11"], ["🌽", "Maïs", "l", "8-9"],
+].map(([i, n, t, r]) => ({ i, n, t, m: SM(r) }));
