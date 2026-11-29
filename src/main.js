@@ -758,7 +758,7 @@ const EQ_SVG = {
   all: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
   corps: '<circle cx="12" cy="4.6" r="2.1"/><path d="M5.5 9.6 12 8.4l6.5 1.2M12 8.4v6M12 14.4 8.6 20.5M12 14.4l3.4 6.1"/>',
   cardio: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/><path d="M7.5 12.5h2.6l1.3-2.4 2 4.4 1.3-2h1.8"/>',
-  assise: '<path d="M7.5 3.5v10M7.5 13.5h9.5v-2.5M8.5 13.5v7M16 13.5v7M7.5 7h4"/>',
+  assise: '<circle cx="10.5" cy="4.3" r="2"/><path d="M10.5 7.2v5.6h5.2v6.7M10.5 9.4l3.6 1.6M5.5 6.5v14M5.5 15.3h7.5M12 15.3v5.2"/>',
   halteres: '<rect x="4.6" y="7" width="3.4" height="10" rx="1.2"/><rect x="16" y="7" width="3.4" height="10" rx="1.2"/><path d="M8 12h8M2.6 10v4M21.4 10v4"/>',
   elastique: '<path d="M2.5 13.5c2.4-5 4.8 3 7.2-1.5s4.8 3 7.2-1.5 2.9 1.5 4.6 1.5"/><path d="M2.5 9.5c2.4-5 4.8 3 7.2-1.5s4.8 3 7.2-1.5 2.9 1.5 4.6 1.5" opacity=".45"/>',
   tube: '<rect x="1.8" y="3.2" width="5.4" height="3.2" rx="1.6"/><rect x="16.8" y="3.2" width="5.4" height="3.2" rx="1.6"/><path d="M4.5 6.4V9c0 11.5 15 11.5 15 0V6.4"/>',
