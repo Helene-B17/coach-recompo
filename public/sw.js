@@ -18,7 +18,9 @@ async function prune(html) {
 self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
-  const net = fetch(req).then(res => {
+  const net = fetch(req).then(async res => {
+    // an old code file removed by an update: serve the copy kept in the cache if there is one
+    if (!res.ok) return (await caches.match(req)) || res;
     if (res.ok) {
       const copy = res.clone();
       caches.open(CACHE).then(c => c.put(req, copy));

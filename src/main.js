@@ -6,11 +6,20 @@ const AI = () => {
   if (!aiMod) aiMod = import("./ai.js").catch(e => {
     aiMod = null;
     // after an update the old code chunk no longer exists: reload once to get the new version
-    if (navigator.onLine && !sessionStorage.getItem("aiReload")) { sessionStorage.setItem("aiReload", "1"); flushSave(); location.reload(); }
+    if (navigator.onLine && !sessionStorage.getItem("aiReload")) { sessionStorage.setItem("aiReload", "1"); flushSave(); keepDishDraft(); location.reload(); }
     throw e;
   });
   return aiMod;
 };
+// a dish being written survives a reload of the app (it is reopened on start)
+function keepDishDraft() { try { if (DD && $("#dishEd")) localStorage.setItem("dishDraft", JSON.stringify({ at: Date.now(), dd: { ...DD, imp: null, busy: false, top: false, msg: "" } })); } catch { /* storage full */ } }
+function restoreDishDraft() {
+  try {
+    const raw = localStorage.getItem("dishDraft"); if (!raw) return; localStorage.removeItem("dishDraft");
+    const { at, dd } = JSON.parse(raw); if (!dd || Date.now() - at > 6 * 3600e3) return;
+    DD = { ...dd, msg: "Ton plat en cours a été gardé : tu peux continuer." }; showDish();
+  } catch { /* bad draft */ }
+}
 const aiMessage = async e => { try { return (await AI()).aiMessage(e); } catch (x) { return "Pas de connexion internet. Réessaie quand tu es en ligne."; } };
 import { canScanLive, startScanner, lookupBarcode } from "./barcode.js";
 
@@ -1385,7 +1394,25 @@ function renderBanner() {
   b.innerHTML = msg ? `<p class="small">${msg}</p><div><button class="btn sm" data-act="goto-profil">Ouvrir le profil</button></div>` : "";
 }
 /* ---------- render: dishes tab ---------- */
-const DS = { q: "", f: "all", sort: "used" };
+const DS = { q: "", f: "all", sort: "recent" };
+// most recent of: last day the dish was eaten, day it was created (new dishes keep "created"; older ids start with the time)
+function dishLastUse() {
+  const last = {};
+  for (const [k, d] of Object.entries(S.days)) for (const e of d.entries || []) { const n = e.name.toLowerCase(), t = dateOf(k).getTime(); if (!(last[n] >= t)) last[n] = t; }
+  return last;
+}
+function dishRecency(id, f, last) {
+  const fromId = /^d[0-9a-z]{8}/.test(id) ? parseInt(id.slice(1, 9), 36) : 0;
+  return Math.max(last[f.name.toLowerCase()] || 0, f.created || 0, fromId > 1.5e12 && fromId < 4e12 ? fromId : 0);
+}
+// dish types that suit each meal: shown first when choosing a dish for that meal
+const MEAL_TYPES = { pdj: ["pdj"], gouter: ["gouter"], dej: ["repas", "entree", "dessert"], diner: ["repas", "entree", "dessert"] };
+const fitsMeal = (f, meal) => typesOf(f).some(t => (MEAL_TYPES[meal] || []).includes(t));
+function sortDishesFor(entries, meal) {
+  const last = dishLastUse();
+  return entries.map(([id, f]) => ({ id, f, fit: meal && fitsMeal(f, meal) ? 1 : 0, r: dishRecency(id, f, last) }))
+    .sort((a, b) => b.fit - a.fit || b.r - a.r || a.f.name.localeCompare(b.f.name)).map(x => [x.id, x.f]);
+}
 function dishUsage() {
   const n = {};
   for (const d of Object.values(S.days)) for (const e of d.entries || []) { const k = e.name.toLowerCase(); n[k] = (n[k] || 0) + 1; }
@@ -1410,6 +1437,7 @@ function renderDishes() {
   if (DS.f === "fav") list = list.filter(x => isFavF(x.f.name)); else if (DS.f === "none") list = list.filter(x => !typesOf(x.f).length); else if (DS.f !== "all") list = list.filter(x => typesOf(x.f).includes(DS.f));
   if (q) list = list.filter(x => norm(x.f.name).includes(q));
   if (DS.sort === "pn") list.sort((a, b) => (pnStatus(a.f) ?? 99) - (pnStatus(b.f) ?? 99) || a.f.name.localeCompare(b.f.name)); else
+  if (DS.sort === "recent") { const last = dishLastUse(); list.sort((a, b) => dishRecency(b.id, b.f, last) - dishRecency(a.id, a.f, last) || a.f.name.localeCompare(b.f.name)); } else
   list.sort(DS.sort === "az" ? (a, b) => a.f.name.localeCompare(b.f.name) : DS.sort === "prot" ? (a, b) => b.f.p - a.f.p : (a, b) => b.n - a.n || a.f.name.localeCompare(b.f.name));
   const total = Object.keys(S.foods).length;
   $("#dishList").innerHTML = list.length ? list.map(({ id, f, n, prod }) => `<div class="drow dish-row" data-act="edit-dish" data-id="${esc(id)}" role="button" tabindex="0">
@@ -1546,8 +1574,8 @@ function openPlanPick(k, m) {
   renderPlanList();
 }
 function renderPlanList() {
-  const q = norm(MENU.s.trim()), use = dishUsage();
-  const list = Object.entries(S.foods).filter(([, f]) => !q || norm(f.name).includes(q)).sort((a, b) => (use[b[1].name.toLowerCase()] || 0) - (use[a[1].name.toLowerCase()] || 0) || a[1].name.localeCompare(b[1].name));
+  const q = norm(MENU.s.trim());
+  const list = sortDishesFor(Object.entries(S.foods).filter(([, f]) => !q || norm(f.name).includes(q)), MENU.pick?.m);
   $("#planList").innerHTML = list.length ? list.slice(0, 80).map(([id, f]) => `<button class="food" data-act="plan-add" data-id="${esc(id)}">
       <span><div class="nm">${esc(f.name)}</div><div class="mac">${esc(f.portion || "1 part")} · <b>P ${r1(f.p)}</b>${f.ings?.length ? ` · ${f.ings.length} ingrédients` : ""}</div></span><span class="k num">${r0(f.kcal)} kcal<span class="plus">+</span></span></button>`).join("")
     : `<p class="muted small">Aucun plat. Crée ou importe tes plats dans « Mes plats ».</p>`;
@@ -1904,6 +1932,7 @@ function openAdd(meal) {
   renderFoodList();
 }
 function renderFoodList() {
+  qtyStep($("#foodList"), false);
   const q = norm(addState.q.trim());
   const hab = habitFoods(addState.meal);
   const favL = allFoods().filter(f => isFavF(f.name));
@@ -1912,6 +1941,7 @@ function renderFoodList() {
   if (!q && addState.cat === "fav") list = favL;
   else if (!q && addState.cat === "hab") list = hab;
   else if (q) { const seen = new Set(); list = [...recentFoods(), ...allFoods()].filter(f => { const n = norm(f.name); if (!n.includes(q) || seen.has(n)) return false; seen.add(n); return true; }); }
+  else if (addState.cat === "mes") list = sortDishesFor(Object.entries(S.foods), addState.meal).map(([id, f]) => ({ ...f, id: "mes:" + id, cat: "mes" }));
   else list = addState.cat === "recent" ? recentFoods() : allFoods().filter(f => f.cat === addState.cat);
   $("#foodList").innerHTML = (!q && addState.cat === "hab" && list.length ? `<p class="muted small hab-h">Ce que tu prends souvent au ${esc(mealLabel(addState.meal).toLowerCase())} ces dernières semaines</p>` : "") + (list.length ? list.slice(0, 80).map(f => `<button class="food" data-act="pick" data-id="${esc(f.id)}">
       <span><div class="nm">${isFavF(f.name) ? `<span class="fav-s" aria-label="Favori">⭐</span> ` : ""}${esc(f.name)}</div><div class="mac">${esc(f.portion)} · <b>P ${r1(f.p)}</b> · G ${r1(f.g)} · L ${r1(f.l)}${f.times ? ` · <span class="hab-n">${f.times} fois</span>` : ""}</div></span>
@@ -1935,6 +1965,7 @@ function pickState(f) {
 }
 function renderPickQty() {
   const P = addState.sel, el = $("#foodList"); if (!P || !el) return;
+  qtyStep(el, true);
   const f = P.f, U = P.ml ? "ml" : "g", k = P.g0 ? P.amt / P.g0 : P.amt;
   const tot = `<b>${r0(f.kcal * k)} kcal</b> · <span style="color:var(--prot);font-weight:700">${fr(r1(f.p * k))} g protéines</span> <span class="muted small">G ${fr(r1(f.g * k))} · L ${fr(r1(f.l * k))}</span>`;
   const near = v => Math.abs(P.amt - v) < 0.5;
@@ -2224,7 +2255,8 @@ function dishRecord(src) {
 }
 function saveDish() {
   if (!DD.name.trim()) { $("#dName").focus(); return; }
-  const nid = DD.id || "d" + uid(), old = S.foods[nid] || {};
+  const nid = DD.id || "d" + uid(), old = S.foods[nid] || { created: Date.now() };
+  try { localStorage.removeItem("dishDraft"); } catch { /* blocked */ }
   if (old.name && lc(old.name) !== lc(DD.name.trim())) keepDishInDays(old);
   S.foods[nid] = { ...old, ...dishRecord(DD) };
   DD = null; save(); closeModal(); renderAll(); toast("Plat enregistré");
@@ -2278,8 +2310,11 @@ function ingSources() {
   const dishes = Object.entries(S.foods).filter(([id, f]) => !f.ean && id !== DD?.id).map(([id, f]) => ({ ...f, id: "mes:" + id, cat: "plats" }));
   return [...baseFoods(), ...dishes];
 }
+// quantity step of a picker: the search bar and categories go away, the "Ajouter" button sticks above the keyboard
+const qtyStep = (el, on) => el?.closest(".sheet")?.classList.toggle("qty-step", on);
 function renderIngQty() {
   const it = ING.sel, el = $("#ingList"); if (!it || !el) return;
+  qtyStep(el, true);
   const gUnit = it.unit === "g";
   el.innerHTML = `<div class="iq">
     <button class="linkbtn" data-act="ing-qty-back">← Retour à la liste</button>
@@ -2297,8 +2332,10 @@ function renderIngQty() {
   const u = $("#iqU");
   if (u) u.onchange = () => { const qty = num(q.value); it.u = u.value.startsWith("u") ? it.units[num(u.value.slice(1))] : null; it.ml = u.value === "ml"; if (it.ml && !it.dens) it.dens = density(it.name); it.amount = qty * ingFactor(it); q.step = it.u ? 0.5 : 5; tot(); };
   tot(); q.focus(); q.select();
+  q.addEventListener("focus", () => setTimeout(() => q.scrollIntoView({ block: "center" }), 300));
 }
 function renderIngList() {
+  qtyStep($("#ingList"), false);
   const cats = [["all", "Tout"], ...CATS.filter(([c]) => c !== "recent" && c !== "mes"), ["produits", "Produits scannés"], ["plats", "Mes plats"]];
   $("#ingCats").innerHTML = cats.map(([c, l]) => `<button class="chip" data-act="ing-cat" data-cat="${c}" aria-pressed="${!ING.q && ING.cat === c}">${l}</button>`).join("");
   const q = norm(ING.q.trim()), all = ingSources();
@@ -2979,4 +3016,9 @@ fillSettings();
 S.celeQuiet = true; renderAll(); celebrate();
 loadPhotos().then(() => { renderAll(); celebrate(); S.celeQuiet = false; if (!S.loadFailed) save(); });
 sharedRecipe();
+restoreDishDraft();
+window.addEventListener("pagehide", keepDishDraft);
+window.addEventListener("pageshow", e => { if (e.persisted) try { localStorage.removeItem("dishDraft"); } catch { /* blocked */ } }); // the phone may also close the app in the background
+// load Claude's code once the app is idle: a later update of the site can then no longer break it mid-use
+setTimeout(() => { if (navigator.onLine) AI().catch(() => {}); }, 2500);
 if ("serviceWorker" in navigator && import.meta.env.PROD) navigator.serviceWorker.register("./sw.js").catch(() => {});

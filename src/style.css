@@ -957,3 +957,9 @@ h2 > .ico, .rem-h > .ico { color: var(--accent); margin-right: 7px }
 .bd-more > summary::after { content: " ▾" }
 .bd-more[open] > summary::after { content: " ▴" }
 .bd-more .badges { margin-top: 6px }
+
+/* quantity step of the food / ingredient pickers: room for the keyboard */
+.sheet.qty-step .sheet-h > :not(.x) { display: none }
+.sheet.qty-step .sheet-b { padding-bottom: 0 }
+.sheet.qty-step .iq > .btn.primary { position: sticky; bottom: 0; z-index: 1; margin-top: 4px; box-shadow: 0 -10px 14px 2px var(--surface), 0 12px 0 0 var(--surface) }
+.sheet.qty-step .iq { padding-bottom: 12px }
