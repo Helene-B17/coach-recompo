@@ -75,6 +75,7 @@ function phDb() {
     const r = indexedDB.open("coach-recompo-photos", 1);
     r.onupgradeneeded = () => r.result.createObjectStore("p");
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    r.onblocked = () => rej(new Error("idb blocked")); // the app open elsewhere with an old version: don't wait forever
   }).catch(e => { phDbP = null; throw e; });
   return phDbP;
 }
@@ -945,6 +946,8 @@ function dayStats(k) {
   };
 }
 const perfect = st => st.kOk && st.pOk && st.mOk;
+// gold star with rounded points, its box centred (the path is shifted down so the star looks centred, not its tip)
+const STAR_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.32 14.53 9.44 21.13 9.95 16.09 14.25 17.64 20.68 12 17.22 6.36 20.68 7.91 14.25 2.87 9.95 9.47 9.44Z" fill="#FFC531" stroke="#F0A500" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
 // Three concentric rings: calories (outer), protein, movement (inner).
 function rings(st, size, future) {
   const R = [[44, st.kr, "var(--accent)"], [33, st.pr, "var(--prot)"], [22, st.mr, "var(--move)"]];
@@ -1007,7 +1010,7 @@ function renderWeek() {
     const fut = st.k > today, dd = dateOf(st.k).getDate();
     return `<button class="hday ${st.k === today ? "today" : ""} ${fut ? "fut" : ""}" ${fut ? "disabled" : `data-act="hist-day" data-k="${st.k}"`} aria-label="${esc(fmtDate(st.k))}">
       ${isWeek ? `<span class="hd-l">${dateOf(st.k).toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "")}</span>` : ""}
-      <span class="hd-r">${rings(st, isWeek ? 42 : 36, fut)}${perfect(st) ? `<span class="star" style="--st:${r1((isWeek ? 42 : 36) * 0.24)}px" aria-label="Journée parfaite">★</span>` : ""}</span>
+      <span class="hd-r">${rings(st, isWeek ? 42 : 36, fut)}${perfect(st) ? `<span class="star" style="--st:${r1((isWeek ? 42 : 36) * 0.31)}px" role="img" aria-label="Journée parfaite">${STAR_SVG}</span>` : ""}</span>
       <span class="hd-n num">${dd}</span></button>`;
   };
   const lead = isWeek ? 0 : (dateOf(keys[0]).getDay() + 6) % 7;
@@ -1308,7 +1311,8 @@ function renderBadges() {
 }
 // confetti, unless the phone asks for less motion
 function confetti() {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // reduced motion: a star that simply fades in and out, no flying pieces
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { const s = document.createElement("div"); s.className = "cele-star"; s.innerHTML = STAR_SVG; document.body.appendChild(s); setTimeout(() => s.remove(), 1600); return; }
   const cv = document.createElement("canvas"), dpr = devicePixelRatio || 1;
   cv.className = "confetti"; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; document.body.appendChild(cv);
   const c = cv.getContext("2d"), cs = getComputedStyle(document.documentElement);
@@ -1327,7 +1331,9 @@ function celebrate() {
   if (S.loadFailed) return;
   const first = !S.settings.badges, seen = { ...(S.settings.badges || {}) }, fresh = [];
   for (const b of badgeList()) if (b.got && !seen[b.id]) { seen[b.id] = first ? "avant" : TODAY(); fresh.push(b); }
-  const st = dayStats(TODAY()), d = S.days[TODAY()], msgs = [];
+  // the day on screen counts too (yesterday filled in this morning), as long as it is one of the last 3 days
+  const ck = S.date <= TODAY() && S.date >= addDays(TODAY(), -2) ? S.date : TODAY();
+  const st = dayStats(ck), d = S.days[ck], msgs = [];
   if (d && st.logged) {
     const done = d.cele || {}, goals = [["p", st.t.p >= st.tg.p, "Objectif protéines atteint 🥚"], ["m", st.mOk, "30 minutes de mouvement 👟"], ["fv", S.settings.fvShow !== false && st.fvOk, "5 fruits et légumes 🥦"], ["perfect", perfect(st), "Journée parfaite ★"]];
     for (const [k, ok, m] of goals) if (ok && !done[k]) { done[k] = 1; msgs.push(m); }
@@ -3080,7 +3086,9 @@ $("#mealSel").value = defaultMeal();
 $("#mDate").value = TODAY();
 fillSettings();
 S.celeQuiet = true; renderAll(); celebrate();
-loadPhotos().then(() => { renderAll(); celebrate(); S.celeQuiet = false; if (!S.loadFailed) save(); });
+// celebrations stay muted only during start-up: even if the photo store never answers, they come back after 3 s
+const celeOn = setTimeout(() => { S.celeQuiet = false; }, 3000);
+Promise.race([loadPhotos(), new Promise(r => setTimeout(r, 3000))]).then(() => { renderAll(); celebrate(); clearTimeout(celeOn); S.celeQuiet = false; if (!S.loadFailed) save(); });
 sharedRecipe();
 restoreDishDraft();
 window.addEventListener("pagehide", keepDishDraft);

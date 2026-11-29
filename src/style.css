@@ -325,7 +325,8 @@ nav.tabs button { font-size: .7rem }
 .hd-n { font-size: .75rem; font-weight: 600; color: var(--muted); min-width: 22px; border-radius: 99px; text-align: center }
 .hday.today .hd-n { background: var(--ink); color: var(--bg) }
 .star { color: #E0A100; font-size: .85rem; line-height: 1 }
-.hd-r .star { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--st, 9px); line-height: 1; pointer-events: none }
+.hd-r .star { position: absolute; inset: 0; display: grid; place-items: center; line-height: 0; pointer-events: none }
+.hd-r .star svg { width: var(--st, 11px); height: var(--st, 11px); display: block }
 .hlegend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .75rem; color: var(--muted) }
 .hlegend b { display: inline-block; width: 9px; height: 9px; border-radius: 99px; margin-right: 5px }
 .hstreak { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--sunk) }
@@ -991,3 +992,6 @@ h2 > .ico, .rem-h > .ico { color: var(--accent); margin-right: 7px }
 .exg[open] > summary .chev { transform: rotate(180deg) }
 .exg[open] > summary { border-bottom: 1px solid var(--line) }
 .exg .exlib .exd:last-child { border-bottom: 0 }
+.cele-star { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 60; animation: celeFade 1.6s ease forwards }
+.cele-star svg { width: 110px; height: 110px }
+@keyframes celeFade { 0% { opacity: 0 } 25%, 70% { opacity: 1 } 100% { opacity: 0 } }
