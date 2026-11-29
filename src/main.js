@@ -578,8 +578,8 @@ function renderMealSheet() {
         ${macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty)}
         ${MS.open === e.id ? entryIngs(e) : ""}
         <div class="ms-ctl">${entryCtl(e)}
-          <button class="btn sm ms-def" data-act="ms-def" data-id="${e.id}" aria-pressed="${isDef(e)}">📌 ${isDef(e) ? "Par défaut" : "Mettre par défaut"}</button>
-          <button class="btn ghost sm danger" data-act="del-entry" data-id="${e.id}">Supprimer</button></div>
+          <span class="ms-acts"><button class="ms-def" data-act="ms-def" data-id="${e.id}" aria-pressed="${isDef(e)}" aria-label="${isDef(e) ? "Noté par défaut chaque jour : toucher pour arrêter" : "Mettre par défaut : noté chaque jour à ce repas"}" title="${isDef(e) ? "Par défaut" : "Mettre par défaut"}">📌</button>
+          <button class="btn ghost sm danger" data-act="del-entry" data-id="${e.id}">Supprimer</button></span></div>
       </div>`).join("") : `<p class="muted small">Rien pour l'instant.</p>`}</div>
     <div class="actions">
       <button class="btn primary sm" data-act="open-add" data-meal="${m}">+ Ajouter</button>

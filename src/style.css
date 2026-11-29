@@ -935,3 +935,12 @@ h2 > .ico, .rem-h > .ico { color: var(--accent); margin-right: 7px }
 .drow-r { gap: 4px }
 .dish-row { gap: 10px }
 .drow-r .sess-fav { padding: 2px }
+
+/* meal detail: each food in its own light card */
+.ms-list { gap: 8px }
+.ms-e { padding: 12px; border-top: 0; border-radius: 14px; background: color-mix(in srgb, var(--sunk) 60%, var(--surface)); border: 1px solid color-mix(in srgb, var(--line) 60%, transparent) }
+.ms-e .ms-ings, .ms-e .unit-t, .ms-e .qty button { background: var(--surface) }
+.ms-e .ms-amt input { background: var(--surface) }
+.ms-acts { display: inline-flex; align-items: center; gap: 2px; margin-left: auto }
+.ms-def { width: 38px; height: 38px; display: grid; place-items: center; padding: 0; border-radius: 10px; border: 1px solid transparent; background: none; font-size: 1.1rem; line-height: 1; cursor: pointer; filter: grayscale(1); opacity: .45 }
+.ms-def[aria-pressed="true"] { filter: none; opacity: 1; background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)) }
