@@ -733,10 +733,14 @@ function renderMove() {
     <div class="bar mini"><i style="width:${Math.min(100, wtot / 1.5)}%;background:var(--move)"></i></div>`;
   MWEEK_TXT = wtot >= 150 ? "Repère de 150 minutes atteint cette semaine 🎉 Tout ce qui vient en plus est du bonus." : `Encore <b>${150 - wtot} min</b> pour le repère de 150 min par semaine${left ? `, soit environ ${Math.ceil((150 - wtot) / left)} min par jour d'ici dimanche` : ""}. La ligne pointillée : ton objectif de ${goal} min par jour.`;
 
-  const f = S.sessFilter;
-  const shown = SESSIONS.filter(x => f === "all" || (f === "short" ? sessSec(x) <= 180 : f === "fav" ? isSessFav(x.id) : f === "gear" ? sessGear(x) : x.type === f)).sort((a, b) => isSessFav(b.id) - isSessFav(a.id));
+  if (S.sessFilter === "gear") S.sessFilter = "all";
+  const f = S.sessFilter, fq = S.sessEq || "";
+  const byType = x => f === "all" || (f === "short" ? sessSec(x) <= 180 : f === "fav" ? isSessFav(x.id) : x.type === f);
+  const eqRow = ["corps", "assise", ...GEAR].map(e => [e, SESSIONS.filter(x => byType(x) && sessHasEq(x, e)).length]).filter(([e, n]) => n || e === fq);
+  $("#sessEq").innerHTML = eqTiles("sess-eq", fq || "all", [["all", SESSIONS.filter(byType).length], ...eqRow]); eqScroll("#sessEq");
+  const shown = SESSIONS.filter(x => byType(x) && sessHasEq(x, fq)).sort((a, b) => isSessFav(b.id) - isSessFav(a.id));
   $("#sessions").innerHTML = (shown.length ? "" : `<p class="muted small">${f === "fav" ? "Pas encore de favori : touche ⭐ sur une mini-séance ou sur le défi du moment." : "Aucune séance."}</p>`) + shown.map(x => `<div class="sess" data-act="sess-open" data-id="${x.id}" role="button" tabindex="0">
-      <div class="meta"><span class="tag ${x.type}">${x.type === "muscle" ? "renfo" : "cardio"}</span><span class="tag num">${Math.max(1, Math.round(sessSec(x) / 60))} min</span>${sessGear(x) ? `<span class="tag">matériel</span>` : ""}${favStar(x.id)}</div>
+      <div class="meta"><span class="tag ${x.type}">${x.type === "muscle" ? "renfo" : "cardio"}</span><span class="tag num">${Math.max(1, Math.round(sessSec(x) / 60))} min</span>${sessGear(x) ? `<span class="sess-eq">${sessEqs(x).filter(e => GEAR.includes(e)).map(e => `<span title="${esc(EQ_SHORT[e])}" aria-label="${esc(EQ_SHORT[e])}">${eqIco(e)}</span>`).join("")}</span>` : ""}${favStar(x.id)}</div>
       <h3>${esc(x.name)}</h3><span class="small">${esc(x.target)}</span><span class="muted small">${esc(x.when)}</span>
       <span class="muted small">${esc(exNames(x).join(" · "))}</span>
       <div class="actions"><button class="btn primary sm" data-act="start" data-id="${x.id}">Lancer</button><button class="btn sm" data-act="sess-open" data-id="${x.id}">Voir les exercices</button></div>
@@ -749,7 +753,31 @@ function renderMove() {
 /* ---------- exercise library by equipment + favourite sessions ---------- */
 const sessFavs = () => S.settings.sessFav || [];
 const isSessFav = id => sessFavs().includes(id);
-const sessGear = x => x.steps.some(([k]) => ["halteres", "elastique", "tube", "minib", "kb", "sangles"].includes(EX[k]?.eq));
+// equipment: small line icons (24×24, drawn with currentColor), short labels for the tiles
+const EQ_SVG = {
+  all: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
+  corps: '<circle cx="12" cy="4.6" r="2.1"/><path d="M5.5 9.6 12 8.4l6.5 1.2M12 8.4v6M12 14.4 8.6 20.5M12 14.4l3.4 6.1"/>',
+  cardio: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/><path d="M7.5 12.5h2.6l1.3-2.4 2 4.4 1.3-2h1.8"/>',
+  assise: '<path d="M7.5 3.5v10M7.5 13.5h9.5v-2.5M8.5 13.5v7M16 13.5v7M7.5 7h4"/>',
+  halteres: '<rect x="4.6" y="7" width="3.4" height="10" rx="1.2"/><rect x="16" y="7" width="3.4" height="10" rx="1.2"/><path d="M8 12h8M2.6 10v4M21.4 10v4"/>',
+  elastique: '<path d="M2.5 13.5c2.4-5 4.8 3 7.2-1.5s4.8 3 7.2-1.5 2.9 1.5 4.6 1.5"/><path d="M2.5 9.5c2.4-5 4.8 3 7.2-1.5s4.8 3 7.2-1.5 2.9 1.5 4.6 1.5" opacity=".45"/>',
+  tube: '<rect x="1.8" y="3.2" width="5.4" height="3.2" rx="1.6"/><rect x="16.8" y="3.2" width="5.4" height="3.2" rx="1.6"/><path d="M4.5 6.4V9c0 11.5 15 11.5 15 0V6.4"/>',
+  minib: '<ellipse cx="12" cy="12" rx="9" ry="5"/><ellipse cx="12" cy="12" rx="5.6" ry="2.6"/>',
+  kb: '<path d="M8.6 10V7.4a3.4 3.4 0 0 1 6.8 0V10"/><circle cx="12" cy="14.6" r="6"/>',
+  sangles: '<path d="M9.5 2.5h5M12 2.5v3.5M12 6 8 15.5M12 6l4 9.5M5.5 15.5h5M13.5 15.5h5"/><path d="M8 15.5v4M16 15.5v4"/>',
+};
+const EQ_SHORT = { corps: "Sans matériel", cardio: "Cardio", assise: "Assise", halteres: "Haltères", elastique: "Élastique", tube: "Tube", minib: "Mini-bande", kb: "Kettlebell", sangles: "Sangles" };
+const GEAR = ["halteres", "elastique", "tube", "minib", "kb", "sangles"];
+const eqIco = e => `<svg viewBox="0 0 24 24" aria-hidden="true">${EQ_SVG[e] || EQ_SVG.all}</svg>`;
+// after a re-render the tile row starts at the left: bring the selected tile back into view
+const eqScroll = sel => { const t = $(sel + ' .eqt-b[aria-pressed="true"]'), r = t?.parentElement; if (r && t.offsetLeft + t.offsetWidth > r.clientWidth) r.scrollLeft = t.offsetLeft - (r.clientWidth - t.offsetWidth) / 2; };
+const sessEqs = x => [...new Set(x.steps.map(([k]) => EX[k]?.eq).filter(Boolean))];
+const sessGear = x => sessEqs(x).some(e => GEAR.includes(e));
+// "Sans matériel" = no equipment at all; any other = the session uses it
+const sessHasEq = (x, e) => !e || (e === "corps" ? !sessGear(x) : sessEqs(x).includes(e));
+// a row of equipment tiles: icon in a circle, short name under it, count in a corner
+const eqTiles = (act, cur, items) => `<div class="eqt" role="group" aria-label="Matériel">${items.map(([e, n]) => `<button class="eqt-b" data-act="${act}" data-eq="${e}" aria-pressed="${cur === e}" title="${esc(e === "all" ? "Tout" : (EQUIP.find(q => q[0] === e) || [, , EQ_SHORT[e]])[2])}">
+  <span class="eqt-i">${eqIco(e || "all")}</span><span class="eqt-l">${esc(e === "all" ? "Tout" : EQ_SHORT[e])}</span>${n != null ? `<span class="eqt-n num">${n}</span>` : ""}</button>`).join("")}</div>`;
 const favStar = id => `<button class="sess-fav" data-act="sess-fav" data-id="${id}" aria-pressed="${isSessFav(id)}" aria-label="${isSessFav(id) ? "Retirer des favoris" : "Mettre en favori"}">⭐</button>`;
 const exLoad = k => EX[k]?.load ? `<span class="ex-load">🎒 ${esc(EX[k].load)}</span>` : "";
 const LIBS = { eq: "corps", open: null };
@@ -760,12 +788,13 @@ function renderExLib() {
     const n = x.name.replace(/, (gauche|droit|côté gauche|côté droit)$/, ""); if (seen.has(n)) return false; seen.add(n); return true; });
   const inSess = k => SESSIONS.filter(x => x.steps.some(st => st[0] === k));
   el.innerHTML = `<div class="card-h"><h2>Exercices par matériel${helpQ("exlib")}</h2></div>
-    <div class="chips lib-eq">${EQUIP.map(([e, i, l]) => `<button class="chip" data-act="lib-eq" data-eq="${e}" aria-pressed="${LIBS.eq === e}">${i} ${esc(l)}</button>`).join("")}</div>
+    ${eqTiles("lib-eq", LIBS.eq, EQUIP.map(([e]) => [e, Object.values(EX).filter(x => !x.rest && x.eq === e && !/, (côté )?droit$/.test(x.name)).length]))}
     <div class="exlib">${list.map(([k, x]) => { const n = x.name.replace(/, (gauche|droit|côté gauche|côté droit)$/, ""), ss = inSess(k);
       return `<details class="exd" ${LIBS.open === k ? "open" : ""} data-k="${k}"><summary><span><b>${esc(n)}</b><span class="muted small">${esc(x.z || "")}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
         ${exLoad(k)}<p class="small">${esc(x.how)}</p>${x.tip ? `<p class="muted small">💡 ${esc(x.tip)}</p>` : ""}
         <p class="muted small">10 à 15 répétitions lentes, 2 ou 3 séries avec 1 minute de pause${x.eq === "cardio" ? " ; en cardio : 30 secondes d'effort, 15 de récupération" : ""}.</p>
         ${ss.length ? `<div class="chips">${ss.map(z => `<button class="chip sm" data-act="sess-open" data-id="${z.id}">▶ ${esc(z.name)}</button>`).join("")}</div>` : ""}</details>`; }).join("")}</div>`;
+  eqScroll("#exLib");
   el.ontoggle = null;
   $$("#exLib details").forEach(d => d.addEventListener("toggle", () => { if (d.open) LIBS.open = d.dataset.k; else if (LIBS.open === d.dataset.k) LIBS.open = null; }));
 }
@@ -2836,6 +2865,7 @@ document.addEventListener("click", e => {
     case "sess-fav": { const id = b.dataset.id, cur = sessFavs(); S.settings.sessFav = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]; save(); renderMove();
       if (b.closest(".sheet")) b.textContent = isSessFav(id) ? "⭐ En favori" : "⭐ Favori"; return toast(isSessFav(id) ? "Ajoutée à tes favoris ⭐" : "Retirée des favoris"); }
     case "lib-eq": LIBS.eq = b.dataset.eq; LIBS.open = null; return renderExLib();
+    case "sess-eq": S.sessEq = b.dataset.eq === "all" ? "" : b.dataset.eq; return renderMove();
     case "nudge-add": return openAdd(b.dataset.meal);
     case "nudge-go": if (b.dataset.k === "renfo") { S.tab = "bouger"; renderHeader(); window.scrollTo(0, 0); }
       else { S.tab = "profil"; renderHeader(); setTimeout(() => { const i = $("#qW"); i?.scrollIntoView({ block: "center" }); i?.focus(); }, 60); } return;
