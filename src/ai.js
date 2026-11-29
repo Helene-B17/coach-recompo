@@ -210,30 +210,63 @@ ${FV_RULE}.`;
 }
 
 const Change = z.object({ type: z.enum(["ajout", "remplacement"]), avant: z.string(), apres: z.string(), pourquoi: z.string(), gainP: z.number() });
-const ImproveMealSchema = z.object({ titre: z.string(), changes: z.array(Change), items: z.array(Item), comment: z.string() });
+// a meal tweak: an addition, or a variant of ONE of the meal's foods (by its number); the app keeps every other food as it was
+const MealTweak = z.object({ type: z.enum(["ajout", "variante"]), index: z.number(), avant: z.string(), apres: z.string(), pourquoi: z.string(), gainP: z.number(), item: Item });
+const ImproveMealSchema = z.object({ titre: z.string(), changes: z.array(MealTweak), comment: z.string() });
 const ImproveDishSchema = z.object({ name: z.string(), portion: z.string(), servings: z.number(), ingredients: z.array(Ing), changes: z.array(Change), comment: z.string() });
 const ING_RULE = `ingredients : la liste des ingrédients de la recette ENTIÈRE ; pour chacun : name (nom court en français), grams (quantité en grammes ou ml dans la recette entière, ex. 3 œufs = 150), kcal100, p100, g100, l100 (valeurs pour 100 g, tables Ciqual ou étiquette d'une marque connue), fv100 (portions de fruits et légumes pour 100 g au sens du PNNS : environ 1,1 pour un fruit ou un légume, 3,3 pour des graines (courge, chia, lin, tournesol, sésame…), 0 pour le reste, et 0 pour les pommes de terre et les légumes secs)`;
-const IMPROVE_RULES = `Propose une version AMÉLIORÉE qui reste le même repas : on doit le reconnaître et avoir envie de le manger.
-- 1 à 3 changements maximum, simples, avec des produits de supermarché français.
-- Priorité aux protéines "invisibles" : graines de courge ou de chanvre, fromage blanc ou skyr dans une sauce, whey neutre ou chocolat dans le lait, pain complet ou aux céréales à la place du pain blanc, pâtes aux lentilles ou pois chiches, parmesan, seitan, lait ou yaourt à la place de l'eau ou de la crème, etc. Ensuite fibres et fruits/légumes.
-- Respecte les goûts et contraintes indiqués.
-- Les calories peuvent rester proches ou baisser un peu, mais n'explosent pas.
-Pour chaque changement : type ("ajout" ou "remplacement"), avant (ce qui est remplacé, ou "" pour un ajout), apres (le nouvel ingrédient avec sa quantité), pourquoi (une phrase courte), gainP (protéines gagnées en g, arrondi).`;
+const IMPROVE_RULES = `Améliore-le SANS LE TRANSFORMER : ce doit rester exactement le même repas, avec les mêmes aliments et le même plaisir. On doit le reconnaître au premier coup d'œil.
+- Garde TOUS les aliments d'origine. Ne supprime rien, ne remplace jamais un aliment par un aliment différent.
+- 1 à 3 petits changements, de deux sortes seulement :
+  • ajout : un petit complément qui va bien avec (graines de courge ou de chanvre saupoudrées, un skyr ou un yaourt à côté, quelques amandes, des fruits rouges, une poignée de légumes…) ;
+  • variante : le MÊME aliment dans une version plus riche en protéines ou plus complète, qui garde son nom, sa forme et son goût (chocolat chaud à l'eau → chocolat chaud au lait + 1 cuillère de whey chocolat ; pâtes → pâtes complètes ou aux lentilles ; pain blanc → pain complet ; sauce à la crème → même sauce avec moitié skyr ; lait → lait enrichi en protéines).
+- INTERDIT de changer la nature d'un aliment ou du repas. Exemples interdits : chocolat chaud → café au lait ; brioche au Nutella → tartine de confiture ; pâtes carbonara → salade composée ; pizza → galette de légumes.
+- Priorité aux protéines "invisibles", puis fibres et fruits/légumes. Produits de supermarché français.
+- Respecte les goûts et contraintes indiqués. Les calories peuvent rester proches ou baisser un peu, mais n'explosent pas.`;
 
 export async function improveMeal(apiKey, { items, prefs, signal }) {
-  const prompt = `Tu es diététicien. Voici un repas que j'ai noté :
-${items.map(x => `- ${x.name} (${x.portion || "1 portion"}) : ${x.kcal} kcal, P ${x.p} g, G ${x.g} g, L ${x.l} g`).join("\n")}
+  const prompt = `Tu es diététicien. Voici un repas que j'ai noté, aliment par aliment (numérotés) :
+${items.map((x, i) => `${i + 1}. ${x.name} (${x.portion || "1 portion"}) : ${x.kcal} kcal, P ${x.p} g, G ${x.g} g, L ${x.l} g`).join("\n")}
 ${IMPROVE_RULES}
-titre : nom court du repas amélioré. items : la liste COMPLÈTE des aliments du repas amélioré (ceux qui ne changent pas + les nouveaux), avec name, portion, kcal, p, g, l, fv (portions de fruits et légumes au sens du PNNS, 0 si aucun).
+Rends :
+titre : le nom du repas, à peine modifié (ex. "Chocolat chaud et brioche au Nutella +protéines") ;
+changes : 1 à 3 changements ; pour chacun : type ("ajout" ou "variante"), index (pour une variante, le numéro de l'aliment d'origine qu'elle remplace ; 0 pour un ajout ; au plus une variante par aliment), avant (le nom de l'aliment d'origine, ou "" pour un ajout), apres (l'aliment ajouté ou la variante, avec sa quantité), pourquoi (une phrase courte), gainP (protéines gagnées en g, arrondi), item (l'aliment ajouté ou la variante complète, avec name, portion, kcal, p, g, l, fv : portions de fruits et légumes au sens du PNNS, 0 si aucun ; pour une variante, garde le nom d'origine en le complétant, ex. "Chocolat chaud au lait + whey").
+Les aliments que tu ne cites pas restent tels quels.
 comment : une phrase encourageante en français.
 ${profileLine(prefs)}`;
-  return ask(apiKey, prompt, ImproveMealSchema, { effort: "medium", signal });
+  const r = await ask(apiKey, prompt, ImproveMealSchema, { effort: "medium", signal });
+  return buildImprovedMeal(items, r);
+}
+
+// Meaningful words of a food name, without accents or plurals ("Brioches au Nutella" → brioc, nutel)
+const words = s => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe").split(/[^a-z]+/)
+  .filter(w => w.length >= 4 && !/^(avec|sans|pour|dans|plus|moins|demi|version|maison|nature)$/.test(w)).map(w => w.slice(0, 5));
+const sameFood = (a, b) => { const wb = new Set(words(b)); return words(a).some(w => wb.has(w)); };
+// Applies Claude's tweaks to the original meal: every original food stays; a variant must still be the same food, otherwise it is dropped.
+export function buildImprovedMeal(orig, r) {
+  const items = orig.map(x => ({ ...x })), used = new Set(), changes = [];
+  for (const c of r.changes) {
+    if (changes.length >= 3) break;
+    const i = Math.round(c.index) - 1;
+    if (c.type === "variante") {
+      if (!(i >= 0 && i < orig.length) || used.has(i) || !sameFood(orig[i].name, c.item.name)) continue;
+      used.add(i); items[i] = { ...c.item };
+      changes.push({ type: "remplacement", avant: c.avant || orig[i].name, apres: c.apres, pourquoi: c.pourquoi, gainP: c.gainP });
+    } else {
+      items.push({ ...c.item });
+      changes.push({ type: "ajout", avant: "", apres: c.apres, pourquoi: c.pourquoi, gainP: c.gainP });
+    }
+  }
+  if (!changes.length) throw new AiError("parse");
+  return { titre: r.titre, changes, items, comment: r.comment };
 }
 
 export async function improveDish(apiKey, { dish, prefs, signal }) {
   const prompt = `Tu es diététicien. Voici un de mes plats maison : ${JSON.stringify(dish)}
 ${IMPROVE_RULES}
-Rends le plat amélioré : name (même nom avec une petite mention, ex. "Quiche poireaux-saumon +protéines"), portion, servings, ${ING_RULE} (la liste COMPLÈTE, ingrédients inchangés compris), changes, et comment : une phrase en français.
+Pour une recette : garde tous les ingrédients d'origine avec leurs quantités ; un "remplacement" n'est permis que pour une variante du même ingrédient (crème → moitié crème moitié skyr, pâtes → pâtes complètes), jamais pour un autre ingrédient.
+Pour chaque changement : type ("ajout" ou "remplacement"), avant (l'ingrédient d'origine, ou "" pour un ajout), apres (le nouvel ingrédient avec sa quantité), pourquoi (une phrase courte), gainP (protéines gagnées par part en g, arrondi).
+Rends le plat amélioré : name (même nom avec une petite mention, ex. "Quiche poireaux-saumon +protéines"), portion, servings (le même nombre de portions), ${ING_RULE} (la liste COMPLÈTE, ingrédients inchangés compris), changes, et comment : une phrase en français.
 ${profileLine(prefs)}`;
   return ask(apiKey, prompt, ImproveDishSchema, { effort: "medium", signal });
 }

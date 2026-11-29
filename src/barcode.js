@@ -30,16 +30,57 @@ export async function startScanner(video, onCode) {
 
 const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
 
+// Products already looked up stay on the phone: a second scan of the same product is instant.
+const CACHE_KEY = "offCache", CACHE_MAX = 300;
+function cacheGet(ean) { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || "{}")[ean] || null; } catch { return null; } }
+function cachePut(ean, v) {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY) || "{}"); delete c[ean]; c[ean] = v;
+    const keys = Object.keys(c); for (const k of keys.slice(0, Math.max(0, keys.length - CACHE_MAX))) delete c[k];
+    localStorage.setItem(CACHE_KEY, JSON.stringify(c));
+  } catch { /* storage full or blocked: no cache */ }
+}
+
+const FIELDS = "product_name,product_name_fr,generic_name_fr,brands,nutriments,serving_quantity,serving_size,quantity,product_quantity,product_quantity_unit";
+// Open Food Facts sometimes leaves a request hanging for 10 s or more. "Hedged" requests: if the first
+// server is silent after a moment, ask a second address of the same database too; the first answer wins.
+const HOSTS = ["https://world.openfoodfacts.org", "https://fr.openfoodfacts.org", "https://world.openfoodfacts.org"];
+const HEDGE_MS = [0, 2000, 4500], TIMEOUT_MS = 15000;
+function fetchProduct(ean) {
+  const ctrls = [];
+  return new Promise((resolve, reject) => {
+    let done = false, failed = 0;
+    const finish = (fn, v) => { if (done) return; done = true; clearTimeout(to); timers.forEach(clearTimeout); ctrls.forEach(c => c.abort()); fn(v); };
+    const start = i => {
+      if (done) return;
+      const c = new AbortController(); ctrls.push(c);
+      fetch(`${HOSTS[i]}/api/v2/product/${ean}.json?fields=${FIELDS}`, { headers: { Accept: "application/json" }, signal: c.signal })
+        .then(async res => {
+          if (res.status === 404) return finish(resolve, null);
+          if (!res.ok) throw new Error("off_" + res.status);
+          const j = await res.json();
+          finish(resolve, j.status === 1 && j.product ? j.product : null);
+        })
+        .catch(e => { if (done) return; if (++failed >= HOSTS.length) finish(reject, e); else start(Math.min(HOSTS.length - 1, ctrls.length)); });
+    };
+    const timers = HEDGE_MS.map((ms, i) => setTimeout(() => { if (ctrls.length <= i) start(i); }, ms));
+    const to = setTimeout(() => finish(reject, new Error("off_timeout")), TIMEOUT_MS);
+  });
+}
+
 export async function lookupBarcode(code) {
   const clean = String(code).replace(/\D/g, "");
   if (clean.length < 8) return null;
-  const url = `https://world.openfoodfacts.org/api/v2/product/${clean}.json?fields=product_name,product_name_fr,generic_name_fr,brands,nutriments,serving_quantity,quantity,product_quantity,product_quantity_unit`;
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error("off_" + res.status);
-  const j = await res.json();
-  if (j.status !== 1 || !j.product) return null;
-  const p = j.product, n = p.nutriments || {};
+  const hit = cacheGet(clean); if (hit) return hit;
+  const p = await fetchProduct(clean);
+  if (!p) return null;
+  const r = parseProduct(clean, p);
+  cachePut(clean, r);
+  return r;
+}
+
+function parseProduct(clean, p) {
+  const n = p.nutriments || {};
   // values "as sold" per 100 g; many stocks, soups and powders only have them "as prepared" (per 100 ml once diluted)
   const read = sfx => {
     let kcal = num(n["energy-kcal" + sfx]);
@@ -62,6 +103,7 @@ export async function lookupBarcode(code) {
     name: name || "Produit " + clean,
     kcal, p: v.p, g: v.g, l: v.l,
     portion: Math.round(num(p.serving_quantity)) || (prep ? 250 : 100),
+    serving: servingUnit(p.serving_size, num(p.serving_quantity)),
     complete: !!kcal && (n.proteins_100g != null || n.proteins_prepared_100g != null),
     empty: !sold && !prep,
     prepared: !!prep,
@@ -69,4 +111,19 @@ export async function lookupBarcode(code) {
     liquid: /^(l|cl|ml)$/i.test(p.product_quantity_unit || "") || /\d\s*(l|cl|ml)\b/i.test(p.quantity || ""),
     source: "off",
   };
+}
+
+// "1 tranche (35 g)", "2 biscuits (25 g)", "35 g" → { n: "tranche", g: 35 } ; only when it names a piece
+function servingUnit(txt, sq) {
+  const t = String(txt || "").trim(); if (!t) return null;
+  // both "1 tranche (35 g)" and "35 g (1 tranche)"
+  const s = t.replace(/,/g, "."), gm = s.match(/(\d+(?:\.\d+)?)\s*(g|ml)\b/i);
+  const rest = (gm ? s.replace(gm[0], " ") : s).replace(/[()=]/g, " ").trim();
+  const m = rest.match(/^(\d+(?:\.\d+)?|½)?\s*([a-zàâçéèêëîïôûùüÿœ' -]+?)\s*$/i);
+  if (!m) return null;
+  const count = m[1] === "½" ? 0.5 : m[1] ? num(m[1]) : 1, g = (gm ? num(gm[1]) : sq) / (count || 1);
+  let name = m[2].trim().toLowerCase().replace(/^(de|d')\s*/, "");
+  if (!name || /^(portion|serving|g|ml|par|pour)$/.test(name)) return null;
+  if (count > 1) name = name.replace(/aux$/, "au").replace(/([^s])s$/, "$1");
+  return g > 0 ? { n: name.slice(0, 30), g: Math.round(g * 10) / 10 } : null;
 }

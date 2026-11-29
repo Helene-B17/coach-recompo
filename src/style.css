@@ -101,6 +101,7 @@ section.panel { display: grid; gap: 16px }
 .qty { display: inline-flex; align-items: center; gap: 2px }
 .qty button { width: 30px; height: 30px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; line-height: 1 }
 .qty span { min-width: 30px; text-align: center; font-size: .85rem; font-weight: 600 }
+.qty input { width: 56px; text-align: center; font-size: .9rem; font-weight: 600; padding: 6px 4px }
 .actions { display: flex; gap: 8px; flex-wrap: wrap }
 .btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 9px 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent) }
@@ -757,7 +758,7 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .pn-i { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); overflow: hidden }
 .pn-n { border: 0; background: none; color: inherit; padding: 6px 4px 6px 12px; font-size: .85rem; font-weight: 600 }
 .pn-x { border: 0; background: none; color: var(--muted); padding: 6px 10px 6px 6px; font-size: .8rem }
-.ai-box .spin { display: inline-block; vertical-align: -3px; width: 14px; height: 14px; border-radius: 99px; border: 2px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; animation: dspin .8s linear infinite }
+.ai-box .spin, #scanOut .spin { display: inline-block; vertical-align: -3px; width: 14px; height: 14px; border-radius: 99px; border: 2px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; animation: dspin .8s linear infinite }
 .shop-i.have { background: color-mix(in srgb, var(--ok) 13%, transparent); border-radius: 10px; padding-left: 8px; padding-right: 8px }
 .have-t { display: block; font-style: normal; font-size: .75rem; color: var(--ok); font-weight: 600 }
 .have-n { margin: 4px 0 0; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--ok) 13%, transparent) }

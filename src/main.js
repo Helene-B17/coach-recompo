@@ -325,7 +325,7 @@ const HELP = {
   water: "Compte tes verres d'un toucher sur l'Assiette. Règle combien tu en vises par jour et la taille de ton verre habituel ; les raccourcis remplissent la contenance pour toi.",
   rec: "Ouvre un site, choisis une recette, puis <b>Partager → Recompo</b> (ou copie son lien ici). L'app lit la page, Claude prépare le plat avec ses ingrédients : tu vérifies, puis tu enregistres.<br><br>Recompo n'apparaît pas dans Partager ? Il faut l'app <b>installée</b> depuis Chrome (menu ⋮ → <b>Installer l'application</b>, pas « Ajouter un raccourci »). Si elle était déjà installée, désinstalle-la puis réinstalle-la : Android ne découvre le partage qu'à l'installation. Tes données restent dans Chrome, mais fais une sauvegarde avant, par sécurité.",
   baseai: "Écris l'aliment et la portion (« 1 pot de skyr Siggi's 140 g », « 100 g de pois chiches cuits »), Claude donne les valeurs.",
-  imp: "Claude garde ton repas mais propose 1 à 3 astuces pour ajouter des protéines « invisibles ».",
+  imp: "Claude garde tous les aliments de ton repas et propose 1 à 3 petites astuces : un complément à ajouter, ou une version plus protéinée du même aliment (chocolat chaud au lait plutôt qu'à l'eau, pain complet…). Ton repas reste le même.",
   fv: `<p><b>1 portion = 80 à 100 g</b>, soit à peu près la taille d'un poing : une pomme, 2 clémentines, une poignée de fruits rouges, un bol de soupe (½ à 2 portions selon la taille), une assiette de crudités, une demi-assiette de légumes cuits.</p>
     <p><b>Ça compte</b> : frais, surgelés ou en conserve, crus ou cuits, en soupe, en compote sans sucre ajouté. Les <b>graines</b> (courge, chia, lin, tournesol, sésame) aussi : une poignée de 30 g = 1 portion, une cuillère à soupe = ½. Un verre de jus 100 % pur jus compte pour une seule portion par jour au maximum.</p>
     <p><b>Ça ne compte pas</b> : les pommes de terre (ce sont des féculents) et les légumes secs comme les lentilles ou les pois chiches (excellents pour les protéines, mais comptés à part).</p>
@@ -501,7 +501,15 @@ function openMeal(m) {
 }
 const MS = { packFor: null, open: null, ing: null };
 const macLine = (p, g, l) => `<div class="ms-mac num"><span><i style="background:var(--prot)"></i><b style="color:var(--prot)">${fr(r1(p))}</b> g prot.</span><span><i style="background:var(--carb)"></i><b style="color:var(--carb)">${fr(r1(g))}</b> g gluc.</span><span><i style="background:var(--fat)"></i><b style="color:var(--fat)">${fr(r1(l))}</b> g lip.</span></div>`;
-const dishOfEntry = e => Object.values(S.foods).find(f => f.ings?.length && f.name.toLowerCase() === String(e.name).toLowerCase());
+// the recipe kept on the entry (dish since deleted or renamed) comes first, else the dish of the same name
+const dishOfEntry = e => e.dish?.ings?.length ? e.dish : Object.values(S.foods).find(f => f.ings?.length && f.name.toLowerCase() === String(e.name).toLowerCase());
+// before a dish disappears (deleted or renamed), past meals keep a copy of its recipe so their details stay visible
+function keepDishInDays(f) {
+  if (!f?.ings?.length) return;
+  const n = lc(f.name), snap = { ings: clone(f.ings), serv: f.serv || 1, ...(f.tips?.length ? { tips: clone(f.tips) } : {}) };
+  for (const d of Object.values(S.days)) for (const e of d.entries || []) if (!e.dish && lc(e.name) === n) e.dish = snap;
+  for (const list of Object.values(S.settings.mealDefs || {})) for (const x of list) if (!x.dish && lc(x.name) === n) x.dish = snap;
+}
 // ingredients of a dish entry, scaled to what was eaten (qty portions out of the dish's servings)
 function entryIngs(e) {
   const f = dishOfEntry(e); if (!f) return "";
@@ -580,7 +588,7 @@ function renderMealSheet() {
       ${yHas ? `<button class="btn ghost sm" data-act="copy-y" data-meal="${m}">Comme hier</button>` : ""}
     </div>
     ${es.length ? `<div class="imp">
-      ${IMP.meal === m && IMP.k === S.date ? renderImp() : `<div class="row" style="flex-wrap:nowrap;gap:8px"><button class="btn soft wide" data-act="imp-meal">✨ Version améliorée par Claude</button>${helpQ("imp")}</div>`}
+      ${IMP.meal === m && IMP.k === S.date ? renderImp() : `<div class="row" style="flex-wrap:nowrap;gap:8px"><button class="btn soft wide" data-act="imp-meal">✨ Améliorer mon repas avec Claude</button>${helpQ("imp")}</div>`}
     </div>` : ""}`;
   $$("#mealSheet [data-eamt]").forEach(inp => {
     inp.onchange = () => setEntryAmount(inp.dataset.eamt, num(inp.value));
@@ -615,7 +623,7 @@ async function improveCurrentMeal() {
   const m = openMealId, k = S.date, es = day().entries.filter(e => e.meal === m);
   IMP = { meal: m, k, loading: true }; renderMealSheet();
   try {
-    const data = await (await AI()).improveMeal(S.settings.apiKey, { items: es.map(e => ({ name: e.name, portion: (e.portion || "") + (e.qty !== 1 ? ` ×${e.qty}` : ""), kcal: r0(e.kcal * e.qty), p: r1(e.p * e.qty), g: r1(e.g * e.qty), l: r1(e.l * e.qty) })), prefs: S.settings.prefs });
+    const data = await (await AI()).improveMeal(S.settings.apiKey, { items: es.map(e => ({ src: e.id, name: e.name, portion: (e.portion || "") + (e.qty !== 1 ? ` ×${e.qty}` : ""), kcal: r0(e.kcal * e.qty), p: r1(e.p * e.qty), g: r1(e.g * e.qty), l: r1(e.l * e.qty), fv: r1((e.fv || 0) * e.qty) })), prefs: S.settings.prefs });
     if (IMP.meal === m && IMP.k === k) IMP = { meal: m, k, data };
   } catch (e) { if (IMP.meal === m) IMP = { meal: m, k, error: await aiMessage(e) }; }
   renderMealSheet();
@@ -1877,12 +1885,19 @@ function renderFoodList() {
     : `<p class="muted small">${addState.cat === "mes" && !q ? "Pas encore de plat enregistré." : addState.cat === "recent" && !q ? "Tes aliments récents apparaîtront ici." : "Rien trouvé. Crée ce plat, scanne le code-barre, ou décris-le dans « Raconte ton repas »."}</p>`)
     + `<button class="btn soft sm" data-act="new-dish-from-add" style="justify-self:start;margin-top:8px">Créer un plat${q ? " « " + esc(addState.q.trim()) + " »" : ""}</button>`;
 }
+// weight of one part of a home dish, when every ingredient is in grams or ml
+function dishPartWeight(f) {
+  const d = String(f.id || "").startsWith("mes:") ? S.foods[String(f.id).slice(4)] : Object.values(S.foods).find(x => lc(x.name) === lc(f.name));
+  if (!d?.ings?.length || d.ings.some(it => it.unit !== "g")) return null;
+  const w = d.ings.reduce((a, it) => a + num(it.amount), 0) / Math.max(1, num(d.serv, 1));
+  return w > 0 ? { g0: r0(w), ml: false, part: true } : null;
+}
 // quantity step of the "add to a meal" sheet
 function pickState(f) {
   const bf = baseFoods(true).find(x => x.name.toLowerCase() === String(f.name).toLowerCase());
   const unitSet = f.unitSet || bf?.unitSet, mlSet = f.unitSet ? f.ml : bf?.unitSet ? bf.ml : f.ml;
-  const a = num(f.grams) > 0 ? { g0: num(f.grams), ml: unitSet ? !!mlSet : !!f.ml || /\d\s*(ml|cl|l)\b/i.test(f.portion || "") || LIQUID.test(f.name) || DRINKY.test(f.name) } : entryAmount({ portion: f.portion, name: f.name, ml: mlSet, unitSet });
-  return { f, g0: a ? a.g0 : 0, ml: a ? a.ml : false, amt: a ? a.g0 : 1, pack: num(f.pack) || num(bf?.pack) || 0, packOpen: false, packNew: false };
+  const a = num(f.grams) > 0 ? { g0: num(f.grams), ml: unitSet ? !!mlSet : !!f.ml || /\d\s*(ml|cl|l)\b/i.test(f.portion || "") || LIQUID.test(f.name) || DRINKY.test(f.name) } : entryAmount({ portion: f.portion, name: f.name, ml: mlSet, unitSet }) || dishPartWeight(f);
+  return { f, g0: a ? a.g0 : 0, ml: a ? a.ml : false, part: !!a?.part, amt: a ? a.g0 : 1, pack: num(f.pack) || num(bf?.pack) || 0, packOpen: false, packNew: false };
 }
 function renderPickQty() {
   const P = addState.sel, el = $("#foodList"); if (!P || !el) return;
@@ -1898,9 +1913,9 @@ function renderPickQty() {
     ${P.g0 ? `<div class="iq-row"><input type="number" id="pkQ" class="num" value="${r0(P.amt)}" min="0" step="${P.ml ? 10 : 5}" inputmode="decimal" aria-label="Quantité"><button class="unit-t" data-act="pick-unit" aria-label="Changer l'unité, actuellement ${P.ml ? "millilitres" : "grammes"}">${U} ⇄</button></div>
       <div class="chips">${P.ml ? [[150, "petit verre"], [200, "verre"], [250, "grand verre"], [300, "bol"]].map(([v, l]) => `<button class="chip sm" data-act="pick-set" data-v="${v}" aria-pressed="${near(v)}">${l} ${v} ml</button>`).join("") : ""}
         ${pu ? [1, 2, 3].map(n => `<button class="chip sm" data-act="pick-set" data-v="${n * pu.g}" aria-pressed="${near(n * pu.g)}">${n} ${esc(n > 1 ? plural(pu.n) : pu.n)} (${r0(n * pu.g)} ${U})</button>`).join("")
-          : `<button class="chip sm" data-act="pick-set" data-v="${P.g0}" aria-pressed="${near(P.g0)}">1 portion (${r0(P.g0)} ${U})</button>`}</div>
+          : [1, 2].map(n => `<button class="chip sm" data-act="pick-set" data-v="${n * P.g0}" aria-pressed="${near(n * P.g0)}">${n} ${P.part ? "part" : "portion"}${n > 1 ? "s" : ""} (${r0(n * P.g0)} ${U})</button>`).join("")}</div>
       ${packUI({ pre: "pick", pack: P.pack, ml: P.ml, amt: P.amt, editing: P.packOpen })}`
-    : `<div class="iq-row"><div class="qty"><button data-act="pick-step" data-d="-0.25" aria-label="Moins">−</button><span class="num">×${fr(P.amt)}</span><button data-act="pick-step" data-d="0.25" aria-label="Plus">+</button></div><span class="muted small">portion${P.amt > 1 ? "s" : ""}</span></div>
+    : `<div class="iq-row"><div class="qty"><button data-act="pick-step" data-d="-0.25" aria-label="Moins">−</button><input type="number" id="pkN" class="num" value="${r1(P.amt)}" min="0" step="0.25" inputmode="decimal" aria-label="Nombre de portions"><button data-act="pick-step" data-d="0.25" aria-label="Plus">+</button></div><span class="muted small">× ${esc(f.portion || "portion")}</span></div>
       <div class="chips">${[[0.5, "½"], [1, "1"], [1.5, "1½"], [2, "2"]].map(([v, l]) => `<button class="chip sm" data-act="pick-set" data-v="${v}" aria-pressed="${P.amt === v}">${l}</button>`).join("")}</div>`}
     <div class="iq-tot num" id="pkTot">${tot}</div>
     <button class="btn primary" data-act="pick-add">Ajouter au ${esc(mealLabel(addState.meal).toLowerCase())}</button></div>`;
@@ -1908,6 +1923,11 @@ function renderPickQty() {
   if (q) {
     q.oninput = () => { P.amt = Math.max(0, num(q.value)); const kk = P.amt / P.g0; $("#pkTot").innerHTML = `<b>${r0(f.kcal * kk)} kcal</b> · <span style="color:var(--prot);font-weight:700">${fr(r1(f.p * kk))} g protéines</span> <span class="muted small">G ${fr(r1(f.g * kk))} · L ${fr(r1(f.l * kk))}</span>`; $$("#foodList .chip[aria-pressed]").forEach(c => c.setAttribute("aria-pressed", "false")); };
     q.onkeydown = ev => { if (ev.key === "Enter") $("#foodList [data-act=pick-add]").click(); };
+  }
+  const qn = $("#pkN");
+  if (qn) {
+    qn.oninput = () => { P.amt = Math.max(0, num(qn.value)); $("#pkTot").innerHTML = `<b>${r0(f.kcal * P.amt)} kcal</b> · <span style="color:var(--prot);font-weight:700">${fr(r1(f.p * P.amt))} g protéines</span> <span class="muted small">G ${fr(r1(f.g * P.amt))} · L ${fr(r1(f.l * P.amt))}</span>`; $$("#foodList .chip[aria-pressed]").forEach(c => c.setAttribute("aria-pressed", String(num(c.dataset.v) === P.amt))); };
+    qn.onkeydown = ev => { if (ev.key === "Enter") $("#foodList [data-act=pick-add]").click(); };
   }
   const pk = $("#pickPackV"); if (pk) pk.onkeydown = ev => { if (ev.key === "Enter") $("#foodList [data-act=pick-pack-ok]").click(); };
 }
@@ -2171,6 +2191,7 @@ function dishRecord(src) {
 function saveDish() {
   if (!DD.name.trim()) { $("#dName").focus(); return; }
   const nid = DD.id || "d" + uid(), old = S.foods[nid] || {};
+  if (old.name && lc(old.name) !== lc(DD.name.trim())) keepDishInDays(old);
   S.foods[nid] = { ...old, ...dishRecord(DD) };
   DD = null; save(); closeModal(); renderAll(); toast("Plat enregistré");
 }
@@ -2289,10 +2310,13 @@ async function handleCode(code, meal) {
   if (clean.length < 8) { out.innerHTML = `<p class="note">Numéro trop court : il en faut 8 ou 13 chiffres.</p>`; return; }
   stopScanner(); const cam = $(".cam"); if (cam) cam.hidden = true;
   const known = baseFoods(true).find(f => f.ean === clean);
-  if (known) { const gr = num(known.grams, 100) || 100, k = 100 / gr; renderProduct({ kcal: known.kcal * k, p: known.p * k, g: known.g * k, l: known.l * k, name: known.name, ean: clean, portion: gr, source: "mine", baseId: known.id, cat: known.cat }, meal); return; }
-  out.innerHTML = `<p class="muted small">Recherche dans Open Food Facts…</p>`;
+  if (known) { const gr = num(known.grams, 100) || 100, k = 100 / gr; renderProduct({ kcal: known.kcal * k, p: known.p * k, g: known.g * k, l: known.l * k, name: known.name, ean: clean, portion: gr, source: "mine", baseId: known.id, cat: known.cat, pack: known.pack || 0, serving: unitsOf(known)[0] || null }, meal); return; }
+  out.innerHTML = `<p class="muted small"><span class="spin" aria-hidden="true"></span> Recherche dans Open Food Facts…</p>`;
+  // Open Food Facts is sometimes slow: after a few seconds, offer the label photo instead of waiting
+  const slow = setTimeout(() => { if ($("#scanOut") === out && out.querySelector(".spin")) out.innerHTML = `<p class="muted small"><span class="spin" aria-hidden="true"></span> Open Food Facts est lent aujourd'hui, j'essaie un autre serveur…</p><p class="note">Pas envie d'attendre ? <button class="btn soft sm" data-act="label-photo" data-meal="${meal}">Photographier l'étiquette</button></p>`; }, 4000);
   try {
-    const p = await lookupBarcode(clean);
+    const p = await lookupBarcode(clean).finally(() => clearTimeout(slow));
+    if ($("#scanOut") !== out) return;
     if (!p) { out.innerHTML = `<p class="note">Produit ${esc(clean)} absent d'Open Food Facts. Photographie l'étiquette pour que Claude la lise.</p>`; return; }
     renderProduct(p, meal);
   } catch (e) { out.innerHTML = `<p class="note">Open Food Facts ne répond pas (connexion ?). Réessaie, ou photographie l'étiquette.</p>`; }
@@ -2356,6 +2380,7 @@ function renderProduct(s, meal) {
       <div class="field"><label for="scQ">${meal === "ing" ? "Quantité dans la recette" : "Quantité mangée"} (${U})</label><input type="number" id="scQ" step="5" inputmode="numeric" value="${r0(s.portion)}"></div>
       <div class="field"><label for="scPack">Paquet entier (${U})</label><input type="number" id="scPack" step="5" inputmode="numeric" placeholder="facultatif" value="${s.pack || ""}"></div>
     </div>
+    ${s.serving ? `<div class="ms-fr"><span class="muted small">Par ${esc(s.serving.n)}</span><div class="chips" id="scSv">${[1, 2, 3].map(n => `<button type="button" class="chip sm" data-v="${r0(n * s.serving.g)}">${n} ${esc(n > 1 ? plural(s.serving.n) : s.serving.n)} (${r0(n * s.serving.g)} ${U})</button>`).join("")}</div></div>` : ""}
     ${liq ? `<div class="ms-fr"><span class="muted small">Raccourcis</span><div class="chips" id="scGl">${[[150, "petit verre"], [200, "verre"], [250, "grand verre"], [300, "bol"]].map(([v, l]) => `<button type="button" class="chip sm" data-v="${v}">${l} ${v} ml</button>`).join("")}</div></div>` : ""}
     <div class="ms-fr" id="scFr"><span class="muted small">Part du paquet</span><div class="chips">${FRACS.map(([f, l]) => `<button type="button" class="chip sm" data-f="${f}">${l}</button>`).join("")}</div></div>
     <div id="scTot" class="est-item" style="grid-template-columns:1fr auto"></div>
@@ -2373,7 +2398,9 @@ function renderProduct(s, meal) {
   const frac = () => { const pk = num($("#scPack").value), q = num($("#scQ").value); $("#scFr").hidden = !(pk > 0); $$("#scFr [data-f]").forEach(c => c.setAttribute("aria-pressed", String(pk > 0 && Math.abs(q / pk - num(c.dataset.f)) < 0.01))); };
   $("#scPack").addEventListener("input", frac); $("#scQ").addEventListener("input", frac);
   $$("#scFr [data-f]").forEach(c => c.onclick = () => { $("#scQ").value = r0(num($("#scPack").value) * num(c.dataset.f)); calc(); frac(); });
-  $$("#scGl [data-v]").forEach(c => c.onclick = () => { $("#scQ").value = c.dataset.v; calc(); frac(); });
+  const svOn = () => $$("#scSv [data-v]").forEach(c => c.setAttribute("aria-pressed", String(num(c.dataset.v) === num($("#scQ").value))));
+  $$("#scGl [data-v], #scSv [data-v]").forEach(c => c.onclick = () => { $("#scQ").value = c.dataset.v; calc(); frac(); svOn(); });
+  $("#scQ").addEventListener("input", svOn); svOn();
   calc(); frac();
   $("#scKeep").onchange = () => { $("#scCatF").hidden = !$("#scKeep").checked; }; $("#scCatF").hidden = !$("#scKeep").checked;
   $("#scAdd").onclick = () => {
@@ -2383,14 +2410,16 @@ function renderProduct(s, meal) {
     if ($("#scKeep").checked) {
       const nid = keptId = s.baseId || "b" + uid(), old = S.base[nid] || {}, isOrig = FOODS.some(f => f.id === nid);
       const pg = meal === "ing" ? (old.grams || r0(s.portion) || 100) : grams, kk = pg / grams;
-      S.base[nid] = { ...old, name: name.slice(0, 120), portion: pg + (s.prepared ? " ml (préparé)" : liq ? " ml" : " g"), grams: pg, pack: r0(num($("#scPack").value)) || old.pack || 0, cat: $("#scCat").value, kcal: r0(v.kcal * kk), p: r1(v.p * kk), g: r1(v.g * kk), l: r1(v.l * kk), fv: old.fv || 0, ean: s.ean || old.ean || "", ...(isOrig ? {} : { custom: true }) };
+      S.base[nid] = { ...old, name: name.slice(0, 120), portion: pg + (s.prepared ? " ml (préparé)" : liq ? " ml" : " g"), grams: pg, pack: r0(num($("#scPack").value)) || old.pack || 0, cat: $("#scCat").value, kcal: r0(v.kcal * kk), p: r1(v.p * kk), g: r1(v.g * kk), l: r1(v.l * kk), fv: old.fv || 0, ean: s.ean || old.ean || "", ...(isOrig ? {} : { custom: true }),
+        ...(s.serving && !(old.units || []).some(u => u.n === s.serving.n) ? { units: [...(old.units || []), s.serving] } : {}) };
       save();
     }
     if (meal === "ing" && DD) {
       DD.ings.push({ name: name.slice(0, 80), unit: "g", amount: grams, ...(liq ? { ml: true, dens: s.prepared ? 1 : density(name) } : {}),...(keptId ? { src: keptId } : {}), units: keptId ? S.base[keptId]?.units || [] : [], b: { kcal: num($("#scK").value) / 100, p: num($("#scP").value) / 100, g: num($("#scG").value) / 100, l: num($("#scL").value) / 100, fv: 0 } });
       return ingAdded();
     }
-    addEntry(meal, { name, portion: grams + (liq ? " ml" : " g"), grams, ml: liq, pack: num($("#scPack").value), ...v }); closeModal(); toast(name + " ajouté");
+    const svN = s.serving && Math.abs(grams / s.serving.g - Math.round(grams / s.serving.g)) < 0.01 ? Math.round(grams / s.serving.g) : 0;
+    addEntry(meal, { name, portion: svN ? `${svN} ${svN > 1 ? plural(s.serving.n) : s.serving.n} (${grams} ${U})` : grams + (liq ? " ml" : " g"), grams, ml: liq, pack: num($("#scPack").value), ...v }); closeModal(); toast(name + " ajouté");
   };
 }
 
@@ -2622,8 +2651,10 @@ document.addEventListener("click", e => {
     case "imp-close": IMP = {}; return renderMealSheet();
     case "imp-apply": {
       const dd = ensureDay(), m = IMP.meal; if (!IMP.data) return;
-      dd.entries = dd.entries.filter(e => e.meal !== m);
-      for (const x of IMP.data.items) dd.entries.push({ id: uid(), meal: m, name: String(x.name).slice(0, 120), portion: String(x.portion).slice(0, 120), qty: 1, kcal: r0(x.kcal), p: r1(x.p), g: r1(x.g), l: r1(x.l), fv: Math.max(0, r1(x.fv || 0)) });
+      // foods left as they were keep their entry (amount, package…); variants and additions are new entries
+      const keep = new Set(IMP.data.items.map(x => x.src).filter(Boolean));
+      dd.entries = dd.entries.filter(e => e.meal !== m || keep.has(e.id));
+      for (const x of IMP.data.items) if (!x.src) dd.entries.push({ id: uid(), meal: m, name: String(x.name).slice(0, 120), portion: String(x.portion).slice(0, 120), qty: 1, kcal: r0(x.kcal), p: r1(x.p), g: r1(x.g), l: r1(x.l), fv: Math.max(0, r1(x.fv || 0)) });
       IMP = {}; saveDay(); renderAll(); return toast("Repas remplacé par la version améliorée");
     }
     case "imp-save": {
@@ -2771,8 +2802,8 @@ document.addEventListener("click", e => {
     case "base-show-hidden": BS.showHidden = !BS.showHidden; return renderBase();
     case "dish-to-meal": return openDishToMeal(b.dataset.id);
     case "dish-add": { const f = S.foods[b.dataset.id], q = num($("#dmQty [aria-pressed=true]")?.dataset.q, 1); if (!f) return; closeModal(); addEntry(b.dataset.meal, f, q); return toast(`${f.name} ajouté au ${mealLabel(b.dataset.meal).toLowerCase()}`); }
-    case "dish-del": { const id = b.dataset.id; if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Confirmer la suppression"; return; } delete S.foods[id]; save(); closeModal(); renderAll(); return toast("Plat supprimé"); }
-    case "del-dish": if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Supprimer ?"; return; } delete S.foods[b.dataset.id]; save(); return renderAll();
+    case "dish-del": { const id = b.dataset.id; if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Confirmer la suppression"; return; } keepDishInDays(S.foods[id]); delete S.foods[id]; save(); closeModal(); renderAll(); return toast("Plat supprimé"); }
+    case "del-dish": if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Supprimer ?"; return; } keepDishInDays(S.foods[b.dataset.id]); delete S.foods[b.dataset.id]; save(); return renderAll();
     case "recap-close": { const k = weekKeys(new Date().getDay() === 1 ? addDays(TODAY(), -7) : TODAY())[0]; S.settings.recapSeen = k; save(); return renderRecap(); }
     case "recap-open": H.mode = "week"; H.anchor = b.dataset.k; S.tab = "semaine"; renderHeader(); renderWeek(); return window.scrollTo(0, 0);
     case "menu-prev": MENU.off = Math.max(0, MENU.off - 1); return renderMenu();
