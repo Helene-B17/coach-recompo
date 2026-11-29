@@ -452,7 +452,7 @@ function renderMeals() {
     const es = d.entries.filter(e => e.meal === m), sub = mealSub(d, m);
     // the photo of the most caloric dish of this meal, if it has one
     const top = es.filter(e => photos.has(e.name.toLowerCase())).sort((a, b) => b.kcal * b.qty - a.kcal * a.qty)[0];
-    const names = es.map(e => e.name).join(", ");
+    const names = es.map(e => `<span class="ell">${isDef(e) ? "📌 " : ""}${esc(e.name)}</span>`).join("");
     const sh = MEAL_SHARE[m], mk = r0(tg.kcal * sh), kr = mk ? sub.k / mk : 0, C = 2 * Math.PI * 25;
     const ring = `<svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="25" fill="none" stroke="var(--sunk)" stroke-width="4"/>${kcalArcs(28, 25, 4, kr)}</svg>`;
     const mm = (l, v, target, c) => { const t2 = r0(target); return `<span><span class="bar mini">${macFill(v, t2, c, l !== "P")}</span><small class="num"><b style="color:${c}">${l}</b> ${r0(v)}/${t2}</small></span>`; };
@@ -461,7 +461,7 @@ function renderMeals() {
       <span class="mtx"><b>${label}</b>
         <span class="muted small num">${r0(sub.k)} / ${mk} kcal</span>
         ${es.length ? `<span class="mmac" aria-label="Protéines ${r0(sub.p)} sur ${r0(tg.p * sh)} g, glucides ${r0(sub.g)} sur ${r0(tg.g * sh)} g, lipides ${r0(sub.l)} sur ${r0(tg.l * sh)} g">${mm("P", sub.p, tg.p * sh, "var(--prot)")}${mm("G", sub.g, tg.g * sh, "var(--carb)")}${mm("L", sub.l, tg.l * sh, "var(--fat)")}</span>` : ""}
-        ${names ? `<span class="muted small ell">${(es.some(isDef) ? "📌 " : "")}${esc(names)}</span>` : ""}
+        ${names ? `<span class="muted small mnames">${names}</span>` : ""}
         ${planItems(S.date, m).map((x, i) => !x.done && S.foods[x.id] ? `<button class="linkbtn plan-l" data-act="plan-eat" data-k="${S.date}" data-meal="${m}" data-i="${i}">📅 + ${esc(S.foods[x.id].name)}${x.q !== 1 ? ` ×${fr(x.q)}` : ""} <span class="muted">(prévu)</span></button>` : "").join("")}
       </span>
       <button class="plus" data-act="open-add" data-meal="${m}" aria-label="Ajouter au ${esc(label.toLowerCase())}">+</button>
@@ -1924,6 +1924,25 @@ const sheet = (title, body, extraHead = "") => `<div class="sheet" role="dialog"
 /* ---------- add food ---------- */
 let addState = { meal: "dej", cat: "recent", q: "" };
 const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe").replace(/([a-z])\1+/g, "$1");
+// search: every word typed must be in the name, in any order, singular or plural ("pois isolat" finds "Isolat de protéine de pois").
+// 0 = no match; higher = better (name starts with it, whole words, word starts)
+const sing = w => w.length > 3 ? w.replace(/[sx]$/, "") : w;
+const qWords = q => norm(q).split(/[^a-z0-9]+/).filter(Boolean);
+function searchScore(name, words, q) {
+  if (!words.length) return 0;
+  const n = norm(name), nw = n.split(/[^a-z0-9]+/).filter(Boolean), ns = nw.map(sing);
+  let sc = n.startsWith(q) ? 6 : 0;
+  for (const w of words) {
+    if (ns.includes(sing(w))) sc += 4; else if (nw.some(x => x.startsWith(w))) sc += 2; else if (n.includes(w)) sc += 1; else return 0;
+  }
+  return sc;
+}
+// filter + rank a list of foods by name for the search text
+function searchFoods(list, raw) {
+  const q = norm(raw.trim()), words = qWords(raw), seen = new Set();
+  return list.map(f => ({ f, s: searchScore(f.name, words, q) })).filter(x => { const n = norm(x.f.name); if (!x.s || seen.has(n)) return false; seen.add(n); return true; })
+    .sort((a, b) => b.s - a.s || a.f.name.length - b.f.name.length).map(x => x.f);
+}
 function openAdd(meal) {
   addState = { meal, cat: allFoods().some(f => isFavF(f.name)) ? "fav" : habitFoods(meal).length ? "hab" : recentFoods().length ? "recent" : "prot", q: "" };
   openModal(sheet("Ajouter · " + mealLabel(meal), `<div id="foodList" class="est"></div>`,
@@ -1940,7 +1959,7 @@ function renderFoodList() {
   let list;
   if (!q && addState.cat === "fav") list = favL;
   else if (!q && addState.cat === "hab") list = hab;
-  else if (q) { const seen = new Set(); list = [...recentFoods(), ...allFoods()].filter(f => { const n = norm(f.name); if (!n.includes(q) || seen.has(n)) return false; seen.add(n); return true; }); }
+  else if (q) list = searchFoods([...recentFoods(), ...allFoods()], addState.q);
   else if (addState.cat === "mes") list = sortDishesFor(Object.entries(S.foods), addState.meal).map(([id, f]) => ({ ...f, id: "mes:" + id, cat: "mes" }));
   else list = addState.cat === "recent" ? recentFoods() : allFoods().filter(f => f.cat === addState.cat);
   $("#foodList").innerHTML = (!q && addState.cat === "hab" && list.length ? `<p class="muted small hab-h">Ce que tu prends souvent au ${esc(mealLabel(addState.meal).toLowerCase())} ces dernières semaines</p>` : "") + (list.length ? list.slice(0, 80).map(f => `<button class="food" data-act="pick" data-id="${esc(f.id)}">
@@ -2307,8 +2326,10 @@ function openIngNew() {
   };
 }
 function ingSources() {
-  const dishes = Object.entries(S.foods).filter(([id, f]) => !f.ean && id !== DD?.id).map(([id, f]) => ({ ...f, id: "mes:" + id, cat: "plats" }));
-  return [...baseFoods(), ...dishes];
+  // home dishes, and products saved among "Mes plats" (scanned, with a barcode): those count as scanned products
+  const dishes = Object.entries(S.foods).filter(([id]) => id !== DD?.id).map(([id, f]) => ({ ...f, id: "mes:" + id, cat: f.ean ? "epi" : "plats" }));
+  const base = baseFoods(), names = new Set(base.map(f => norm(f.name)));
+  return [...base, ...dishes.filter(f => !names.has(norm(f.name)))];
 }
 // quantity step of a picker: the search bar and categories go away, the "Ajouter" button sticks above the keyboard
 const qtyStep = (el, on) => el?.closest(".sheet")?.classList.toggle("qty-step", on);
@@ -2339,7 +2360,7 @@ function renderIngList() {
   const cats = [["all", "Tout"], ...CATS.filter(([c]) => c !== "recent" && c !== "mes"), ["produits", "Produits scannés"], ["plats", "Mes plats"]];
   $("#ingCats").innerHTML = cats.map(([c, l]) => `<button class="chip" data-act="ing-cat" data-cat="${c}" aria-pressed="${!ING.q && ING.cat === c}">${l}</button>`).join("");
   const q = norm(ING.q.trim()), all = ingSources();
-  const list = all.filter(f => q ? norm(f.name).includes(q) : ING.cat === "all" || (ING.cat === "produits" ? !!f.ean : f.cat === ING.cat)).sort((a, b) => a.name.localeCompare(b.name));
+  const list = q ? searchFoods(all, ING.q) : all.filter(f => ING.cat === "all" || (ING.cat === "produits" ? !!f.ean : f.cat === ING.cat)).sort((a, b) => a.name.localeCompare(b.name));
   const h = f => f.per100 || (f.grams > 0 ? { kcal: f.kcal * 100 / f.grams, p: f.p * 100 / f.grams, g: f.g * 100 / f.grams, l: f.l * 100 / f.grams } : null);
   const create = `<div class="ing-more"><span class="muted small">Pas dans la liste ?</span>
     <button class="ing-add" data-act="ing-new">＋ Créer « ${esc(ING.q.trim() || "un ingrédient")} » (valeurs du paquet)</button>
