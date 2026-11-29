@@ -982,3 +982,12 @@ h2 > .ico, .rem-h > .ico { color: var(--accent); margin-right: 7px }
 .sess-eq span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent) }
 .sess-eq svg { width: 15px; height: 15px; stroke-width: 2 }
 #sessEq { min-width: 0 }
+.exgs { display: grid; gap: 8px }
+.exg { border: 1px solid var(--line); border-radius: 14px; padding: 0 12px }
+.exg > summary { list-style: none; display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 10px; padding: 10px 0; cursor: pointer }
+.exg > summary::-webkit-details-marker { display: none }
+.exg > summary .eqt-n { position: static }
+.exg > summary .chev { transition: transform .15s }
+.exg[open] > summary .chev { transform: rotate(180deg) }
+.exg[open] > summary { border-bottom: 1px solid var(--line) }
+.exg .exlib .exd:last-child { border-bottom: 0 }

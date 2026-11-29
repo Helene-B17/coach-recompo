@@ -297,7 +297,7 @@ const HELP = {
   sess: "Touche une séance pour voir chaque exercice expliqué. Le minuteur affiche aussi la consigne pendant l'effort et bipe à chaque changement.",
   mweek: () => `${MWEEK_TXT ? MWEEK_TXT + "<br><br>" : ""}Les minutes de toutes tes activités (marche, vélo, renfo, ménage…), jour par jour. L'OMS conseille au moins 150 minutes d'activité modérée par semaine. Les barres pleines (vertes) atteignent ton objectif du jour.`,
   favs: "Coche « ⭐ Favori » quand tu enregistres une activité, ou touche ⭐ sur une mini-séance : elle apparaît ici.<br><br>▶ ouvre une séance ; une activité s'ajoute à ta journée en un toucher. <b>Gérer</b> permet de retirer un favori ou de changer l'ordre.",
-  exlib: "Tous les exercices de l'app, rangés selon le matériel : sans matériel, cardio, assise (discret, au bureau), haltères de 2 kg, élastique jaune (résistance légère), tube de résistance à poignées, mini-bandes à passer autour des cuisses, kettlebells de 6, 8 et 12 kg, sangles de suspension fixées en haut d'une porte. Touche un exercice pour voir comment le faire, le poids conseillé et les mini-séances qui l'utilisent.",
+  exlib: "Tous les exercices de l'app, rangés selon le matériel : sans matériel, cardio, assise (discret, au bureau), haltères de 2 kg, élastique jaune (résistance légère), tube de résistance à poignées, mini-bandes à passer autour des cuisses, kettlebells de 6, 8 et 12 kg, sangles de suspension fixées en haut d'une porte. Le matériel choisi dans les tuiles des mini-séances filtre aussi cette liste ; sur « Tout », chaque matériel a son groupe à déplier. Touche un exercice pour voir comment le faire, le poids conseillé et les mini-séances qui l'utilisent.",
   pantry: "Ce que tu as déjà chez toi, rangé par endroit (frigo, placard, épices…). <b>＋ Ajouter un ingrédient</b> : cherche-le comme pour un plat (« Dans mes plats » montre les ingrédients de tes recettes) ou scanne son code-barre ; le rangement est deviné. <b>📝 Remplir avec Claude</b> : écris tes produits en vrac ou prends en photo ton frigo, Claude fait la liste. Touche un produit pour le renommer, le ranger ailleurs, noter une <b>date limite</b> (l'Assiette te prévient 2 jours avant) ou le marquer <b>🔸 bientôt fini</b> (il passe dans la liste de courses). Dans le Menu, la <b>liste de courses</b> surligne en vert ce que tu as déjà, et ce que tu coches entre dans ton garde-manger. <b>🍳 Que cuisiner ?</b> (ici ou dans Menu) classe tes plats selon ce que tu as ; dans Mes plats, chaque plat indique s'il te manque des ingrédients, et le tri « Faisables » les range.",
   base: "Les aliments simples qu'on retrouve en ajoutant un repas, rangés par catégorie. Touche un aliment pour corriger ses valeurs, sa portion ou la taille de son paquet, ou pour le masquer.",
   dishes: "Tes recettes : des assemblages d'aliments de base. Touche un plat pour le modifier, ou « + » pour l'ajouter à un repas.",
@@ -780,23 +780,24 @@ const eqTiles = (act, cur, items) => `<div class="eqt" role="group" aria-label="
   <span class="eqt-i">${eqIco(e || "all")}</span><span class="eqt-l">${esc(e === "all" ? "Tout" : EQ_SHORT[e])}</span>${n != null ? `<span class="eqt-n num">${n}</span>` : ""}</button>`).join("")}</div>`;
 const favStar = id => `<button class="sess-fav" data-act="sess-fav" data-id="${id}" aria-pressed="${isSessFav(id)}" aria-label="${isSessFav(id) ? "Retirer des favoris" : "Mettre en favori"}">⭐</button>`;
 const exLoad = k => EX[k]?.load ? `<span class="ex-load">🎒 ${esc(EX[k].load)}</span>` : "";
-const LIBS = { eq: "corps", open: null };
+const LIBS = { open: null };
+// exercises of the equipment picked in the Mini-séances tiles: one group per equipment (all of them, folded, when "Tout")
 function renderExLib() {
   const el = $("#exLib"); if (!el) return;
-  const seen = new Set(), list = Object.entries(EX).filter(([k, x]) => {
-    if (x.rest || x.eq !== LIBS.eq) return false;
-    const n = x.name.replace(/, (gauche|droit|côté gauche|côté droit)$/, ""); if (seen.has(n)) return false; seen.add(n); return true; });
+  const sel = S.sessEq || "", eqs = sel ? (sel === "corps" ? ["corps", "cardio"] : [sel]) : EQUIP.map(q => q[0]);
+  const base = n => n.replace(/, (gauche|droit|côté gauche|côté droit)$/, "");
+  const exOf = e => { const seen = new Set(); return Object.entries(EX).filter(([, x]) => { if (x.rest || x.eq !== e || seen.has(base(x.name))) return false; seen.add(base(x.name)); return true; }); };
   const inSess = k => SESSIONS.filter(x => x.steps.some(st => st[0] === k));
-  el.innerHTML = `<div class="card-h"><h2>Exercices par matériel${helpQ("exlib")}</h2></div>
-    ${eqTiles("lib-eq", LIBS.eq, EQUIP.map(([e]) => [e, Object.values(EX).filter(x => !x.rest && x.eq === e && !/, (côté )?droit$/.test(x.name)).length]))}
-    <div class="exlib">${list.map(([k, x]) => { const n = x.name.replace(/, (gauche|droit|côté gauche|côté droit)$/, ""), ss = inSess(k);
-      return `<details class="exd" ${LIBS.open === k ? "open" : ""} data-k="${k}"><summary><span><b>${esc(n)}</b><span class="muted small">${esc(x.z || "")}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
+  const exItem = ([k, x]) => { const ss = inSess(k);
+    return `<details class="exd" ${LIBS.open === k ? "open" : ""} data-k="${k}"><summary><span><b>${esc(base(x.name))}</b><span class="muted small">${esc(x.z || "")}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
         ${exLoad(k)}<p class="small">${esc(x.how)}</p>${x.tip ? `<p class="muted small">💡 ${esc(x.tip)}</p>` : ""}
         <p class="muted small">10 à 15 répétitions lentes, 2 ou 3 séries avec 1 minute de pause${x.eq === "cardio" ? " ; en cardio : 30 secondes d'effort, 15 de récupération" : ""}.</p>
-        ${ss.length ? `<div class="chips">${ss.map(z => `<button class="chip sm" data-act="sess-open" data-id="${z.id}">▶ ${esc(z.name)}</button>`).join("")}</div>` : ""}</details>`; }).join("")}</div>`;
-  eqScroll("#exLib");
-  el.ontoggle = null;
-  $$("#exLib details").forEach(d => d.addEventListener("toggle", () => { if (d.open) LIBS.open = d.dataset.k; else if (LIBS.open === d.dataset.k) LIBS.open = null; }));
+        ${ss.length ? `<div class="chips">${ss.map(z => `<button class="chip sm" data-act="sess-open" data-id="${z.id}">▶ ${esc(z.name)}</button>`).join("")}</div>` : ""}</details>`; };
+  el.innerHTML = `<div class="card-h"><h2>Exercices${sel ? ` · ${esc(EQ_SHORT[sel])}` : ""}${helpQ("exlib")}</h2></div>
+    ${eqs.length === 1 ? `<div class="exlib">${exOf(eqs[0]).map(exItem).join("")}</div>` : `<div class="exgs">${eqs.map(e => { const l = exOf(e), lab = (EQUIP.find(q => q[0] === e) || [])[2] || EQ_SHORT[e];
+      return `<details class="exg" ${sel ? "open" : `data-fold="exg-${e}" ${FOLD["exg-" + e] ? "open" : ""}`}><summary><span class="eqt-i">${eqIco(e)}</span><b>${esc(lab)}</b><span class="eqt-n num">${l.length}</span><span class="chev" aria-hidden="true">▾</span></summary>
+        <div class="exlib">${l.map(exItem).join("")}</div></details>`; }).join("")}</div>`}`;
+  $$("#exLib .exd").forEach(d => d.addEventListener("toggle", () => { if (d.open) LIBS.open = d.dataset.k; else if (LIBS.open === d.dataset.k) LIBS.open = null; }));
 }
 
 /* ---------- meal reminder inside the app: only when the meal is still empty after its time ---------- */
@@ -2864,7 +2865,6 @@ document.addEventListener("click", e => {
     case "del-act": { const dd = ensureDay(); dd.acts = dd.acts.filter(x => x.id !== b.dataset.id); saveDay(); return renderAll(); }
     case "sess-fav": { const id = b.dataset.id, cur = sessFavs(); S.settings.sessFav = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]; save(); renderMove();
       if (b.closest(".sheet")) b.textContent = isSessFav(id) ? "⭐ En favori" : "⭐ Favori"; return toast(isSessFav(id) ? "Ajoutée à tes favoris ⭐" : "Retirée des favoris"); }
-    case "lib-eq": LIBS.eq = b.dataset.eq; LIBS.open = null; return renderExLib();
     case "sess-eq": S.sessEq = b.dataset.eq === "all" ? "" : b.dataset.eq; return renderMove();
     case "nudge-add": return openAdd(b.dataset.meal);
     case "nudge-go": if (b.dataset.k === "renfo") { S.tab = "bouger"; renderHeader(); window.scrollTo(0, 0); }
