@@ -580,7 +580,6 @@ function renderMealSheet() {
         <div class="ms-ctl">${entryCtl(e)}
           <button class="btn sm ms-def" data-act="ms-def" data-id="${e.id}" aria-pressed="${isDef(e)}">📌 ${isDef(e) ? "Par défaut" : "Mettre par défaut"}</button>
           <button class="btn ghost sm danger" data-act="del-entry" data-id="${e.id}">Supprimer</button></div>
-        ${entryPack(e)}
       </div>`).join("") : `<p class="muted small">Rien pour l'instant.</p>`}</div>
     <div class="actions">
       <button class="btn primary sm" data-act="open-add" data-meal="${m}">+ Ajouter</button>
@@ -965,7 +964,7 @@ function renderWeek() {
     const fut = st.k > today, dd = dateOf(st.k).getDate();
     return `<button class="hday ${st.k === today ? "today" : ""} ${fut ? "fut" : ""}" ${fut ? "disabled" : `data-act="hist-day" data-k="${st.k}"`} aria-label="${esc(fmtDate(st.k))}">
       ${isWeek ? `<span class="hd-l">${dateOf(st.k).toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "")}</span>` : ""}
-      <span class="hd-r">${rings(st, isWeek ? 42 : 36, fut)}${perfect(st) ? `<span class="star">★</span>` : ""}</span>
+      <span class="hd-r">${rings(st, isWeek ? 42 : 36, fut)}${perfect(st) ? `<span class="star" style="--st:${r1((isWeek ? 42 : 36) * 0.24)}px" aria-label="Journée parfaite">★</span>` : ""}</span>
       <span class="hd-n num">${dd}</span></button>`;
   };
   const lead = isWeek ? 0 : (dateOf(keys[0]).getDay() + 6) % 7;
