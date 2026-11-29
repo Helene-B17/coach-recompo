@@ -964,3 +964,5 @@ h2 > .ico, .rem-h > .ico { color: var(--accent); margin-right: 7px }
 .sheet.qty-step .sheet-b { padding-bottom: 0 }
 .sheet.qty-step .iq > .btn.primary { position: sticky; bottom: 0; z-index: 1; margin-top: 4px; box-shadow: 0 -10px 14px 2px var(--surface), 0 12px 0 0 var(--surface) }
 .sheet.qty-step .iq { padding-bottom: 12px }
+.shop-add { margin: 10px 0 2px }
+.shop-del { border: 0; background: none; color: var(--muted); font-size: .95rem; padding: 4px 6px; cursor: pointer }

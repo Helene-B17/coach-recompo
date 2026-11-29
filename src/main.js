@@ -1611,16 +1611,22 @@ function renderShop() {
   const groups = {}; for (const v of list) (groups[v.cat] ||= []).push(v);
   const order = ["veg", "leg", "fec", "prot", "lait", "gras", "epi", "pdj", "snack", "boisson", "plat", "autre"];
   const lows = pantry().filter(x => x.low), have = list.filter(v => pantryHas(v.name)).length;
-  const left = list.filter(v => !done[v.key]).length + lows.length;
+  const xs = shopExtra(), left = list.filter(v => !done[v.key]).length + lows.length + xs.filter(x => !x.done).length;
+  const addRow = `<div class="row shop-add"><input type="text" id="shopNew" placeholder="Ajouter : lessive, 6 œufs, citrons…" autocomplete="off" enterkeyhint="done" style="flex:3 1 180px"><button class="btn primary sm" data-act="shop-x-add" style="flex:0 0 auto">Ajouter</button></div>`;
+  const mine = xs.length ? `<h3 class="shop-h">✏️ Ajoutés par toi</h3><div class="shop">${xs.map(x => `<label class="shop-i ${x.done ? "done" : ""}"><input type="checkbox" data-sx="${esc(x.id)}" ${x.done ? "checked" : ""}><span>${esc(x.n)}</span><button class="shop-del" data-act="shop-x-del" data-id="${esc(x.id)}" aria-label="Retirer ${esc(x.n)}">✕</button></label>`).join("")}</div>` : "";
   el.innerHTML = `<p class="muted small">${list.length || !lows.length ? "" : "Produits marqués « bientôt fini » dans ton garde-manger. "}Pour les plats prévus du ${esc(dateOf(menuDays()[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))} au ${esc(dateOf(menuDays()[6]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}, pas encore mangés. ${left} article${left > 1 ? "s" : ""} à prendre.</p>
     ${have ? `<p class="have-n small">🏠 ${have} ${have > 1 ? "sont déjà" : "est déjà"} dans ton garde-manger : surligné${have > 1 ? "s" : ""} en vert, à vérifier.</p>` : ""}
     <div class="row" style="gap:8px"><button class="btn sm" data-act="shop-copy">📋 Copier</button>${navigator.share ? `<button class="btn sm" data-act="shop-share">📤 Partager</button>` : ""}<button class="btn ghost sm" data-act="shop-reset">Tout décocher</button></div>
+    ${addRow}${mine}
     ${lows.length ? `<h3 class="shop-h">🔸 À racheter (garde-manger)</h3><div class="shop">${lows.map(x => `<label class="shop-i"><input type="checkbox" data-pn="${esc(x.id)}"><span>${esc(x.n)}</span><b class="num"></b></label>`).join("")}</div>` : ""}
     ${Object.keys(groups).sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(c => `<h3 class="shop-h">${esc(c === "autre" ? "Autres" : CL[c] || c)}</h3>
       <div class="shop">${groups[c].sort((a, b) => a.name.localeCompare(b.name)).map(v => `<label class="shop-i ${done[v.key] ? "done" : ""} ${pantryHas(v.name) ? "have" : ""}"><input type="checkbox" data-shop="${esc(v.key)}" ${done[v.key] ? "checked" : ""}><span>${esc(v.name)}${pantryHas(v.name) ? ` <em class="have-t">🏠 ${norm(pantryHas(v.name).n) === norm(v.name) ? "déjà chez toi" : "chez toi : " + esc(pantryHas(v.name).n)}</em>` : ""}</span><b class="num">${qtyTxt(v)}</b></label>`).join("")}</div>`).join("")}
     ${noIngs.length ? `<p class="note">Sans liste d'ingrédients (à prévoir à part) : ${noIngs.map(esc).join(", ")}.</p>` : ""}
-    ${list.length || lows.length ? `<p class="muted small">Ce que tu coches entre dans ton garde-manger.</p>` : `<p class="muted small">Rien à acheter : ajoute des plats avec ingrédients au menu, ou marque des produits « bientôt fini » dans ton garde-manger.</p>`}`;
+    ${list.length || lows.length || xs.length ? `<p class="muted small">Ce que tu coches entre dans ton garde-manger.</p>` : `<p class="muted small">Rien à acheter : ajoute des plats avec ingrédients au menu, ou marque des produits « bientôt fini » dans ton garde-manger.</p>`}`;
+  const inp = $("#shopNew"); inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); shopAddExtra(); } };
   el.onchange = e => {
+    const sx = e.target.closest("[data-sx]");
+    if (sx) { const x = shopExtra().find(y => y.id === sx.dataset.sx); if (x) { x.done = sx.checked; if (x.done && pnGuess(x.n) !== "autre" && !pantryHas(x.n) && pnPut([x.n], "auto")) toast(`${x.n} : ajouté à ton garde-manger`); } save(); renderShop(); renderPantry(); return; }
     const p = e.target.closest("[data-pn]");
     if (p) { const x = pantry().find(y => y.id === p.dataset.pn); if (x) { delete x.low; save(); toast(`${x.n} : rangé dans ton garde-manger`); } renderPantry(); return renderShop(); }
     const c = e.target.closest("[data-shop]"); if (!c) return;
@@ -1630,8 +1636,15 @@ function renderShop() {
     save(); renderShop(); renderPantry();
   };
 }
+// items typed by hand in the shopping list (saved with the settings)
+const shopExtra = () => (S.settings.shopExtra ||= []);
+function shopAddExtra() {
+  const inp = $("#shopNew"), n = inp?.value.trim().slice(0, 80); if (!n) return;
+  if (!shopExtra().some(x => !x.done && norm(x.n) === norm(n))) shopExtra().push({ id: "x" + uid(), n });
+  save(); renderShop(); $("#shopNew")?.focus();
+}
 const shopText = () => { const { list } = shopList(), done = S.settings.shopDone || {};
-  return "🛒 Courses\n" + pantry().filter(x => x.low).map(x => `- ${x.n} (à racheter)\n`).join("") + list.filter(v => !done[v.key]).sort((a, b) => a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name)).map(v => `- ${v.name} : ${qtyTxt(v).replace(/&amp;/g, "&")}${pantryHas(v.name) ? " (déjà au garde-manger ?)" : ""}`).join("\n"); };
+  return "🛒 Courses\n" + shopExtra().filter(x => !x.done).map(x => `- ${x.n}\n`).join("") + pantry().filter(x => x.low).map(x => `- ${x.n} (à racheter)\n`).join("") + list.filter(v => !done[v.key]).sort((a, b) => a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name)).map(v => `- ${v.name} : ${qtyTxt(v).replace(/&amp;/g, "&")}${pantryHas(v.name) ? " (déjà au garde-manger ?)" : ""}`).join("\n"); };
 /* ---------- pantry (Plats → Aliments): what is already at home, by place ---------- */
 const PN_TAGS = [["frigo", "🧊", "Frigo"], ["congel", "❄️", "Congélateur"], ["fl", "🧺", "Fruits et légumes"], ["placard", "🌾", "Placard"], ["conserve", "🥫", "Conserves et bocaux"], ["epices", "🧂", "Épices et condiments"], ["sucre", "🍯", "Petit-déj et sucré"], ["autre", "📦", "Autre"]];
 const PN = { tag: "auto", ai: false, text: "", files: [], busy: false, msg: "" };
@@ -2908,7 +2921,9 @@ document.addEventListener("click", e => {
       x.done = true; planSet(b.dataset.k, b.dataset.meal, items); addEntry(b.dataset.meal, f, x.q); return toast(`${f.name} ajouté`);
     }
     case "shop-open": return openShop();
-    case "shop-reset": S.settings.shopDone = {}; save(); return renderShop();
+    case "shop-reset": S.settings.shopDone = {}; shopExtra().forEach(x => { x.done = false; }); save(); return renderShop();
+    case "shop-x-add": return shopAddExtra();
+    case "shop-x-del": e.preventDefault(); S.settings.shopExtra = shopExtra().filter(x => x.id !== b.dataset.id); save(); return renderShop();
     case "shop-copy": navigator.clipboard?.writeText(shopText()).then(() => toast("Liste copiée"), () => toast("Copie impossible")); return;
     case "shop-share": navigator.share?.({ title: "Courses", text: shopText() }).catch(() => {}); return;
     case "rem-meal-cal": REM_MEALCAL = !REM_MEALCAL; return renderReminders();
