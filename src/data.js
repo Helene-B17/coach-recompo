@@ -364,6 +364,16 @@ export const IDEAS = [
   I("c-edamame-sec", "Edamame grillés croquants", "25 g", 105, 10, 6, 4.5, "gc", "En sachet, comme des cacahuètes en plus protéiné."),
   I("c-skyr-boire", "Skyr à boire", "1 bouteille (200 ml)", 120, 12, 14, 0.5, "gc", "Nature ou aux fruits, au rayon yaourts."),
   I("c-caseine-fb", "Fromage blanc du soir et amandes effilées", "150 g + 10 g", 140, 13, 7, 6, "gc", "Les protéines du fromage blanc se digèrent lentement pendant la nuit."),
+  // whey neutre et protéine de pois : à glisser dans ce qu'on mange déjà (15 g de whey ≈ 11,5 g de protéines ; 20 g de protéine de pois ≈ 16 g)
+  I("c-soupe-whey", "Soupe enrichie à la whey neutre", "1 bol de soupe + 15 g de whey neutre", 140, 13.5, 12, 3, "rgc", "Hors du feu, en fouettant : pas de grumeaux, pas de goût.", 1),
+  I("c-veloute-pois", "Velouté à la protéine de pois", "1 bol de velouté + 20 g de protéine de pois", 155, 17, 10, 3.5, "rgc", "Le goût légèrement végétal se fond dans un velouté de légumes.", 1),
+  I("c-compote-whey", "Compote enrichie à la whey neutre", "1 compote + 15 g de whey neutre", 130, 12, 17, 1, "gc", "Bien mélanger : texture de crème de fruits.", 1),
+  I("c-dip-whey", "Dip fromage blanc-herbes à la whey neutre", "100 g de fromage blanc + 10 g de whey neutre + crudités", 105, 16, 7, 0.8, "gc", "Ail, ciboulette, citron ; carottes et concombre pour tremper.", 1),
+  I("c-puree-whey", "Purée enrichie à la whey neutre", "15 g de whey neutre dans ta portion de purée", 58, 11.5, 1.2, 0.9, "rc", "Ajoutée à la fin, hors du feu : la purée reste lisse."),
+  I("c-choco-pois", "Chocolat chaud à la protéine de pois", "250 ml de lait + 1 c. de cacao + 20 g de protéine de pois", 210, 25, 14, 6.5, "mgc", "Protéine de pois chocolat ou nature, bien fouettée."),
+  I("c-shake-pois", "Shake protéine de pois et lait de soja", "20 g de protéine de pois + 250 ml de lait de soja", 175, 24.5, 1.5, 6.2, "gc", "100 % végétal, au shaker avec des glaçons."),
+  I("c-avoine-pois", "Lait d'avoine à la protéine de pois vanille", "250 ml + 20 g", 185, 17, 18, 5, "mgc", "Chaud avec de la cannelle, comme une boisson du soir."),
+  I("c-yaourt-soja-pois", "Yaourt de soja et protéine de pois", "1 pot (125 g) + 15 g de protéine de pois", 115, 17, 3, 3, "gc", "Un filet de sirop d'érable si besoin."),
   I("c-tofu-dessert", "Tofu soyeux, cacao et sirop d'érable", "150 g + 1 c. + 1 c. à café", 120, 8, 9, 5, "gc", "Mixé, comme une crème au chocolat."),
 ];
 // add-ons that complete a day without being a meal (x.c): the only ideas shown once every meal is logged
