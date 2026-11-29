@@ -949,3 +949,11 @@ h2 > .ico, .rem-h > .ico { color: var(--accent); margin-right: 7px }
 .ms-acts { display: inline-flex; align-items: center; gap: 2px; margin-left: auto }
 .ms-def { width: 38px; height: 38px; display: grid; place-items: center; padding: 0; border-radius: 10px; border: 1px solid transparent; background: none; font-size: 1.1rem; line-height: 1; cursor: pointer; filter: grayscale(1); opacity: .45 }
 .ms-def[aria-pressed="true"] { filter: none; opacity: 1; background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)) }
+
+/* badges: the rest folded under the last won and the ones in progress */
+.bd-more { margin-top: 10px }
+.bd-more > summary { cursor: pointer; list-style: none; color: var(--accent); font-weight: 600; font-size: .9rem; padding: 6px 0 }
+.bd-more > summary::-webkit-details-marker { display: none }
+.bd-more > summary::after { content: " ▾" }
+.bd-more[open] > summary::after { content: " ▴" }
+.bd-more .badges { margin-top: 6px }

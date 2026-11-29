@@ -278,6 +278,7 @@ const ICO = {
 };
 const ic = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
 const FOLD = {};
+let MWEEK_TXT = ""; // where the week stands on "Bouger", shown in its ? bubble
 const HELP = {
   pnai: "Écris ta liste en vrac (« 3 boîtes de pois chiches, du riz, cumin, paprika, 6 œufs… ») ou prends en photo ton frigo ou ton placard : Claude reconnaît les produits et range chacun au bon endroit (frigo, placard, épices…). Tu vérifies avant d'ajouter.",
   start: () => { const ib = S.settings.inbody || {}, tg = targets(day());
@@ -285,7 +286,8 @@ const HELP = {
   meal: "Écris comme tu parlerais : « une grosse assiette de pâtes au pesto avec du parmesan et une pomme ». Tu peux joindre une photo de l'assiette. Claude estime les calories et les macros, tu vérifies avant d'ajouter.",
   suggest: "Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.",
   sess: "Touche une séance pour voir chaque exercice expliqué. Le minuteur affiche aussi la consigne pendant l'effort et bipe à chaque changement.",
-  mweek: "Les minutes de toutes tes activités (marche, vélo, renfo, ménage…), jour par jour. L'OMS conseille au moins 150 minutes d'activité modérée par semaine. Les barres pleines (vertes) atteignent ton objectif du jour.",
+  mweek: () => `${MWEEK_TXT ? MWEEK_TXT + "<br><br>" : ""}Les minutes de toutes tes activités (marche, vélo, renfo, ménage…), jour par jour. L'OMS conseille au moins 150 minutes d'activité modérée par semaine. Les barres pleines (vertes) atteignent ton objectif du jour.`,
+  favs: "Coche « ⭐ Favori » quand tu enregistres une activité, ou touche ⭐ sur une mini-séance : elle apparaît ici.<br><br>▶ ouvre une séance ; une activité s'ajoute à ta journée en un toucher. <b>Gérer</b> permet de retirer un favori ou de changer l'ordre.",
   exlib: "Tous les exercices de l'app, rangés selon le matériel : sans matériel, cardio, assise (discret, au bureau), haltères de 2 kg, élastique jaune (résistance légère), kettlebells de 6, 8 et 12 kg, sangles de suspension fixées en haut d'une porte. Touche un exercice pour voir comment le faire, le poids conseillé et les mini-séances qui l'utilisent.",
   pantry: "Ce que tu as déjà chez toi, rangé par endroit (frigo, placard, épices…). <b>＋ Ajouter un ingrédient</b> : cherche-le comme pour un plat (« Dans mes plats » montre les ingrédients de tes recettes) ou scanne son code-barre ; le rangement est deviné. <b>📝 Remplir avec Claude</b> : écris tes produits en vrac ou prends en photo ton frigo, Claude fait la liste. Touche un produit pour le renommer, le ranger ailleurs, noter une <b>date limite</b> (l'Assiette te prévient 2 jours avant) ou le marquer <b>🔸 bientôt fini</b> (il passe dans la liste de courses). Dans le Menu, la <b>liste de courses</b> surligne en vert ce que tu as déjà, et ce que tu coches entre dans ton garde-manger. <b>🍳 Que cuisiner ?</b> (ici ou dans Menu) classe tes plats selon ce que tu as ; dans Mes plats, chaque plat indique s'il te manque des ingrédients, et le tri « Faisables » les range.",
   base: "Les aliments simples qu'on retrouve en ajoutant un repas, rangés par catégorie. Touche un aliment pour corriger ses valeurs, sa portion ou la taille de son paquet, ou pour le masquer.",
@@ -311,7 +313,7 @@ const HELP = {
     <li><b>Plats</b> : ajoute ou remplace seulement les plats et aliments de base. Ton historique et ton profil ne bougent pas.</li>
     <li><b>Fichier de recettes (.md)</b> : ouvre l'import de recettes, avec un aperçu avant d'importer.</li></ul>`,
   backup: "Tes données restent sur ce téléphone. Fais une sauvegarde de temps en temps : elle te permet de tout récupérer si tu changes de téléphone ou vides Chrome.",
-  ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Elles changent chaque jour, et 🔄 en propose d'autres.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (tu peux tout réafficher en bas). <b>＋ Ajouter une idée</b> crée les tiennes.`,
+  ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Quand ton petit-déj, ton déjeuner et ton dîner sont notés, seuls de petits compléments (laitage, graines, boisson protéinée…) sont proposés, pas un repas de plus. Elles changent chaque jour, et 🔄 en propose d'autres.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (tu peux tout réafficher en bas). <b>＋ Ajouter une idée</b> crée les tiennes.`,
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>, même courts. Un jour se coche tout seul dès que tu enregistres une activité marquée « renfo » : une mini-séance « muscle », des haltères, du pilates, ou un cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). La marche et le vélo comptent dans tes minutes mais pas ici.`,
   hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, bouger, fruits et légumes) sur les jours passés ; aujourd'hui compte dès que tu as noté un repas. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail.",
   inbody: "Recopie ton dernier bilan InBody. Le poids et le métabolisme de base servent à calculer tes besoins.",
@@ -376,14 +378,16 @@ const IDEA_CAP = { m: 30, r: 40, g: 22 };
 const IDX = { meal: null, spin: 0, form: false, msg: "" };
 const ideaAll = () => [...(S.settings.ideasMine || []).map(x => ({ ...x, mine: true })), ...IDEAS];
 function seeded(str) { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
-function pickIdeas(meal, gap, kLeft) {
+// breakfast, lunch and dinner noted (or skipped): only small add-ons, not another meal
+const mealsDone = d => ["pdj", "dej", "diner"].every(m => d.entries.some(e => e.meal === m) || d.skip?.[m]);
+function pickIdeas(meal, gap, kLeft, extras) {
   const mom = IDEA_MOM[meal], hide = new Set(S.settings.ideasHide || []), eaten = new Set(day().entries.map(e => e.name.toLowerCase()));
-  const target = Math.max(6, Math.min(gap, IDEA_CAP[mom])), room = Math.max(kLeft, 150) + 80;
-  const c = ideaAll().filter(x => !hide.has(x.id) && (x.m || "mrg").includes(mom) && !eaten.has(x.n.toLowerCase()))
+  const target = Math.max(6, Math.min(gap, extras ? 20 : IDEA_CAP[mom])), room = Math.max(kLeft, 150) + 80;
+  const c = ideaAll().filter(x => !hide.has(x.id) && (extras ? x.c || (x.mine && x.kcal <= 220) : (x.m || "mrg").includes(mom)) && !eaten.has(x.n.toLowerCase()))
     .map(x => ({ x, s: Math.abs(Math.min(x.p, gap + 5) - target) / target + (x.kcal > room ? 0.8 : 0) + (x.mine ? -0.15 : 0) }))
     .sort((a, b) => a.s - b.s);
   // a pool of the best fits, then a daily shuffle so it stays varied
-  const pool = c.slice(0, Math.max(10, c.filter(y => y.s < 0.45).length)), rnd = seeded(`${S.date}|${meal}|${IDX.spin}`);
+  const pool = c.slice(0, Math.max(10, c.filter(y => y.s < 0.45).length)), rnd = seeded(`${S.date}|${extras ? "extra" : meal}|${IDX.spin}`);
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   // your own ideas first (up to 2), when they fit
   const mineP = pool.filter(y => y.x.mine).slice(0, 2), rest = pool.filter(y => !mineP.includes(y));
@@ -391,11 +395,12 @@ function pickIdeas(meal, gap, kLeft) {
 }
 function renderIdeas() {
   const d = day(), t = totals(d), tg = targets(d), gap = r0(tg.p - t.p), card = $("#ideas");
-  const meal = IDX.meal || defaultMeal(), kLeft = r0(tg.kcal - t.kcal), hidden = (S.settings.ideasHide || []).length, mine = (S.settings.ideasMine || []).length;
+  const extras = mealsDone(d), meal = IDX.meal || defaultMeal(), kLeft = r0(tg.kcal - t.kcal), hidden = (S.settings.ideasHide || []).length, mine = (S.settings.ideasMine || []).length;
   const head = `<div class="card-h"><h2>Idées protéinées${helpQ("ideas")}</h2>${gap > 5 ? `<span class="small num" style="color:var(--prot);font-weight:700">il manque ${gap} g</span>` : ""}</div>`;
   const moments = `<div class="chips idea-m" role="group" aria-label="Pour quel repas">${MEALS.map(([k, l]) => `<button class="chip sm" data-act="idea-meal" data-m="${k}" aria-pressed="${k === meal}">${esc(l)}</button>`).join("")}</div>`;
-  const list = gap > 5 ? pickIdeas(meal, gap, kLeft) : [];
-  card.innerHTML = head + (gap > 5 ? moments + `<div class="ideas">${list.map(x => `<div class="idea">
+  const list = gap > 5 ? pickIdeas(meal, gap, kLeft, extras) : [];
+  const extraNote = `<p class="muted small">Tes repas sont notés : de petits compléments pour finir la journée, sans refaire un repas. Ils s'ajoutent au ${esc(mealLabel(meal).toLowerCase())}.</p>`;
+  card.innerHTML = head + (gap > 5 ? (extras ? extraNote : moments) + `<div class="ideas">${list.map(x => `<div class="idea">
       <button class="idea-add" data-act="idea" data-id="${esc(x.id)}" data-meal="${meal}" aria-label="Ajouter ${esc(x.n)} au ${esc(mealLabel(meal).toLowerCase())}"><span><b>${esc(x.n)}</b>${x.mine ? ` <span class="idea-mine">à moi</span>` : ""}</span><span class="muted small">${esc(x.q)}</span><span class="p num">+${fr(r1(x.p))} g protéines · ${r0(x.kcal)} kcal${x.fv ? ` · <span style="color:var(--ok)">${fr(r1(x.fv))} 🥦</span>` : ""}</span>${x.tip ? `<span class="muted small">${esc(x.tip)}</span>` : ""}</button>
       <button class="idea-x" data-act="idea-hide" data-id="${esc(x.id)}" aria-label="Ne plus proposer ${esc(x.n)}">✕</button></div>`).join("") || `<p class="muted small">Plus d'idée pour ce moment : réaffiche celles que tu as retirées ou ajoute les tiennes.</p>`}</div>`
       : `<p class="muted small">Protéines atteintes aujourd'hui (${r0(t.p)} g). Bravo !</p>`)
@@ -688,10 +693,10 @@ function renderMove() {
       </div>
     </div>
     <button class="btn primary wide" data-act="log-open">+ Enregistrer une activité</button>
-    <div class="favs"><div class="card-h"><b>⭐ Mes favoris</b>${favs().length ? `<button class="linkbtn" data-act="fav-manage">Gérer</button>` : ""}</div>
+    <div class="favs"><div class="card-h"><b>⭐ Mes favoris${helpQ("favs")}</b>${favs().length ? `<button class="linkbtn" data-act="fav-manage">Gérer</button>` : ""}</div>
       ${sessFavs().length ? `<div class="chips">${SESSIONS.filter(x => isSessFav(x.id)).map(x => `<button class="chip fav" data-act="sess-open" data-id="${x.id}">▶ ${esc(x.name)} · ${Math.max(1, Math.round(sessSec(x) / 60))} min</button>`).join("")}</div>` : ""}
-      ${favs().length ? `<div class="chips">${favs().map(f => `<button class="chip fav" data-act="fav-log" data-id="${f.id}">${actIcon(f)} ${esc(favLabel(f))} · ${f.min} min</button>`).join("")}</div><span class="muted small">▶ ouvre une séance ; une activité s'ajoute à ta journée en un toucher.</span>`
-        : `<span class="muted small">Coche « ⭐ Favori » quand tu enregistres une activité, ou touche ⭐ sur une mini-séance : elle apparaîtra ici.</span>`}</div>
+      ${favs().length ? `<div class="chips">${favs().map(f => `<button class="chip fav" data-act="fav-log" data-id="${f.id}">${actIcon(f)} ${esc(favLabel(f))} · ${f.min} min</button>`).join("")}</div>`
+        : sessFavs().length ? "" : `<span class="muted small">Aucun favori pour l'instant.</span>`}</div>
     ${d.acts.length ? `<div class="alist">${d.acts.map(a => `<div class="arow" data-act="act-edit" data-id="${a.id}" role="button" tabindex="0">
         <span class="mic" aria-hidden="true">${actIcon(a)}</span>
         <span class="mtx"><b>${esc(a.name)}</b>${a.detail ? `<span class="muted small">${esc(a.detail)}</span>` : ""}<span class="muted small num">${a.min} min · ${a.kcal} kcal${isRenfo(a) ? ` · <span class="tag muscle">renfo</span>` : ""}</span></span>
@@ -717,8 +722,8 @@ function renderMove() {
   $("#moveWeek").innerHTML = `<div class="card-h"><h2>Activité cette semaine${helpQ("mweek")}</h2><span class="pill ${wtot >= 150 ? "ok" : ""} num">${wtot} / 150 min</span></div>
     <div class="mw" role="img" aria-label="Minutes d'activité par jour : ${wk.map((k, i) => `${"lundi mardi mercredi jeudi vendredi samedi dimanche".split(" ")[i]} ${wmin[i]}`).join(", ")}">${wk.map((k, i) => `<div class="mw-d ${k === today ? "today" : ""} ${k > today ? "future" : ""}">
       <span class="mw-v num">${wmin[i] || (k > today ? "" : "·")}</span><span class="mw-b"><em style="bottom:${goal / wmax * 100}%"></em><i class="${wmin[i] >= goal ? "ok" : ""}" style="height:${wmin[i] / wmax * 100}%"></i></span><span class="wd-l">${"LMMJVSD"[i]}</span></div>`).join("")}</div>
-    <div class="bar mini"><i style="width:${Math.min(100, wtot / 1.5)}%;background:var(--move)"></i></div>
-    <p class="muted small">${wtot >= 150 ? "Repère de 150 minutes atteint cette semaine 🎉 Tout ce qui vient en plus est du bonus." : `Encore <b>${150 - wtot} min</b> pour le repère de 150 min par semaine${left ? `, soit environ ${Math.ceil((150 - wtot) / left)} min par jour d'ici dimanche` : ""}. La ligne pointillée : ton objectif de ${goal} min par jour.`}</p>`;
+    <div class="bar mini"><i style="width:${Math.min(100, wtot / 1.5)}%;background:var(--move)"></i></div>`;
+  MWEEK_TXT = wtot >= 150 ? "Repère de 150 minutes atteint cette semaine 🎉 Tout ce qui vient en plus est du bonus." : `Encore <b>${150 - wtot} min</b> pour le repère de 150 min par semaine${left ? `, soit environ ${Math.ceil((150 - wtot) / left)} min par jour d'ici dimanche` : ""}. La ligne pointillée : ton objectif de ${goal} min par jour.`;
 
   const f = S.sessFilter;
   const shown = SESSIONS.filter(x => f === "all" || (f === "short" ? sessSec(x) <= 180 : f === "fav" ? isSessFav(x.id) : f === "gear" ? sessGear(x) : x.type === f)).sort((a, b) => isSessFav(b.id) - isSessFav(a.id));
@@ -1206,6 +1211,16 @@ function badgeList() {
   for (const s of sts) { const w = weekKeys(s.k)[0], o = weeks[w] || (weeks[w] = { renfo: 0, min: 0 }); if (s.renfo) o.renfo++; o.min += s.mins; }
   const wk = Object.values(weeks), weekScores = Object.keys(weeks).filter(w => addDays(w, 6) < TODAY()).map(w => periodScore(weekKeys(w).map(dayStats), TODAY()));
   const nMeas = Object.keys(S.measures).length, nDish = Object.values(S.foods).filter(f => f.ings?.length).length;
+  // longest run of days in the calorie target
+  let kRun = 0, kBest = 0, kPrev = null;
+  for (const s of logged) { kRun = s.kOk ? (kPrev && addDays(kPrev, 1) === s.k ? kRun + 1 : 1) : 0; if (s.kOk) kPrev = s.k; kBest = Math.max(kBest, kRun); }
+  const sumMeal = (s, m) => s.d.entries.filter(e => e.meal === m).reduce((a, e) => a + e.p * e.qty, 0);
+  const has = (s, m) => s.d.entries.some(e => e.meal === m);
+  const waterGoal = S.settings.waterGoal || 8, totMin = sts.reduce((a, s) => a + s.mins, 0);
+  const burnt = sts.reduce((a, s) => a + s.d.acts.reduce((b, x) => b + num(x.kcal), 0), 0);
+  const foods = new Set(); for (const s of logged) for (const e of s.d.entries) foods.add(lc(e.name));
+  // weekends with activity on both days
+  const wkEnds = Object.keys(weeks).filter(w => { const [sa, su] = [addDays(w, 5), addDays(w, 6)]; return (S.days[sa]?.acts || []).length && (S.days[su]?.acts || []).length; }).length;
   const B = (id, icon, name, desc, cur, goal) => ({ id, icon, name, desc, cur: Math.min(cur, goal), goal, got: cur >= goal });
   return [
     B("first", "🌱", "Premier pas", "Noter ta première journée", logged.length, 1),
@@ -1222,15 +1237,36 @@ function badgeList() {
     B("week80", "🏆", "Semaine en or", "Une semaine terminée à 80 % des objectifs ou plus", Math.max(0, ...weekScores.map(x => Math.round(x.pct))), 80),
     B("chef", "👩‍🍳", "Cheffe", "10 plats avec leurs ingrédients", nDish, 10),
     B("measure", "📏", "Suivi du corps", "4 mesures notées", nMeas, 4),
+    B("streak14", "⚡", "Deux semaines", "14 jours notés d'affilée", best, 14),
+    B("days100", "💯", "Centenaire", "100 jours notés au total", logged.length, 100),
+    B("kcal7", "🎯", "Dans le mille", "Calories dans la cible 7 jours d'affilée", kBest, 7),
+    B("pdj20", "🥣", "Petit-déj protéiné", "Au moins 20 g de protéines au petit-déj, 10 fois", count(s => sumMeal(s, "pdj") >= 20), 10),
+    B("meals30", "🗓️", "Journées complètes", "Petit-déj, déjeuner et dîner notés, 30 jours", count(s => has(s, "pdj") && has(s, "dej") && has(s, "diner")), 30),
+    B("water7", "💧", "Bien hydratée", `Objectif d'eau (${waterGoal} verres) atteint 7 jours`, count(s => (s.d.water || 0) >= waterGoal), 7),
+    B("fv30", "🌈", "Arc-en-ciel+", "5 fruits et légumes, 30 jours", count(s => s.fvOk), 30),
+    B("min1000", "🏃‍♀️", "1 000 minutes", "1 000 minutes d'activité au total", totMin, 1000),
+    B("burn5000", "⚙️", "Moteur allumé", "5 000 kcal dépensées en activité au total", Math.round(burnt), 5000),
+    B("renfo25", "🏅", "Renfo x25", "25 jours avec une séance de renfo", count(s => s.renfo), 25),
+    B("weekend4", "🌤️", "Week-ends actifs", "4 week-ends où tu bouges samedi et dimanche", wkEnds, 4),
+    B("variety50", "🧺", "Exploratrice", "50 aliments ou plats différents notés", foods.size, 50),
   ];
 }
+let badgesAll = false;
 function renderBadges() {
   const el = $("#histBadges"); if (!el) return;
   const list = badgeList(), got = list.filter(b => b.got).length, seen = S.settings.badges || {};
-  el.innerHTML = `<div class="card-h"><h2>Badges</h2><span class="muted small num">${got} / ${list.length}</span></div>
-    <div class="badges">${list.map(b => `<button class="badge ${b.got ? "got" : ""}" data-act="badge" data-id="${b.id}" aria-label="${esc(b.name)} : ${esc(b.desc)}${b.got ? ", obtenu" : `, ${b.cur} sur ${b.goal}`}">
+  // by default: the last badges won, then the ones started (closest to done first); the rest folded
+  const when = b => /^\d{4}-/.test(seen[b.id] || "") ? seen[b.id] : "";
+  const recent = list.filter(b => b.got).sort((a, b) => when(b).localeCompare(when(a))).slice(0, 3);
+  const started = list.filter(b => !b.got && b.cur > 0).sort((a, b) => b.cur / b.goal - a.cur / a.goal);
+  const top = [...recent, ...started], rest = list.filter(b => !top.includes(b));
+  const tile = b => `<button class="badge ${b.got ? "got" : ""}" data-act="badge" data-id="${b.id}" aria-label="${esc(b.name)} : ${esc(b.desc)}${b.got ? ", obtenu" : `, ${b.cur} sur ${b.goal}`}">
       <span class="bd-i">${b.icon}</span><b>${esc(b.name)}</b>
-      ${b.got ? `<span class="muted small">${/^\d{4}-/.test(seen[b.id] || "") ? esc(dateOf(seen[b.id]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })) : "obtenu"}</span>` : `<span class="bd-p"><i style="width:${b.cur / b.goal * 100}%"></i></span>`}</button>`).join("")}</div>`;
+      ${b.got ? `<span class="muted small">${/^\d{4}-/.test(seen[b.id] || "") ? esc(dateOf(seen[b.id]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })) : "obtenu"}</span>` : `<span class="bd-p"><i style="width:${b.cur / b.goal * 100}%"></i></span>`}</button>`;
+  el.innerHTML = `<div class="card-h"><h2>Badges</h2><span class="muted small num">${got} / ${list.length}</span></div>
+    ${top.length ? `<div class="badges">${top.map(tile).join("")}</div>` : `<p class="muted small">Note tes repas et tes activités : tes premiers badges apparaîtront ici.</p>`}
+    ${rest.length ? `<details class="bd-more" ${badgesAll ? "open" : ""}><summary>${badgesAll ? "Masquer" : "Voir"} les ${rest.length} autres badges</summary><div class="badges">${rest.map(tile).join("")}</div></details>` : ""}`;
+  const det = el.querySelector(".bd-more"); if (det) det.ontoggle = () => { badgesAll = det.open; det.querySelector("summary").textContent = `${det.open ? "Masquer" : "Voir"} les ${rest.length} autres badges`; };
 }
 // confetti, unless the phone asks for less motion
 function confetti() {

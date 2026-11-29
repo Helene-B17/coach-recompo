@@ -118,7 +118,7 @@ const ActSchema = z.object({ kcal: z.number(), comment: z.string() });
 const IdeasSchema = z.object({ ideas: z.array(z.object({ titre: z.string(), description: z.string(), kcal: z.number(), p: z.number() })) });
 
 const FV_RULE = `fv : nombre de portions de fruits et légumes au sens du PNNS, au demi près (1 portion = 80 à 100 g de fruits ou légumes frais, surgelés, en conserve, en soupe ou en compote sans sucre ajouté ; un verre de jus compte 1 au maximum ; les graines (courge, chia, lin, tournesol, sésame…) comptent : 30 g = 1 portion ; les pommes de terre et les légumes secs comme les lentilles ne comptent pas ; 0 si aucun)`;
-const profileLine = prefs => `Profil de l'utilisatrice : ${prefs || "femme adulte, objectif recomposition corporelle (moins de gras, plus de muscle), priorité aux protéines."} Elle mange végétarien (œufs, laitiers et soja bienvenus) ; comme poisson seulement thon, saumon, maquereau (à la moutarde) ; pas de viande. Les idées et astuces proposées doivent respecter ça.`;
+const profileLine = prefs => `Profil de l'utilisatrice : ${prefs || "femme adulte, objectif recomposition corporelle (moins de gras, plus de muscle), priorité aux protéines."} Elle mange végétarien (œufs, laitiers et soja bienvenus ; mais jamais d'œufs durs, pochés, mollets ou à la coque : brouillés, en omelette, au plat ou dans une préparation, oui) ; comme poisson seulement thon, saumon, maquereau (à la moutarde) ; pas de viande. Les idées et astuces proposées doivent respecter ça.`;
 
 /* ---------- features ---------- */
 export async function estimateMeal(apiKey, { text, files, prefs, signal }) {

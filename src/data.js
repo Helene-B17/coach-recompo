@@ -253,7 +253,8 @@ export const CATS = [["recent", "Récents"], ["mes", "Mes plats"], ["prot", "Pro
 export const MEALS = [["pdj", "Petit-déjeuner"], ["dej", "Déjeuner"], ["gouter", "Goûter"], ["diner", "Dîner"]];
 
 // Protein ideas. I(id, name, portion, kcal, P, G, L, moments, tip, fv)
-// moments: m = petit-déjeuner, r = repas (déjeuner, dîner), g = goûter / en-cas. No soy.
+// moments: m = petit-déjeuner, r = repas (déjeuner, dîner), g = goûter / en-cas.
+// No hard-boiled, poached or soft-boiled eggs (she does not eat them that way).
 const I = (id, n, q, kcal, p, g, l, m, tip, fv = 0) => ({ id, n, q, kcal, p, g, l, m, tip, fv });
 export const IDEAS = [
   // petit-déjeuner
@@ -274,13 +275,10 @@ export const IDEAS = [
   I("i-smoothie", "Smoothie skyr-banane", "150 g skyr + 1 banane + 150 ml lait", 265, 21.3, 36, 3.1, "mg", "Mixé avec quelques glaçons.", 1),
   I("i-cottage-ananas", "Cottage cheese et ananas", "150 g + 100 g", 195, 17, 16, 6.7, "mg", "Sucré-salé frais, surprenant et bon.", 1),
   I("i-pb-tart", "Tartine beurre de cacahuète", "1 tranche complète + 15 g", 175, 7.3, 17, 8.5, "mg", "Avec des rondelles de banane."),
-  I("i-mouillettes", "Œufs à la coque et mouillettes", "2 œufs + 1 tranche complète", 240, 16.1, 15.6, 11.6, "m", "3 min 30 dans l'eau bouillante."),
   I("i-lait-whey", "Lait chocolaté + whey", "250 ml + 1 c. de cacao + 15 g whey", 200, 21.2, 14, 6.4, "mg", "Chaud ou froid, comme un chocolat."),
   I("i-kefir", "Verre de kéfir de lait", "250 ml", 140, 8, 10, 7.5, "mg", "Bon pour le ventre aussi."),
-  I("i-avocado-oeufs", "Toast avocat et œufs pochés", "1 tranche + ½ avocat + 2 œufs", 370, 17.6, 17, 23.6, "mr", "Version brunch, piment d'Espelette.", 0.5),
+  I("i-avocado-oeufs", "Toast avocat et œufs brouillés", "1 tranche + ½ avocat + 2 œufs", 370, 17.6, 17, 23.6, "mr", "Version brunch, piment d'Espelette.", 0.5),
   // en-cas, goûter
-  I("i-oeufdur", "Œuf dur", "1 œuf", 78, 6.3, 0.6, 5.3, "gr", "Se garde 4 jours au frigo, cuit à l'avance."),
-  I("i-2oeufsdurs", "2 œufs durs", "2 œufs", 156, 12.6, 1.2, 10.6, "g", "Avec une pincée de sel et de cumin."),
   I("i-skyr-miel", "Skyr nature et miel", "150 g + 1 c. à café", 120, 15, 13.5, 0.3, "g", "Le plus simple des goûters protéinés."),
   I("i-barre", "Barre protéinée", "1 barre (45 g)", 180, 15, 15, 6, "g", "Pratique dans le sac de piscine."),
   I("i-comte-pomme", "Comté et pomme", "30 g + 1 pomme", 205, 8.8, 18, 10.3, "g", "Le classique sucré-salé.", 1),
@@ -297,7 +295,6 @@ export const IDEAS = [
   I("i-mousse-skyr", "Mousse au chocolat express", "150 g skyr + 20 g chocolat noir fondu", 200, 16.5, 11.5, 8.8, "g", "Mélanger le chocolat tiède au skyr, 10 min au frigo."),
   I("i-pomme-four", "Pomme au four et fromage blanc", "1 pomme + 100 g", 155, 7.4, 22, 3.5, "g", "Cannelle, 20 min au four ou 3 min au micro-ondes.", 1.5),
   I("i-petitsuisses", "2 petits-suisses", "2 × 60 g", 160, 11, 5, 11, "g", "Avec des fruits coupés."),
-  I("i-oeufs-mimosa", "Œufs mimosa", "2 œufs + 1 c. de mayonnaise", 260, 13, 1.5, 22, "r", "En entrée, avec de la salade."),
   // repas
   I("i-salade-lent", "Salade de lentilles et feta", "150 g lentilles cuites + 30 g feta + crudités", 315, 18.5, 29, 12.2, "r", "Échalote, vinaigrette moutarde. Se prépare à l'avance.", 1),
   I("i-dahl", "Dahl de lentilles corail", "60 g sèches + lait de coco + tomates", 325, 16.5, 36.5, 10.3, "r", "Curry, 20 min, se congèle très bien.", 1),
@@ -306,18 +303,16 @@ export const IDEAS = [
   I("i-quiche-ssp", "Quiche sans pâte au fromage blanc", "1 part", 250, 18, 8, 15, "r", "Fromage blanc à la place de la crème : plus de protéines.", 1),
   I("i-saumon-riz", "Saumon au four, riz et brocoli", "125 g + 150 g riz cuit + 150 g brocoli", 495, 33, 48, 17.6, "r", "Au four 12 min avec citron et aneth.", 1.5),
   I("i-chili", "Chili végétarien aux haricots rouges", "200 g haricots + tomate + riz + emmental", 480, 27.4, 69, 7.5, "r", "Se congèle en portions.", 1.5),
-  I("i-buddha", "Buddha bowl quinoa, pois chiches, œuf", "1 bol", 535, 25, 60, 19, "r", "Sauce tahini-citron, légumes rôtis.", 1.5),
+  I("i-buddha", "Buddha bowl quinoa, pois chiches, feta", "1 bol", 540, 24, 60, 21, "r", "Sauce tahini-citron, légumes rôtis.", 1.5),
   I("i-galette", "Galette de sarrasin œuf-fromage-champignons", "1 galette", 320, 16, 25, 17, "r", "Œuf miroir au centre, emmental, champignons poêlés.", 0.5),
   I("i-pizza", "Pizza maison champignons-mozzarella", "¼ de pizza", 340, 16, 40, 12, "r", "Pâte du commerce, un œuf au centre pour +6 g.", 0.5),
-  I("i-nicoise", "Salade niçoise au thon", "thon, œuf, haricots verts, tomates, olives", 355, 36, 9, 18, "r", "Le grand classique d'été.", 2),
+  I("i-nicoise", "Salade niçoise au thon, sans œuf", "thon, haricots verts, tomates, olives, pois chiches", 340, 33, 20, 14, "r", "Avec des pois chiches à la place de l'œuf.", 2),
   I("i-poke", "Poke bowl au saumon", "100 g saumon + riz + ½ avocat + concombre", 535, 25.5, 45, 25.5, "r", "Sésame, sauce soja et citron vert.", 1),
   I("i-soupe-chevre", "Soupe et tartine chèvre-graines", "1 bol + 1 tartine", 345, 15, 31, 17, "r", "Les graines de courge sur le chèvre font la différence.", 2),
-  I("i-cocotte", "Œufs cocotte aux épinards", "2 œufs + 100 g d'épinards", 215, 16, 2.8, 14, "rm", "12 min au four au bain-marie.", 1),
-  I("i-shakshuka", "Shakshuka", "2 œufs dans une sauce tomate-poivrons", 235, 15, 13, 12.6, "rm", "Cumin, paprika, avec du pain pour saucer.", 2),
   I("i-seitan-kebab", "Seitan façon kebab et boulgour", "100 g seitan + 150 g boulgour cuit + sauce yaourt", 290, 29, 33, 3, "r", "Émincé poêlé avec paprika et cumin.", 1),
   I("i-pates-thon", "Pâtes complètes au thon, tomate et câpres", "80 g crues + 1 boîte de thon + sauce", 435, 37.5, 58, 3.5, "r", "Placard + 15 min = un vrai repas protéiné.", 1),
-  I("i-risotto-pp", "Risotto aux petits pois et parmesan", "60 g de riz + 100 g petits pois + 15 g parmesan", 340, 14.4, 56, 5, "r", "Ajoute un œuf poché dessus pour +6 g.", 1),
-  I("i-lent-oeuf", "Lentilles vertes, œuf poché, carottes", "200 g cuites + 1 œuf + carottes", 345, 25, 42, 6.5, "r", "Vinaigrette moutarde tiède.", 1),
+  I("i-risotto-pp", "Risotto aux petits pois et parmesan", "60 g de riz + 100 g petits pois + 15 g parmesan", 340, 14.4, 56, 5, "r", "Ajoute 15 g de parmesan en plus pour +5 g.", 1),
+  I("i-lent-oeuf", "Lentilles vertes, œuf au plat, carottes", "200 g cuites + 1 œuf + carottes", 350, 25, 42, 7, "r", "Vinaigrette moutarde tiède.", 1),
   I("i-tzatziki-pita", "Tzatziki au fromage blanc et pita", "150 g + concombre + 1 pita", 290, 16.5, 41, 5.6, "rg", "Fromage blanc, concombre râpé, ail, menthe.", 0.5),
   I("i-maquereau-pdt", "Maquereau à la moutarde et pommes de terre vapeur", "1 boîte + 200 g", 400, 21, 36, 18, "r", "Avec une salade verte."),
   I("i-pois-casses", "Soupe de pois cassés et emmental", "1 grand bol + 20 g", 255, 17.8, 28.5, 6.7, "r", "Réconfortant en hiver, croûtons complets à côté."),
@@ -330,7 +325,7 @@ export const IDEAS = [
   I("i-seitan-emince", "Émincé de seitan poêlé", "100 g", 120, 22, 5, 1.5, "r", "Façon poulet : ail, paprika."),
   I("i-oeuf-plat", "Un œuf au plat en plus", "1 œuf", 90, 6.3, 0.4, 7, "r", "Sur des légumes, du riz, une pizza…"),
   I("i-saumon-papillote", "Saumon en papillote et légumes", "1 pavé + 200 g de légumes", 330, 26, 8, 19, "r", "Poireaux, carottes, citron, 20 min au four.", 2),
-  I("i-gratin-cf", "Gratin de chou-fleur aux œufs et emmental", "1 part", 300, 18, 10, 20, "r", "Béchamel au lait, œufs durs coupés dedans.", 1.5),
+  I("i-gratin-cf", "Gratin de chou-fleur aux œufs et emmental", "1 part", 300, 18, 10, 20, "r", "Béchamel au lait avec 2 œufs battus dedans, emmental dessus.", 1.5),
   // soja et végé
   I("i-tofu-fume", "Tofu fumé poêlé et riz sauté aux légumes", "100 g tofu + 150 g riz cuit + légumes", 400, 22, 51, 10.3, "r", "Coupé en dés, bien doré, un trait de sauce soja.", 1.5),
   I("i-tofu-brouille", "Tofu brouillé", "150 g de tofu ferme + épinards", 200, 21, 4, 11, "mr", "Écrasé à la fourchette, curcuma, et une pincée de sel noir (kala namak) pour le goût d'œuf.", 0.5),
@@ -351,7 +346,29 @@ export const IDEAS = [
   I("i-maquereau-tart", "Tartine de maquereau à la moutarde", "1 tranche complète + 1 boîte", 325, 20.5, 17, 19, "rg", "Avec des rondelles de concombre."),
   I("i-thon-sesame", "Steak de thon au sésame et riz", "150 g + 150 g riz cuit", 390, 41, 42.5, 4.5, "r", "1 min de chaque côté, encore rosé au centre."),
   I("i-wrap-thon", "Wrap thon-crudités", "1 wrap + ½ boîte de thon + sauce fromage blanc", 310, 22, 33, 7, "r", "Sauce : fromage blanc, citron, herbes.", 0.5),
+  // compléments : de petites touches de protéines, sans refaire un repas
+  I("c-fb-nature", "Fromage blanc 0 % nature", "150 g", 70, 11, 6, 0.3, "gc", "Une pincée de cannelle ou de vanille, et c'est un dessert."),
+  I("c-lait-verre", "Un verre de lait", "250 ml demi-écrémé", 115, 8.3, 12, 4, "mgc", "Chaud avant de dormir, ça cale bien."),
+  I("c-lait-soja", "Un verre de lait de soja nature", "250 ml", 100, 8.5, 1, 5, "mgc", "Sans sucre ajouté, chaud ou froid."),
+  I("c-yaourt-whey", "Yaourt à la whey", "1 yaourt nature + 15 g de whey", 120, 16, 8, 2, "gc", "Mélanger vivement : texture de crème dessert."),
+  I("c-boisson-prot", "Boisson lactée protéinée", "1 bouteille (300 ml)", 150, 25, 13, 0.5, "gc", "Au rayon frais (type YoPRO à boire), à emporter."),
+  I("c-chanvre", "Graines de chanvre décortiquées", "20 g (2 c. à soupe)", 115, 6.4, 1.6, 9.7, "mgrc", "Sur un yaourt, une soupe ou une salade : goût de noisette.", 0.5),
+  I("c-pb", "Cuillère de beurre de cacahuète", "15 g", 90, 3.8, 2, 7.5, "gc", "Sur une pomme en quartiers, c'est encore meilleur."),
+  I("c-pistaches", "Poignée de pistaches", "20 g", 115, 4, 3.5, 9, "gc", "À décortiquer : on mange moins vite."),
+  I("c-galettes-cottage", "Galettes de riz et cottage cheese", "2 galettes + 100 g", 150, 12, 16, 4.5, "gc", "Poivre, ciboulette, quelques tomates cerises."),
+  I("c-mini-fromages", "2 mini fromages light", "2 × 20 g", 85, 10, 0, 5.5, "gc", "Type Babybel light, pratiques dans le sac."),
+  I("c-emmental", "Un morceau d'emmental", "30 g", 115, 8.5, 0, 9, "gc", "Avec quelques noix ou un fruit."),
+  I("c-thon-conc", "Thon au naturel sur rondelles de concombre", "½ boîte (70 g) + ½ concombre", 85, 17.5, 2, 1, "gc", "Un trait de citron et du poivre.", 1),
+  I("c-saumon-fume", "Roulés de saumon fumé au fromage frais", "2 tranches + 20 g", 120, 10.5, 1, 8.5, "gc", "Ciboulette, citron, roulés et coupés en bouchées."),
+  I("c-lupins", "Lupins en saumure", "50 g", 60, 8, 4, 1.5, "gc", "Au rayon apéritif ou conserves, à grignoter comme des olives."),
+  I("c-edamame-sec", "Edamame grillés croquants", "25 g", 105, 10, 6, 4.5, "gc", "En sachet, comme des cacahuètes en plus protéiné."),
+  I("c-skyr-boire", "Skyr à boire", "1 bouteille (200 ml)", 120, 12, 14, 0.5, "gc", "Nature ou aux fruits, au rayon yaourts."),
+  I("c-caseine-fb", "Fromage blanc du soir et amandes effilées", "150 g + 10 g", 140, 13, 7, 6, "gc", "Les protéines du fromage blanc se digèrent lentement pendant la nuit."),
+  I("c-tofu-dessert", "Tofu soyeux, cacao et sirop d'érable", "150 g + 1 c. + 1 c. à café", 120, 8, 9, 5, "gc", "Mixé, comme une crème au chocolat."),
 ];
+// add-ons that complete a day without being a meal (x.c): the only ideas shown once every meal is logged
+const COMPLEMENTS = new Set(["i-whey-bol", "i-skyr-fr", "i-yaourt-gr", "i-fb-compote", "i-cottage-ananas", "i-lait-whey", "i-kefir", "i-skyr-miel", "i-barre", "i-amandes", "i-graines30", "i-fb-cacao", "i-pudding", "i-shake", "i-mousse-skyr", "i-petitsuisses", "i-parmesan", "i-edamame", "i-lait-soja", "i-skyr-soja", "i-comte-pomme", "i-cottage-conc"]);
+for (const x of IDEAS) { if (x.m.includes("c")) x.m = x.m.replace("c", ""), x.c = true; if (COMPLEMENTS.has(x.id)) x.c = true; }
 
 // Activities you can log. met = [douce, modérée, soutenue]. renfo = counts as a strength day.
 export const ACTS = [
