@@ -323,7 +323,7 @@ const HELP = {
   rem: "<b>Repas</b> : à l'heure choisie, si le repas n'est pas encore noté, un rappel s'affiche en haut de l'Assiette. Rien si tu l'as noté ou si tu touches « Je n'en ai pas pris ».<br><br><b>Renfo</b> : lundi, mercredi et vendredi, si tu n'as pas encore fait d'activité renfo ce jour-là.<br><br><b>Pesée</b> : le lundi, si tu n'as pas encore noté ton poids du jour.<br><br>L'interrupteur coupe le rappel. Ces rappels s'affichent quand l'app est ouverte : une page web ne peut pas sonner toute seule.",
   remcal: "Crée un événement qui se répète dans Google Agenda, à l'heure choisie ici : ton téléphone sonne même app fermée. Attention, Agenda sonne à chaque fois, même si tu as déjà noté ton repas ou fait ta séance. Pour l'arrêter, supprime l'événement dans Agenda.",
   water: "Compte tes verres d'un toucher sur l'Assiette. Règle combien tu en vises par jour et la taille de ton verre habituel ; les raccourcis remplissent la contenance pour toi.",
-  rec: "Ouvre un site, choisis une recette, puis <b>Partager → Recompo</b> (ou copie son lien ici). L'app lit la page, Claude prépare le plat avec ses ingrédients : tu vérifies, puis tu enregistres.<br><br>Recompo n'apparaît pas dans Partager ? Il faut l'app <b>installée</b> depuis Chrome (menu ⋮ → <b>Installer l'application</b>, pas « Ajouter un raccourci »). Si elle était déjà installée, désinstalle-la puis réinstalle-la : Android ne découvre le partage qu'à l'installation. Tes données restent dans Chrome, mais fais une sauvegarde avant, par sécurité.",
+  rec: "Ouvre un site, choisis une recette, puis <b>Partager → Nabooru</b> (ou copie son lien ici). L'app lit la page, Claude prépare le plat avec ses ingrédients : tu vérifies, puis tu enregistres.<br><br>Nabooru n'apparaît pas dans Partager ? Il faut l'app <b>installée</b> depuis Chrome (menu ⋮ → <b>Installer l'application</b>, pas « Ajouter un raccourci »). Si elle était déjà installée, désinstalle-la puis réinstalle-la : Android ne découvre le partage qu'à l'installation. Tes données restent dans Chrome, mais fais une sauvegarde avant, par sécurité.",
   baseai: "Écris l'aliment et la portion (« 1 pot de skyr Siggi's 140 g », « 100 g de pois chiches cuits »), Claude donne les valeurs.",
   imp: "Claude garde tous les aliments de ton repas et propose 1 à 3 petites astuces : un complément à ajouter, ou une version plus protéinée du même aliment (chocolat chaud au lait plutôt qu'à l'eau, pain complet…). Ton repas reste le même.",
   fv: `<p><b>1 portion = 80 à 100 g</b>, soit à peu près la taille d'un poing : une pomme, 2 clémentines, une poignée de fruits rouges, un bol de soupe (½ à 2 portions selon la taille), une assiette de crudités, une demi-assiette de légumes cuits.</p>
@@ -1147,11 +1147,11 @@ function renderRecap() {
 
 /* ---------- reminders: a website can't ring at a set time by itself, so they are recurring Google Agenda events ---------- */
 const REMS = [
-  ["pdj", "☕ Noter mon petit-déj", "08:30", "FREQ=DAILY", "Note ton petit-déjeuner dans Recompo."],
-  ["dej", "🥗 Noter mon déjeuner", "13:30", "FREQ=DAILY", "Note ton déjeuner dans Recompo."],
-  ["diner", "🍲 Noter mon dîner", "20:30", "FREQ=DAILY", "Note ton dîner dans Recompo, et regarde tes protéines du jour."],
-  ["renfo", "💪 Mini-séance renfo", "18:30", "FREQ=WEEKLY;BYDAY=MO,WE,FR", "10 minutes de renfo : ouvre Recompo → Bouger. Lundi, mercredi, vendredi."],
-  ["pesee", "⚖️ Me peser", "08:00", "FREQ=WEEKLY;BYDAY=MO", "Pesée du lundi matin : Recompo → Profil → Mon poids aujourd'hui."],
+  ["pdj", "☕ Noter mon petit-déj", "08:30", "FREQ=DAILY", "Note ton petit-déjeuner dans Nabooru."],
+  ["dej", "🥗 Noter mon déjeuner", "13:30", "FREQ=DAILY", "Note ton déjeuner dans Nabooru."],
+  ["diner", "🍲 Noter mon dîner", "20:30", "FREQ=DAILY", "Note ton dîner dans Nabooru, et regarde tes protéines du jour."],
+  ["renfo", "💪 Mini-séance renfo", "18:30", "FREQ=WEEKLY;BYDAY=MO,WE,FR", "10 minutes de renfo : ouvre Nabooru → Bouger. Lundi, mercredi, vendredi."],
+  ["pesee", "⚖️ Me peser", "08:00", "FREQ=WEEKLY;BYDAY=MO", "Pesée du lundi matin : Nabooru → Profil → Mon poids aujourd'hui."],
 ];
 let remOpen = false;
 function renderReminders() {
@@ -1190,7 +1190,7 @@ function remLink(id) {
   const e = new Date(d.getFullYear(), d.getMonth(), d.getDate(), +hm[0], +hm[1] + 5);
   const end = `${e.getFullYear()}${p(e.getMonth() + 1)}${p(e.getDate())}T${p(e.getHours())}${p(e.getMinutes())}00`;
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Paris";
-  const q = new URLSearchParams({ action: "TEMPLATE", text: l.replace(/^\S+\s/, "") + " · Recompo", details: details + "\nhttps://helene-b17.github.io/coach-recompo/", dates: `${start}/${end}`, ctz: tz, recur: "RRULE:" + rule });
+  const q = new URLSearchParams({ action: "TEMPLATE", text: l.replace(/^\S+\s/, "") + " · Nabooru", details: details + "\nhttps://helene-b17.github.io/coach-recompo/", dates: `${start}/${end}`, ctz: tz, recur: "RRULE:" + rule });
   return "https://calendar.google.com/calendar/render?" + q.toString();
 }
 /* ---------- badges & celebrations ---------- */
@@ -1459,7 +1459,7 @@ async function importRecipe(url) {
   } catch (e) { if (DD !== d) return; d.msg = "⚠️ " + await aiMessage(e); }
   d.busy = false; renderDishEd();
 }
-// opened from Android "Partager → Recompo": ?url=… or a link inside ?text=…
+// opened from Android "Partager → Nabooru": ?url=… or a link inside ?text=…
 function sharedRecipe() {
   const sp = new URLSearchParams(location.search);
   if (!sp.has("url") && !sp.has("text")) return;
@@ -2540,7 +2540,7 @@ function dishesToMd() {
       f.tips?.length ? `\nAstuces :\n${f.tips.map(tip).join("\n")}` : "",
       `\n| Ingrédient | Quantité | kcal | Prot. | Gluc. | Lip. | Fruits/lég. |\n|---|---|---|---|---|---|---|\n${rows.join("\n")}`].filter(Boolean).join("\n");
   });
-  return { n: dishes.length, text: `# Mes recettes Recompo\n\nExport du ${fmtDate(TODAY())}. Format et consigne pour Claude : https://helene-b17.github.io/coach-recompo/recettes-modele.md\n\n---\n\n${body.join("\n\n")}\n` };
+  return { n: dishes.length, text: `# Mes recettes Nabooru\n\nExport du ${fmtDate(TODAY())}. Format et consigne pour Claude : https://helene-b17.github.io/coach-recompo/recettes-modele.md\n\n---\n\n${body.join("\n\n")}\n` };
 }
 function exportMd() {
   const { n, text } = dishesToMd(); if (!n) return toast("Aucun plat avec des ingrédients à exporter.");
@@ -2574,7 +2574,7 @@ async function importData(file) {
     S.settings = { ...DEFAULTS, ...S.settings, ...cleanSettings(o.settings || {}), apiKey: key };
     if (S.loadFailed) { S.loadFailed = false; } // a full restore replaces the unreadable data
     save(); fillSettings(); applyTheme(); renderAll(); toast("Données restaurées");
-  } catch (e) { toast("Ce fichier n'est pas une sauvegarde Coach Recompo."); }
+  } catch (e) { toast("Ce fichier n'est pas une sauvegarde Nabooru."); }
 }
 
 /* ---------- events ---------- */

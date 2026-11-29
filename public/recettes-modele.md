@@ -1,6 +1,6 @@
-# Mes recettes Recompo
+# Mes recettes Nabooru
 
-Fichier de recettes à importer dans Recompo (Plats → Mes plats → 📥 Importer).
+Fichier de recettes à importer dans Nabooru (Plats → Mes plats → 📥 Importer).
 Tout ce qui est avant la première recette (comme ce texte et la consigne) est ignoré par l'app.
 
 ## Consigne pour Claude (ou une autre IA)

@@ -1,7 +1,7 @@
 // Offline support: same-origin GETs are served network-first and cached, so the app opens without
 // connection after a first visit. On a weak network the cached copy is used after 4 s.
 // API calls to other hosts (Claude, Open Food Facts, recipe reader) are never cached.
-const CACHE = "recompo-v1";
+const CACHE = "nabooru-v1";
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "./index.html", "./manifest.webmanifest"]))); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 

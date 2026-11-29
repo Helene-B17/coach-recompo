@@ -18,7 +18,7 @@ const ALLOWED = /^(authorization|content-type|accept|x-title|http-referer|x-stai
 function corsFetch(url, init = {}) {
   const headers = new Headers();
   new Headers(init.headers).forEach((v, k) => { if (ALLOWED.test(k)) headers.set(k, v); });
-  headers.set("X-Title", "Recompo");
+  headers.set("X-Title", "Nabooru");
   return fetch(url, { ...init, headers });
 }
 
