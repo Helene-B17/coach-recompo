@@ -296,20 +296,20 @@ const HELP = {
   start: () => { const ib = S.settings.inbody || {}, tg = targets(day());
     return `Ton bilan InBody de départ : il sert de référence pour suivre ton évolution, et son poids et son métabolisme servent à calculer tes besoins.${ib.cibleMg || ib.cibleMuscle ? `<br><br>L'objectif n'est pas de maigrir mais de <b>changer la composition</b> : <b>${esc(ib.cibleMg)} kg de gras et +${esc(ib.cibleMuscle)} kg de muscle</b>. Trois leviers : <b>des protéines tous les jours (${tg.p} g)</b>, <b>du renforcement 3 fois par semaine</b> même court, et un déficit calorique léger seulement.` : ""}`; },
   meal: "Écris (ou dicte avec le micro du clavier) comme tu parlerais : « une grosse assiette de pâtes au pesto avec du parmesan et une pomme ». Tu peux aussi joindre une photo de l'assiette : Claude se sert des deux quand tu touches « Estimer ». Un plat cuisiné arrive avec ses ingrédients : touche-le pour en ajouter, changer une quantité ou en retirer, et coche « Enregistrer dans mes plats » pour le retrouver plus tard. Les aliments simples (une pomme, un yaourt) restent à part.",
-  suggest: "Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.",
-  sess: "Touche une séance pour voir chaque exercice expliqué. ▶ Lancer démarre le minuteur (consigne affichée pendant l'effort, bip à chaque changement). <b>✓ Fait</b> note une séance faite sans minuteur : ses calories s'ajoutent à ta journée, et ses minutes de renfo comptent pour ta semaine (25 min dans la journée = un jour de renfo).",
-  mweek: () => `${MWEEK_TXT ? MWEEK_TXT + "<br><br>" : ""}Les minutes de toutes tes activités (marche, vélo, renfo, ménage…), jour par jour. L'OMS conseille au moins 150 minutes d'activité modérée par semaine. Les barres pleines (vertes) atteignent ton objectif du jour.`,
+  sess: "Touche une séance pour voir chaque exercice expliqué. ▶ démarre le minuteur : la consigne s'affiche pendant l'effort, le prochain exercice pendant la pause, et un bip marque chaque changement. <b>✓ Fait</b> note une séance faite sans minuteur : ses calories s'ajoutent à ta journée, et ses minutes de renfo comptent pour ta semaine (25 min dans la journée = un jour de renfo).",
+  mweek: () => `${MWEEK_TXT ? MWEEK_TXT + "<br><br>" : ""}Chaque barre : tes minutes d'activité de la journée (marche, vélo, renfo, ménage…). La ligne pointillée marque ton objectif de ${S.settings.moveGoal || 30} min par jour ; une barre qui l'atteint passe en bleu foncé. En haut, le total de la semaine sur le repère de 150 min de l'OMS.`,
+  movetoday: () => `L'anneau : tes minutes d'activité aujourd'hui sur ton objectif de ${S.settings.moveGoal || 30} min. À côté : les calories dépensées, le nombre d'activités notées et tes minutes de renfo (${RENFO_MIN} min dans la journée = un jour de renfo).${S.settings.sportOn !== false ? ` Une part de ces calories (${S.settings.actShare} %) s'ajoute à ton objectif sur l'Assiette.` : ""} Touche une activité pour la modifier ou la supprimer.`,
   actk: "Calculé selon ton poids, la durée et l'intensité (valeurs MET de référence). Tu peux corriger le chiffre, ou demander une estimation à Claude.",
-  favs: "Coche « ⭐ Favori » en bas de cet écran quand tu enregistres une activité, ou touche ⭐ sur une mini-séance : elle apparaît ici.<br><br>▶ ouvre une séance ; une activité s'ajoute à ta journée en un toucher. <b>Gérer</b> permet de retirer un favori ou de changer l'ordre.",
-  exlib: "Tous les exercices de l'app, rangés selon le matériel : sans matériel, cardio, assise (discret, au bureau), haltères de 2 kg, élastique jaune (résistance légère), tube de résistance à poignées, mini-bandes à passer autour des cuisses, kettlebells de 6, 8 et 12 kg, sangles de suspension fixées en haut d'une porte. Le matériel choisi dans les tuiles des mini-séances filtre aussi cette liste ; sur « Tout », chaque matériel a son groupe à déplier. Touche un exercice pour voir comment le faire, le poids conseillé et les mini-séances qui l'utilisent.",
-  pantry: "Ce que tu as déjà chez toi, rangé par endroit (frigo, placard, épices…). <b>＋ Ajouter un ingrédient</b> : cherche-le comme pour un plat (« Dans mes plats » montre les ingrédients de tes recettes) ou scanne son code-barre ; le rangement est deviné. <b>📝 Remplir avec Claude</b> : écris tes produits en vrac ou prends en photo ton frigo, Claude fait la liste. Touche un produit pour le renommer, le ranger ailleurs, noter une <b>date limite</b> (l'Assiette te prévient 2 jours avant) ou le marquer <b>🔸 bientôt fini</b> (il passe dans la liste de courses). Dans le Menu, la <b>liste de courses</b> surligne en vert ce que tu as déjà, et ce que tu coches entre dans ton garde-manger. <b>🍳 Que cuisiner ?</b> (ici ou dans Menu) classe tes plats selon ce que tu as ; dans Mes plats, chaque plat indique s'il te manque des ingrédients, et le tri « Faisables » les range.",
+  favs: "Coche « ⭐ Favori » en bas de cet écran quand tu enregistres une activité, ou touche ⭐ sur une mini-séance : elle apparaît ici.<br><br>▶ ouvre une séance ; une activité s'ajoute à ta journée en un toucher. ⚙️ permet de retirer un favori ou de changer l'ordre.",
+  exlib: "Tous les exercices de l'app, rangés selon le matériel : sans matériel, cardio, assise (discret, au bureau), haltères de 2 kg, élastique jaune (résistance légère), tube de résistance à poignées, mini-bandes à passer autour des cuisses, kettlebells de 6, 8 et 12 kg, sangles de suspension fixées en haut d'une porte. Le matériel choisi dans les filtres des mini-séances filtre aussi cette liste ; sur « Tout », chaque matériel a son groupe à déplier. Touche un exercice pour voir comment le faire, le poids conseillé et les mini-séances qui l'utilisent.",
+  pantry: "Ce que tu as déjà chez toi, rangé par endroit (frigo, placard, épices…). <b>＋ Ajouter</b> : cherche un produit (« Dans mes plats » montre les ingrédients de tes recettes), scanne son code-barres, ou touche <b>Décrire</b> pour écrire tes produits en vrac et/ou photographier ton frigo : Claude fait la liste. Le rangement est deviné. Touche un produit pour le renommer, le ranger ailleurs, noter une <b>date limite</b> (l'Assiette te prévient 2 jours avant) ou le marquer <b>🔸 bientôt fini</b> (il passe dans la liste de courses). Dans le Menu, la <b>liste de courses</b> surligne en vert ce que tu as déjà, et ce que tu coches entre dans ton garde-manger. <b>🍳 Que cuisiner ?</b> (ici ou dans Menu) classe tes plats selon ce que tu as ; dans Mes plats, chaque plat indique s'il te manque des ingrédients, et le tri « Faisables » les range.",
   base: "Les aliments simples qu'on retrouve en ajoutant un repas, rangés par catégorie. <b>＋ Ajouter</b> ouvre la même fenêtre que pour un repas : cherche un produit (Open Food Facts), scanne son code-barres, photographie son étiquette ou décris-le à Claude ; le + le range ici avec sa portion habituelle. Tu peux aussi le saisir à la main. Touche un aliment pour corriger ses valeurs, sa portion ou la taille de son paquet, ou pour le masquer.",
-  dishes: "Tes recettes : des assemblages d'aliments de base. Touche un plat pour le modifier, ou « + » pour l'ajouter à un repas.",
+  dishes: "Tes recettes : des assemblages d'aliments de base. Touche un plat pour le modifier, ou ＋ pour l'ajouter à un repas. Les types (petit-déj, plat…) et le tri ↕ rangent la liste. <b>Importer</b> ajoute une recette depuis un lien ou un fichier.",
   fvset: "Repère officiel français : au moins 5 portions de 80 à 100 g par jour. Les portions sont comptées toutes seules à partir de tes repas ; pour tes plats maison, elles viennent des ingrédients.",
   needs: "Objectif calories = métabolisme de base × facteur d'activité − léger déficit, plus une part de l'activité notée dans la journée (si l'option sport est cochée). Les protéines sont calculées par kilo de poids, les lipides en % des calories, les glucides complètent.",
   sport: () => S.settings.sportOn !== false ? `Coché : les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif, et les glucides et lipides permis augmentent avec. Les protéines restent fixes.`
     : "Décoché : ton objectif reste le même que tu bouges ou non. Le sport creuse ton déficit au lieu de t'autoriser à manger plus.",
-  key: "Sert à « Raconte ton repas », à la lecture d'étiquettes, aux recettes importées et aux idées de repas. Crée une clé sur openrouter.ai (menu Keys, après avoir ajouté quelques dollars de crédit) et colle-la ici. Elle commence par sk-or-. Elle reste sur ce téléphone et n'est jamais incluse dans les sauvegardes.",
+  key: "Sert à « Décrire » (repas, aliments, garde-manger), à la lecture d'étiquettes, aux recettes importées, aux astuces et aux idées de repas. Crée une clé sur openrouter.ai (menu Keys, après avoir ajouté quelques dollars de crédit) et colle-la ici. Elle commence par sk-or-. Elle reste sur ce téléphone et n'est jamais incluse dans les sauvegardes.",
   expall: () => { const c = backupCounts(); return `<p><b>Tout exporter</b> crée un fichier <b>coach-recompo-tout-…json</b> avec :</p>
     <ul><li><b>l'historique</b> : ${c.days} jour${c.days > 1 ? "s" : ""} noté${c.days > 1 ? "s" : ""} (repas, quantités, activités, eau, fruits et légumes ajoutés à la main) ;</li>
     <li><b>tes plats</b> : ${c.dishes}, avec ingrédients, photos et astuces ;</li>
@@ -320,15 +320,15 @@ const HELP = {
   expdish: () => { const c = backupCounts(); return `<p><b>Exporter mes plats</b> crée un fichier <b>coach-recompo-plats-…json</b> avec seulement tes ${c.dishes} plats (ingrédients, parts, types, photos, liens, astuces) et les aliments de base que tu as ajoutés ou modifiés (ils servent d'ingrédients).</p>
     <p>Ni historique, ni profil, ni bilans. Pratique pour partager tes recettes ou les copier sur un autre téléphone sans écraser ses données.</p>`; },
   expmd: `<p>Crée un fichier <b>recettes-recompo-….md</b> au format du modèle d'import : chaque plat avec ses infos, ses astuces et son tableau d'ingrédients (valeurs pour 100 g).</p>
-    <p>Tu peux l'ouvrir sur ton ordinateur, le relire, le donner à Claude pour corriger ou ajouter des recettes, puis le réimporter (Mes plats → 📥 Importer). Les photos prises avec le téléphone n'y sont pas, seuls leurs liens web le sont.</p>`,
+    <p>Tu peux l'ouvrir sur ton ordinateur, le relire, le donner à Claude pour corriger ou ajouter des recettes, puis le réimporter (Mes plats → Importer → 📂 Un fichier). Les photos prises avec le téléphone n'y sont pas, seuls leurs liens web le sont.</p>`,
   restore: `<p>Choisis un fichier exporté par l'app :</p>
     <ul><li><b>Tout</b> : ajoute les jours, plats, aliments et bilans du fichier. Un jour ou un plat déjà présent est remplacé par celui du fichier ; le reste est gardé. Les réglages sont repris du fichier, ta clé Claude est gardée.</li>
     <li><b>Plats</b> : ajoute ou remplace seulement les plats et aliments de base. Ton historique et ton profil ne bougent pas.</li>
     <li><b>Fichier de recettes (.md)</b> : ouvre l'import de recettes, avec un aperçu avant d'importer.</li></ul>`,
   backup: "Tes données restent sur ce téléphone. Fais une sauvegarde de temps en temps : elle te permet de tout récupérer si tu changes de téléphone ou vides Chrome.",
-  ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Quand ton petit-déj, ton déjeuner et ton dîner sont notés, seuls de petits compléments (laitage, graines, whey neutre ou protéine de pois glissée dans une soupe, une compote, un lait…) sont proposés, pas un repas de plus ; ils s'ajoutent au repas du moment (le dîner le soir). Elles changent chaque jour, et 🔄 en propose d'autres.<br><br><b>✨ Idées de Claude</b> : Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (tu peux tout réafficher en bas). <b>＋ Mon idée</b> crée les tiennes.`,
-  renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>. Un jour se coche dès que tu cumules <b>25 minutes de renfo</b> : mini-séances « renfo » (bouton <b>✓ Fait</b> ou minuteur), haltères, pilates, cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). Les mini-séances du jour s'additionnent ; un chiffre sous le jour montre où tu en es. La marche et le vélo comptent dans tes minutes mais pas ici.`,
-  hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, bouger, fruits et légumes) sur les jours passés ; aujourd'hui compte dès que tu as noté un repas. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail.",
+  ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Quand ton petit-déj, ton déjeuner et ton dîner sont notés, seuls de petits compléments (laitage, graines, whey neutre ou protéine de pois glissée dans une soupe, une compote, un lait…) sont proposés, pas un repas de plus ; ils s'ajoutent au repas du moment (le dîner le soir). Elles changent chaque jour, et 🔄 en propose d'autres.<br><br><b>✨ Idées de Claude</b> : Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (« Tout réafficher » les fait revenir). <b>＋ Mon idée</b> crée les tiennes.`,
+  renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>. Un jour se coche dès que tu cumules <b>25 minutes de renfo</b> : mini-séances « renfo » (bouton <b>✓ Fait</b> ou minuteur), renforcement, pilates, cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). Les mini-séances du jour s'additionnent ; un chiffre sous le jour montre où tu en es. La marche et le vélo comptent dans tes minutes mais pas ici.`,
+  hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, activité, fruits et légumes) sur les jours terminés ; aujourd'hui n'ajoute que les objectifs déjà atteints, jamais de pénalité. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail.",
   meas: "À noter toutes les 4 à 6 semaines, par exemple avec une balance impédancemètre ou un mètre ruban. Ton poids du jour se note plus haut, dans « Mon évolution ».",
   prof: "Tes besoins sont calculés à partir de ton sexe, ton âge, ta taille et ton poids (formule de Mifflin-St Jeor), puis de ton activité au quotidien et de ton objectif. Si tu recopies un bilan InBody, son métabolisme de base est utilisé à la place. Ton sport s'ajoute ensuite jour par jour. Tout se règle à la main dans « Réglages avancés ».",
   inbody: "Recopie ton dernier bilan InBody. Le poids et le métabolisme de base servent à calculer tes besoins.",
@@ -337,17 +337,17 @@ const HELP = {
     <p>3. Envoie-toi le fichier (Drive, mail…), puis choisis-le ici. L'app le lit elle-même : <b>aucun token</b> utilisé.</p>
     <p>Une recette qui porte le même nom qu'un de tes plats le remplace, si tu la coches.</p>`,
   shop: "Les ingrédients des plats prévus au menu sur 7 jours (pas encore mangés), selon les parts, rangés par rayon. Les petites quantités (épices, une cuillère d'huile) n'ont pas de chiffre. Surligné en vert : tu en as peut-être déjà dans ton garde-manger, à vérifier. Ce que tu coches entre dans ton garde-manger. En haut : les produits marqués « bientôt fini » et ceux que tu ajoutes à la main.",
-  menu: "Prévois tes plats sur les 7 prochains jours avec ＋ (choisis le nombre de parts). Le jour venu, ils apparaissent sur l'Assiette : un toucher les ajoute au repas. 🛒 Liste de courses additionne les ingrédients des plats prévus (selon les parts), rangés par rayon ; coche au fur et à mesure, copie ou partage la liste.",
+  menu: "Prévois tes plats sur les 7 prochains jours avec ＋ (choisis le nombre de parts). Le jour venu, ils apparaissent sur l'Assiette : un toucher les ajoute au repas. 🛒 Courses additionne les ingrédients des plats prévus (selon les parts), rangés par rayon ; coche au fur et à mesure, copie ou partage la liste.",
   rem: "<b>Repas</b> : à l'heure choisie, si le repas n'est pas encore noté, sa ligne sur l'Assiette se colore. Rien si tu l'as noté ou si tu touches « Pas pris ».<br><br><b>Renfo</b> : lundi, mercredi et vendredi, si tu n'as pas encore fait d'activité renfo ce jour-là.<br><br><b>Pesée</b> : le lundi, si tu n'as pas encore noté ton poids du jour.<br><br>L'interrupteur coupe le rappel. Ces rappels s'affichent quand l'app est ouverte : une page web ne peut pas sonner toute seule.",
   remcal: "Crée un événement qui se répète dans Google Agenda, à l'heure choisie ici : ton téléphone sonne même app fermée. Attention, Agenda sonne à chaque fois, même si tu as déjà noté ton repas ou fait ta séance. Pour l'arrêter, supprime l'événement dans Agenda.",
-  water: "Compte tes verres d'un toucher sur l'Assiette. Règle combien tu en vises par jour et la taille de ton verre habituel ; les raccourcis remplissent la contenance pour toi.",
+  water: "Compte tes verres d'un toucher sur l'Assiette. Règle combien tu en vises par jour et la taille de ton verre habituel ; les raccourcis (petit verre, verre…) règlent sa contenance d'un toucher.",
   rec: "Ouvre un site, choisis une recette, puis <b>Partager → Nabooru</b> (ou copie son lien ici). L'app lit la page, Claude prépare le plat avec ses ingrédients : tu vérifies, puis tu enregistres.<br><br>Nabooru n'apparaît pas dans Partager ? Il faut l'app <b>installée</b> depuis Chrome (menu ⋮ → <b>Installer l'application</b>, pas « Ajouter un raccourci »). Si elle était déjà installée, désinstalle-la puis réinstalle-la : Android ne découvre le partage qu'à l'installation. Tes données restent dans Chrome, mais fais une sauvegarde avant, par sécurité.",
   baseai: "Écris l'aliment et la portion (« 1 pot de skyr Siggi's 140 g », « 100 g de pois chiches cuits »), Claude donne les valeurs.",
   imp: "Claude garde tous les aliments de ton repas et propose 1 à 3 petites astuces : un complément à ajouter, ou une version plus protéinée du même aliment (chocolat chaud au lait plutôt qu'à l'eau, pain complet…). Ton repas reste le même.",
   fv: `<p><b>1 portion = 80 à 100 g</b>, soit à peu près la taille d'un poing : une pomme, 2 clémentines, une poignée de fruits rouges, un bol de soupe (½ à 2 portions selon la taille), une assiette de crudités, une demi-assiette de légumes cuits.</p>
     <p><b>Ça compte</b> : frais, surgelés ou en conserve, crus ou cuits, en soupe, en compote sans sucre ajouté. Les <b>graines</b> (courge, chia, lin, tournesol, sésame) aussi : une poignée de 30 g = 1 portion, une cuillère à soupe = ½. Un verre de jus 100 % pur jus compte pour une seule portion par jour au maximum.</p>
     <p><b>Ça ne compte pas</b> : les pommes de terre (ce sont des féculents) et les légumes secs comme les lentilles ou les pois chiches (excellents pour les protéines, mais comptés à part).</p>
-    <p>Touche les fruits pour voir ce qui a été compté aujourd'hui. Un fruit ou légume pas noté dans un repas : le bouton ＋. Pour en retirer un, touche les fruits puis − sur la ligne « Ajouté à la main ». « Idées » propose des fruits et légumes de saison : touche-en un pour l'ajouter à un repas. Repère du PNNS (mangerbouger.fr).</p>`,
+    <p>Touche les fruits pour voir ce qui a été compté aujourd'hui. Un fruit ou légume pas noté dans un repas : le bouton ＋. Pour en retirer un, touche les fruits puis − sur la ligne « Ajouté à la main ». « Idées de saison » propose des fruits et légumes du mois : touche-en un pour l'ajouter à un repas. Repère du PNNS (mangerbouger.fr).</p>`,
 };
 let helpBtn = null;
 function closeHelp() { $("#helpPop")?.remove(); helpBtn = null; }
@@ -358,6 +358,7 @@ function showHelp(btn) {
   const pop = document.createElement("div");
   pop.id = "helpPop"; pop.className = "helppop"; pop.setAttribute("role", "dialog");
   pop.innerHTML = typeof h === "function" ? h() : h;
+  pop.onclick = closeHelp;
   document.body.appendChild(pop); helpBtn = btn;
   const r = btn.getBoundingClientRect(), w = pop.offsetWidth, hh = pop.offsetHeight;
   const left = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2));
@@ -651,7 +652,14 @@ function macroStack(p, g, l) {
   return `<div class="stack" role="img" aria-label="Protéines ${r1(p)} g, glucides ${r1(g)} g, lipides ${r1(l)} g"><i style="width:${kp / kt * 100}%;background:var(--prot)"></i><i style="width:${kg / kt * 100}%;background:var(--carb)"></i><i style="width:${kl / kt * 100}%;background:var(--fat)"></i></div>`;
 }
 /* ---------- render: move ---------- */
-let challengeIdx = Math.floor(Math.random() * SESSIONS.length);
+// the challenge stays the same all day (even after a reload); 🔄 or a new day picks another
+let challengeIdx = 0;
+function challengeNow() {
+  const c = S.settings.challenge, t = TODAY();
+  if (c?.day === t && SESSIONS[c.i]) return (challengeIdx = c.i);
+  challengeIdx = Math.floor(Math.random() * SESSIONS.length); S.settings.challenge = { day: t, i: challengeIdx }; save();
+  return challengeIdx;
+}
 function weekKeys(k) { const d = dateOf(k); const dow = (d.getDay() + 6) % 7; const mon = addDays(k, -dow); return Array.from({ length: 7 }, (_, i) => addDays(mon, i)); }
 const isRenfo = a => a.renfo ?? a.type === "muscle";
 // a day counts as a strength day from 25 minutes of renfo (mini-sessions add up)
@@ -715,10 +723,10 @@ function renderFavManage() {
     : `<p class="muted small">Aucun favori.</p>`;
 }
 function renderMove() {
-  const d = day(), tg = targets(d), s = SESSIONS[challengeIdx], goal = S.settings.moveGoal || 30;
+  const d = day(), tg = targets(d), s = SESSIONS[challengeNow()], goal = S.settings.moveGoal || 30;
   const mins = d.acts.reduce((a, x) => a + x.min, 0), pct = Math.min(1, mins / goal), C = 2 * Math.PI * 52;
   $("#moveToday").innerHTML = `
-    <h2>Bouger aujourd'hui${helpQ("sport")}</h2>
+    <h2>Activités du jour${helpQ("movetoday")}</h2>
     <div class="mv-top">
       <div class="ring sm" role="img" aria-label="${mins} minutes sur ${goal}">
         <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--sunk)" stroke-width="11"/>
@@ -758,7 +766,7 @@ function renderMove() {
     <div class="mw" role="img" aria-label="Minutes d'activité par jour : ${wk.map((k, i) => `${"lundi mardi mercredi jeudi vendredi samedi dimanche".split(" ")[i]} ${wmin[i]}`).join(", ")}">${wk.map((k, i) => `<div class="mw-d ${k === today ? "today" : ""} ${k > today ? "future" : ""}">
       <span class="mw-v num">${wmin[i] || (k > today ? "" : "·")}</span><span class="mw-b"><em style="bottom:${goal / wmax * 100}%"></em><i class="${wmin[i] >= goal ? "ok" : ""}" style="height:${wmin[i] / wmax * 100}%"></i></span><span class="wd-l">${"LMMJVSD"[i]}</span></div>`).join("")}</div>
     <div class="bar mini"><i style="width:${Math.min(100, wtot / 1.5)}%;background:var(--move)"></i></div>`;
-  MWEEK_TXT = wtot >= 150 ? "Repère de 150 minutes atteint cette semaine 🎉 Tout ce qui vient en plus est du bonus." : `Encore <b>${150 - wtot} min</b> pour le repère de 150 min par semaine${left ? `, soit environ ${Math.ceil((150 - wtot) / left)} min par jour d'ici dimanche` : ""}. La ligne pointillée : ton objectif de ${goal} min par jour.`;
+  MWEEK_TXT = wtot >= 150 ? "Repère de 150 minutes atteint cette semaine 🎉 Tout ce qui vient en plus est du bonus." : `Encore <b>${150 - wtot} min</b> pour le repère de 150 min par semaine${left ? `, soit environ ${Math.ceil((150 - wtot) / left)} min par jour d'ici dimanche` : ""}.`;
 
   if (S.sessFilter === "gear") S.sessFilter = "all";
   const f = S.sessFilter, fq = S.sessEq || "";
@@ -849,7 +857,7 @@ function renderMealNudge() {
   const other = otherDue(); el.hidden = !other.length; if (el.hidden) return;
   { const k = other[0], R = k === "renfo";
     el.innerHTML = `<div class="nudge-r"><span class="nudge-i" aria-hidden="true">${R ? "💪" : "⚖️"}</span><span><b>${R ? "Ta mini-séance renfo du jour" : "C'est la pesée du lundi"}</b><span class="muted small">${R ? "10 minutes suffisent" : "Le matin, avant de manger"}</span></span></div>
-    <div class="row" style="gap:8px"><button class="btn primary sm" data-act="nudge-go" data-k="${k}">${R ? "Aller à Bouger" : "Me peser"}</button><button class="btn sm" data-act="nudge-skip" data-meal="${k}">Pas aujourd'hui</button></div>`;
+    <div class="row" style="gap:8px"><button class="btn primary sm" data-act="nudge-go" data-k="${k}">${R ? "Aller aux Activités" : "Me peser"}</button><button class="btn sm" data-act="nudge-skip" data-meal="${k}">Pas aujourd'hui</button></div>`;
     return; }
 
 }
@@ -1230,7 +1238,7 @@ const REMS = [
   ["pdj", "☕ Noter mon petit-déj", "08:30", "FREQ=DAILY", "Note ton petit-déjeuner dans Nabooru."],
   ["dej", "🥗 Noter mon déjeuner", "13:30", "FREQ=DAILY", "Note ton déjeuner dans Nabooru."],
   ["diner", "🍲 Noter mon dîner", "20:30", "FREQ=DAILY", "Note ton dîner dans Nabooru, et regarde tes protéines du jour."],
-  ["renfo", "💪 Mini-séance renfo", "18:30", "FREQ=WEEKLY;BYDAY=MO,WE,FR", "10 minutes de renfo : ouvre Nabooru → Bouger. Lundi, mercredi, vendredi."],
+  ["renfo", "💪 Mini-séance renfo", "18:30", "FREQ=WEEKLY;BYDAY=MO,WE,FR", "10 minutes de renfo : ouvre Nabooru → Activités. Lundi, mercredi, vendredi."],
   ["pesee", "⚖️ Me peser", "08:00", "FREQ=WEEKLY;BYDAY=MO", "Pesée du lundi matin : Nabooru → Profil → Mon poids aujourd'hui."],
 ];
 let remOpen = false;
@@ -3347,7 +3355,7 @@ document.addEventListener("click", e => {
     case "nudge-go": if (b.dataset.k === "renfo") { S.tab = "bouger"; renderHeader(); window.scrollTo(0, 0); }
       else { S.tab = "profil"; renderHeader(); setTimeout(() => { const i = $("#qW"); i?.scrollIntoView({ block: "center" }); i?.focus(); }, 60); } return;
     case "nudge-skip": { const d = ensureDay(); d.skip = { ...(d.skip || {}), [b.dataset.meal]: 1 }; saveDay(); renderMeals(); return renderMealNudge(); }
-    case "reroll": challengeIdx = (challengeIdx + 1 + Math.floor(Math.random() * (SESSIONS.length - 1))) % SESSIONS.length; return renderMove();
+    case "reroll": challengeIdx = (challengeIdx + 1 + Math.floor(Math.random() * (SESSIONS.length - 1))) % SESSIONS.length; S.settings.challenge = { day: TODAY(), i: challengeIdx }; save(); return renderMove();
     case "start": return startTimer(b.dataset.id);
     case "done-sess": { const s = SESSIONS.find(x => x.id === b.dataset.id); if (!s) return; if (b.closest(".sheet")) closeModal(); return doneSess(s); }
     case "renfo-go": S.sessFilter = "muscle"; S.sessEq = ""; renderMove(); return $("#sessions")?.closest(".card")?.scrollIntoView({ behavior: "smooth", block: "start" });
