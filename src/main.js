@@ -495,7 +495,7 @@ function toggleDef(id) {
   S.settings.mealDefs = all;
   if (S.date === TODAY()) d.defDone = { ...(d.defDone || {}), [e.meal]: 1 };
   save(); renderAll();
-  toast(on ? `Chaque jour, ${e.name} sera noté au ${mealLabel(e.meal).toLowerCase()}. Retouche 📌 pour arrêter.` : `${e.name} n'est plus noté par défaut`);
+  toast(on ? `Chaque jour, ${e.name} sera noté au ${mealLabel(e.meal).toLowerCase()}. Pour arrêter : appui long dessus.` : `${e.name} n'est plus noté par défaut`);
 }
 function applyDefaults() {
   const k = TODAY(), defs = Object.entries(mealDefs()).filter(([, l]) => l.length); if (!defs.length) return;
@@ -568,18 +568,18 @@ function renderMealSheet() {
     <div class="ms-top"><div class="ms-m"><b class="num">${r0(sub.k)}</b><span class="muted small">kcal / ${r0(tg.kcal * MEAL_SHARE[m])}</span></div>
       ${mac("Protéines", sub.p, "var(--prot)")}${mac("Glucides", sub.g, "var(--carb)")}${mac("Lipides", sub.l, "var(--fat)")}</div>
     ${macroStack(sub.p, sub.g, sub.l)}
-    ${sel ? `<div class="msel"><b class="num">${sel.size} sélectionné${sel.size > 1 ? "s" : ""}</b><span class="msel-b">
-      <button class="btn primary sm" data-act="ms-to-dish" ${sel.size ? "" : "disabled"}>${ic("pot")} Créer un plat</button>
-      <button class="btn sm danger" data-act="ms-sel-del" ${sel.size ? "" : "disabled"} aria-label="Supprimer la sélection">🗑</button>
-      <button class="btn ghost sm" data-act="ms-sel-off">Annuler</button></span></div>` : ""}
+    ${sel ? (() => { const one = sel.size === 1 ? es.find(e => sel.has(e.id)) : null;
+      return `<div class="msel"><div class="msel-h"><b class="num">${sel.size} sélectionné${sel.size > 1 ? "s" : ""}</b><button class="linkbtn" data-act="ms-sel-off">Annuler</button></div>
+      <div class="msel-b">${one ? `<button class="btn${isDef(one) ? " soft" : ""}" data-act="ms-def" data-id="${one.id}" aria-pressed="${isDef(one)}">📌 ${isDef(one) ? "Noté chaque jour" : `Chaque jour au ${esc(mealLabel(m).toLowerCase())}`}</button>`
+        : sel.size > 1 ? `<button class="btn primary" data-act="ms-to-dish">${ic("pot")} Créer un plat</button>` : ""}
+        ${sel.size ? `<button class="btn danger" data-act="ms-sel-del">🗑 Retirer${sel.size > 1 ? ` (${sel.size})` : ""}</button>` : ""}</div></div>`; })() : ""}
     <div class="ms-list">${es.length ? es.map(e => {
       const a = entryAmount(e), dsh = dishOfEntry(e), on = !!sel?.has(e.id);
       const amt = a ? fmtSize(a.g0 * e.qty, a.ml) : xTxt(e.qty, e);
       return `<div class="ms-e2${dsh ? " is-dish" : ""}${on ? " sel" : ""}">
         <button class="ms-row" data-act="ms-tap" data-id="${e.id}" aria-label="${esc(e.name)}${sel ? (on ? ", sélectionné" : "") : " : changer la quantité"}">${sel ? `<span class="ms-ck" aria-hidden="true">${on ? SVG('<path d="m6 12.5 4 4 8-9"/>') : ""}</span>` : foodAva(dsh ? { dish: dsh } : kindOf(e, K))}
-          <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}${dsh ? PLAT_TAG : ""}</b><span class="muted small num">${esc(amt)}</span>${macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty)}</span>
-          <b class="num ms-kc">${r0(e.kcal * e.qty)}<small> kcal</small></b></button>
-        ${dsh && !sel ? `<button class="ms-ingt" data-act="ms-open" data-id="${e.id}" aria-expanded="${MS.open === e.id}">${dsh.ings.length} ingrédients <span aria-hidden="true">${MS.open === e.id ? "▴" : "▾"}</span></button>` : ""}
+          <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}</b><span class="muted small num">${esc(amt)}</span>${dsh ? macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty) : ""}</span></button>
+        <div class="ms-ft">${dsh ? (sel ? "<span></span>" : `<button class="ms-ingt" data-act="ms-open" data-id="${e.id}" aria-expanded="${MS.open === e.id}">${dsh.ings.length} ingrédients <span aria-hidden="true">${MS.open === e.id ? "▴" : "▾"}</span></button>`) : macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty)}<b class="num ms-kc">${r0(e.kcal * e.qty)}<small> kcal</small></b></div>
         ${MS.open === e.id && !sel ? entryIngs(e) : ""}
       </div>`; }).join("") : `<p class="muted small">Rien pour l'instant.</p>`}</div>
     ${sel ? "" : `<div class="ms-acts2"><button class="btn primary big" data-act="open-add" data-meal="${m}">${PLUS_SVG} Ajouter</button>
@@ -2072,7 +2072,7 @@ function foodAva(k) {
   if (k.dish) { const p = ph(k.dish.photo); return `<span class="fava dish" aria-hidden="true">${p ? `<img src="${esc(p)}" alt="">` : ic("pot")}</span>`; }
   return `<span class="fava" aria-hidden="true">${(k.name && nameIcon(k.name)) || (k.off ? "🏷️" : CAT_ICON[k.cat] || "🍽️")}</span>`;
 }
-const PLAT_TAG = `<span class="ftag">Plat</span>`;
+const PLAT_TAG = "";
 
 /* ---------- quantity picker, the same on every "add" screen (meal, dish, ingredient, edit) ----------
    Q = { amt: grams (or ml, or portions when x), x: counted by the portion only, ml, u: chosen unit {k, n, g},
@@ -2107,8 +2107,6 @@ function qTot(Q) {
 function qtyHtml(pre, Q) {
   QX[pre] = Q;
   const cnt = qCount(Q), sh = qShown(Q), U = Q.u?.k;
-  const quick = U === "pack" ? FRACS.map(([f, l]) => [f, l === "tout" ? "1" : l]) : Q.u?.cnt ? [1, 2, 3, 4, 5].map(v => [v, String(v)]) : cnt ? [[0.5, "½"], [1, "1"], [1.5, "1½"], [2, "2"], [3, "3"]]
-    : (U === "ml" ? [100, 150, 200, 250, 330] : [30, 50, 100, 150, 200]).map(v => [v, v + " " + U]);
   return `<div class="qx">
     <div class="qx-tot" id="${pre}Tot">${qTot(Q)}</div>
     <div class="qx-in"><button class="qx-pm" data-act="qx-step" data-pre="${pre}" data-d="-1" aria-label="Moins">−</button>
@@ -2116,7 +2114,7 @@ function qtyHtml(pre, Q) {
       <button class="qx-pm" data-act="qx-step" data-pre="${pre}" data-d="1" aria-label="Plus">+</button></div>
     ${Q.x ? "" : `<div class="qx-units" role="group" aria-label="Unité">${Q.units.map((u, i) => `<button class="chip" data-act="qx-unit" data-pre="${pre}" data-i="${i}" aria-pressed="${u === Q.u}">${esc(qUnitLabel(Q, u))}</button>`).join("")}${Q.noPack || Q.pack ? "" : `<button class="chip qx-pk" data-act="qx-pack" data-pre="${pre}" aria-expanded="${!!Q.packEdit}">＋ ${Q.ml ? "bouteille" : "paquet"}</button>`}</div>`}
     ${Q.packEdit ? `<div class="pk-own"><span class="muted small">${Q.ml ? "Bouteille entière" : "Paquet entier"}</span><input type="number" id="${pre}Pk" class="num" min="0" inputmode="numeric" placeholder="${Q.ml ? "750" : "500"}"><span class="muted small">${Q.ml ? "ml" : "g"}</span><button class="btn soft sm" data-act="qx-pack-ok" data-pre="${pre}">OK</button></div>` : ""}
-    <div class="chips qx-quick">${quick.map(([v, l]) => `<button class="chip" data-act="qx-set" data-pre="${pre}" data-v="${v}" aria-pressed="${Math.abs(sh - v) < 0.01}">${esc(l)}</button>`).join("")}</div></div>`;
+    </div>`;
 }
 function qtyWire(pre, onInput) {
   const Q = QX[pre], inp = $("#" + pre + "Q"); if (!Q || !inp) return;
@@ -2454,10 +2452,8 @@ function renderEntryEdit() {
   el.innerHTML = `<div class="iq">
     <span class="iq-h">${foodAva(dsh ? { dish: dsh } : k)}<span class="iq-t"><b class="iq-n">${esc(e.name)}${dsh ? PLAT_TAG : ""}</b><span class="muted small">${Q.x ? (Q.u.cnt ? `${r0(Q.per.kcal * Q.u.g)} kcal / ${esc(Q.u.n)}` : esc(e.portion)) : Q.dishServ > 1 ? `Recette en ${Q.dishServ} parts` : `${r0(Q.per.kcal * 100)} kcal / 100 ${Q.ml ? "ml" : "g"}`}</span></span>${foodStar(e.name)}</span>
     ${qtyHtml("ee", Q)}
-    <label class="switch ee-def"><input type="checkbox" id="eeDef" ${isDef(e) ? "checked" : ""}><span>📌 Chaque jour au ${esc(mealLabel(e.meal).toLowerCase())}</span></label>
     <div class="iq-foot"><button class="btn ghost danger" data-act="ee-del">Supprimer</button><button class="btn primary big" data-act="ee-save">Enregistrer · <span class="num" id="eeK"></span> kcal</button></div></div>`;
   qtyWire("ee", () => { $("#eeK").textContent = r0(qVals(Q).kcal); });
-  $("#eeDef").onchange = () => toggleDef(e.id);
 }
 function saveEntryEdit() {
   const d = ensureDay(), e = EE && d.entries.find(x => x.id === EE.id), m = EE?.meal; if (!e) return;
@@ -3154,7 +3150,7 @@ document.addEventListener("click", e => {
     case "add-back": return openAdd(b.dataset.meal, b.dataset.meal === addState.meal || b.dataset.meal === addState.to);
     case "qx-step": case "qx-set": case "qx-unit": case "qx-pack": case "qx-pack-ok": return qAct(a, b);
     case "new-dish-from-add": return openDish(null, addState.q.trim());
-    case "ms-def": return toggleDef(b.dataset.id);
+    case "ms-def": toggleDef(b.dataset.id); MS.sel = null; return renderMealSheet();
     case "food-fav": { const n = lc(b.dataset.n), cur = favFoods(); S.settings.favFoods = cur.includes(n) ? cur.filter(x => x !== n) : [...cur, n]; save();
       renderDishes(); renderBase(); if ($("#foodList")) addState.sel ? renderPickQty() : renderFoodList(); if ($("#eeBody")) renderEntryEdit(); if ($("#dmBody")) renderDishToMeal();
       return toast(isFavF(n) ? `${b.dataset.n} : ajouté à tes favoris ⭐` : `${b.dataset.n} : retiré des favoris`); }
@@ -3214,7 +3210,7 @@ document.addEventListener("click", e => {
     case "ms-ing": MS.ing = MS.ing === b.dataset.k ? null : b.dataset.k; return renderMealSheet();
     case "ms-tap": {
       if (MS.lp) { MS.lp = false; return; }
-      if (MS.sel) { const id = b.dataset.id; MS.sel.has(id) ? MS.sel.delete(id) : MS.sel.add(id); return renderMealSheet(); }
+      if (MS.sel) { const id = b.dataset.id; MS.sel.has(id) ? MS.sel.delete(id) : MS.sel.add(id); if (!MS.sel.size) MS.sel = null; return renderMealSheet(); }
       return openEntryEdit(b.dataset.id);
     }
     case "ms-sel-on": MS.sel = new Set(); return renderMealSheet();
