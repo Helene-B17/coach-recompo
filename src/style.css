@@ -1199,3 +1199,45 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .hstats3.n2 { grid-template-columns: 1fr 1fr }
 .h3-star.star { position: static; transform: none; width: 26px; height: 26px; display: grid; place-items: center }
 .h3-star svg { width: 26px; height: 26px }
+
+/* a dish (several foods) = a soft green rounded card, a food = a plain row */
+.frow.is-dish .frow-m, .ms-e2.is-dish .ms-row { box-shadow: none }
+.frow.is-dish { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-radius: 16px; border-bottom-color: transparent; margin: 6px 0; padding-right: 6px }
+.frow.is-dish .frow-m { padding-left: 10px }
+.ms-e2.is-dish { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-radius: 16px; border-top-color: transparent; margin: 6px 0; padding: 0 6px }
+.ms-e2.is-dish + .ms-e2 { border-top-color: transparent }
+.ms-e2.is-dish .ms-row { padding-left: 6px }
+.rc-r { grid-template-columns: 1fr 96px 64px }
+.rc-r b, .rc-r .rc-d { text-align: right }
+.rc-r b small { color: var(--muted); font-weight: 600 }
+.rc-hd { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em }
+.rc-hd span { text-align: right }
+
+/* a meal that should be noted by now: soft warm tint on its row, "Pas pris" next to it */
+.mrow2.due { background: color-mix(in srgb, var(--warn) 9%, var(--surface)); border-radius: 16px; margin: 2px -8px; padding-left: 8px; padding-right: 8px }
+.m-due { display: flex; align-items: center; gap: 8px; font-size: .8rem; font-weight: 700; color: color-mix(in srgb, var(--warn) 75%, var(--ink)) }
+.m-due .chip { font-weight: 600 }
+.fvctl2 { display: flex; justify-content: flex-end }
+.fv-one { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
+
+/* Mes plats: type chips and a single sort menu on one line */
+.dfilt { display: flex; align-items: center; gap: 8px }
+.dfilt #dishFilter { flex: 1 1 auto; min-width: 0 }
+.sortsel { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 99px; padding: 0 4px 0 10px; background: var(--surface); color: var(--ink); font-weight: 600; font-size: .85rem }
+.sortsel select { border: 0; background: transparent; font: inherit; color: inherit; padding: 7px 4px; width: auto; min-width: 0 }
+.pl-main .cnt { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; margin-left: 6px; border-radius: 99px; background: color-mix(in srgb, #fff 25%, transparent); font-size: .8rem }
+.mm-more { font-size: .82rem; margin: 2px 0 0 34px }
+.shop-top { align-items: center; gap: 8px }
+.lg-favs { display: grid; gap: 8px } .lg-more { justify-self: start }
+
+.hchart { margin-top: 14px }
+.hchart h3 { margin: 0; font-size: 1rem }
+#histBadges .badges { margin-top: 10px }
+
+/* Profil */
+.pf-seg { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)) }
+.pf-seg button { padding: 10px 6px; font-weight: 600; font-size: .88rem; line-height: 1.2 }
+.pf-w { margin: 0 }
+#profCard { display: grid; gap: 10px }
+.bk-more summary { cursor: pointer; color: var(--muted) }
+.bk-more .bk-r { margin-top: 8px }

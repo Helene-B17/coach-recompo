@@ -81,8 +81,7 @@
         <div class="card-h"><h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v5a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5z"/><path d="M3 10h18M2 13h3M19 13h3M9 6.5c0-1 .8-1.5.8-2.5M14 6.5c0-1 .8-1.5.8-2.5"/></svg>Mes plats<button class="help-q" data-act="help" data-h="dishes" aria-label="Explication">?</button></h2></div>
         <div class="pl-act"><button class="btn primary pl-main" id="newDish"><span aria-hidden="true">＋</span> Créer un plat</button><button class="btn pl-side" data-act="imp-open">📥 Importer</button></div>
         <label class="asearch"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input type="search" id="dishSearch" placeholder="Chercher un plat…" autocomplete="off" aria-label="Chercher un plat"></label>
-        <div class="cats" id="dishFilter"></div>
-        <div class="cats sort" id="dishSort" role="group" aria-label="Trier"></div>
+        <div class="dfilt"><div class="cats" id="dishFilter"></div><label class="sortsel" id="dishSort"></label></div>
         <div id="dishList" class="dlist"></div>
       </div>
     </section>
@@ -93,14 +92,17 @@
       <div class="card" id="histCal"></div>
       <div class="card" id="histGoals"></div>
       <div class="card" id="histBadges"></div>
-      <div class="card" id="histAvg"></div>
-      <div class="card"><div class="card-h"><h2>Calories</h2><span class="legend"><span><b style="background:var(--accent)"></b>mangé</span><span><b style="background:var(--ink)"></b>objectif</span></span></div><p class="muted small qnote" hidden>Moyenne par jour noté, semaine par semaine</p><div class="chart" id="chartKcal"></div></div>
-      <div class="card"><div class="card-h"><h2>Protéines</h2><span class="legend"><span><b style="background:var(--prot)"></b>mangé</span><span><b style="background:var(--ink)"></b>objectif</span></span></div><p class="muted small qnote" hidden>Moyenne par jour noté, semaine par semaine</p><div class="chart" id="chartProt"></div></div>
-      <div class="card"><div class="card-h"><h2>Activité</h2><span class="legend"><span><b style="background:var(--move)"></b>cardio</span><span><b style="background:var(--danger)"></b>renfo</span></span></div><p class="muted small qnote" hidden>Total de minutes, semaine par semaine</p><div class="chart" id="chartMove"></div></div>
+      <div class="card"><details class="fold" data-fold="hdet" id="histDet"><summary><span><h2>Détails</h2><span class="muted small">Moyennes et graphiques</span></span><span class="chev" aria-hidden="true">▾</span></summary>
+        <div id="histAvg"></div>
+        <div class="hchart"><div class="card-h"><h3>Calories</h3><span class="legend"><span><b style="background:var(--accent)"></b>mangé</span><span><b style="background:var(--ink)"></b>objectif</span></span></div><p class="muted small qnote" hidden>Moyenne par jour noté, semaine par semaine</p><div class="chart" id="chartKcal"></div></div>
+        <div class="hchart"><div class="card-h"><h3>Protéines</h3><span class="legend"><span><b style="background:var(--prot)"></b>mangé</span><span><b style="background:var(--ink)"></b>objectif</span></span></div><p class="muted small qnote" hidden>Moyenne par jour noté, semaine par semaine</p><div class="chart" id="chartProt"></div></div>
+        <div class="hchart"><div class="card-h"><h3>Activité</h3><span class="legend"><span><b style="background:var(--move)"></b>cardio</span><span><b style="background:var(--danger)"></b>renfo</span></span></div><p class="muted small qnote" hidden>Total de minutes, semaine par semaine</p><div class="chart" id="chartMove"></div></div>
+      </details></div>
     </section>
 
     <!-- PROFIL -->
     <section class="panel" id="tab-profil" hidden>
+      <div class="card" id="profCard"></div>
       <h3 class="psec">Mon corps</h3>
       <div class="card" id="weightCard"></div>
       <div class="card"><details class="fold" data-fold="meas"><summary><span><h2>Mes mesures<button class="help-q" data-act="help" data-h="meas" aria-label="Explication">?</button></h2><span class="muted small">Masse grasse, muscle, tour de taille</span></span><span class="chev" aria-hidden="true">▾</span></summary>
@@ -116,9 +118,8 @@
       </details></div>
       <div class="card" id="inbody"></div>
       <h3 class="psec">Mes objectifs</h3>
-      <div class="card"><details class="fold" data-fold="needs"><summary><span><h2>Mes besoins quotidiens<button class="help-q" data-act="help" data-h="needs" aria-label="Explication">?</button></h2><span class="muted small" id="needsSum"></span></span><span class="chev" aria-hidden="true">▾</span></summary>
+      <div class="card"><details class="fold" data-fold="needs"><summary><span><h2>Réglages avancés<button class="help-q" data-act="help" data-h="needs" aria-label="Explication">?</button></h2><span class="muted small" id="needsSum"></span></span><span class="chev" aria-hidden="true">▾</span></summary>
         <div class="form-grid">
-          <div class="field"><label for="sWeight">Poids (kg)</label><input type="number" id="sWeight" step="0.1" inputmode="decimal"></div>
           <div class="field"><label for="sBmr">Métabolisme de base (kcal)</label><input type="number" id="sBmr" step="1" inputmode="numeric"></div>
           <div class="field"><label for="sFactor">Facteur d'activité</label><input type="number" id="sFactor" step="0.05" inputmode="decimal"></div>
           <div class="field"><label for="sDeficit">Déficit (kcal)</label><input type="number" id="sDeficit" step="10" inputmode="numeric"></div>
@@ -128,7 +129,7 @@
         </div>
         <div class="row" style="flex-wrap:nowrap;gap:6px"><label class="switch"><input type="checkbox" id="sSport"><span>Mon sport augmente mes calories et macros du jour</span></label><button class="help-q" data-act="help" data-h="sport" aria-label="Explication">?</button></div>
         <div class="field"><label for="sPrefs">Mes goûts et contraintes (lus par Claude)</label><textarea id="sPrefs" placeholder="Peu de viande, pas de soja, œufs seulement brouillés bien cuits ou en quiche…"></textarea></div>
-        <div><button class="btn primary sm" id="saveSettings">Enregistrer</button></div>
+        <button class="btn primary wide" id="saveSettings">Enregistrer</button>
       </details></div>
       <div class="card trkc">
         <div class="card-h"><h2>🥦 Fruits et légumes<button class="help-q" data-act="help" data-h="fvset" aria-label="Explication">?</button></h2></div>
@@ -157,10 +158,12 @@
       <h3 class="psec">Mes données et l'app</h3>
       <div class="card"><details class="fold" data-fold="backup"><summary><span><h2>Sauvegarde<button class="help-q" data-act="help" data-h="backup" aria-label="Explication">?</button></h2><span class="muted small" id="backupSum"></span></span><span class="chev" aria-hidden="true">▾</span></summary>
         <div class="bk">
-          <div class="bk-r"><button class="btn primary sm" id="exportBtn">⬇️ Tout exporter</button><button class="help-q" data-act="help" data-h="expall" aria-label="Ce que contient ce fichier">?</button></div>
+          <div class="bk-r"><button class="btn primary" id="exportBtn">💾 Sauvegarder</button><button class="help-q" data-act="help" data-h="expall" aria-label="Ce que contient ce fichier">?</button></div>
+          <div class="bk-r"><label class="btn" for="importFile">📂 Restaurer</label><button class="help-q" data-act="help" data-h="restore" aria-label="Ce que contient ce fichier">?</button></div>
+          <details class="bk-more"><summary class="small">Autres exports</summary>
           <div class="bk-r"><button class="btn sm" data-act="exp-dishes">🍽️ Exporter mes plats</button><button class="help-q" data-act="help" data-h="expdish" aria-label="Ce que contient ce fichier">?</button></div>
           <div class="bk-r"><button class="btn sm" data-act="exp-md">📝 Mes plats en fichier de recettes</button><button class="help-q" data-act="help" data-h="expmd" aria-label="Ce que contient ce fichier">?</button></div>
-          <div class="bk-r"><label class="btn sm" for="importFile">📂 Restaurer un fichier…</label><button class="help-q" data-act="help" data-h="restore" aria-label="Ce que contient ce fichier">?</button></div>
+          </details>
           <input type="file" id="importFile" accept="application/json,.json,.md,.markdown,.txt,text/markdown,text/plain" hidden>
         </div>
         <div class="note" id="backupStatus"></div>
