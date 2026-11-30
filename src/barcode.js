@@ -79,7 +79,7 @@ export async function lookupBarcode(code) {
   return r;
 }
 
-function parseProduct(clean, p) {
+export function parseProduct(clean, p) {
   const n = p.nutriments || {};
   // values "as sold" per 100 g; many stocks, soups and powders only have them "as prepared" (per 100 ml once diluted)
   const read = sfx => {
@@ -97,12 +97,15 @@ function parseProduct(clean, p) {
     const m = String(p.quantity || "").replace(",", ".").match(/(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(kg|g|l|cl|ml)\b/i);
     if (m) pack = (m[1] ? num(m[1]) : 1) * num(m[2]) * ({ kg: 1000, l: 1000, cl: 10 }[m[3].toLowerCase()] || 1);
   }
-  const name = [p.product_name_fr || p.product_name || p.generic_name_fr, (p.brands || "").split(",")[0].trim()].filter(Boolean).join(" · ");
+  const title = p.product_name_fr || p.product_name || p.generic_name_fr || "", brand = (p.brands || "").split(",")[0].trim();
+  const name = [title, brand].filter(Boolean).join(" · ");
   return {
     ean: clean,
     name: name || "Produit " + clean,
+    title: title || name || "Produit " + clean, brand,
     kcal, p: v.p, g: v.g, l: v.l,
     portion: Math.round(num(p.serving_quantity)) || (prep ? 250 : 100),
+    sq: num(p.serving_quantity),
     serving: servingUnit(p.serving_size, num(p.serving_quantity)),
     complete: !!kcal && (n.proteins_100g != null || n.proteins_prepared_100g != null),
     empty: !sold && !prep,
@@ -118,7 +121,7 @@ function servingUnit(txt, sq) {
   const t = String(txt || "").trim(); if (!t) return null;
   // both "1 tranche (35 g)" and "35 g (1 tranche)"
   const s = t.replace(/,/g, "."), gm = s.match(/(\d+(?:\.\d+)?)\s*(g|ml)\b/i);
-  const rest = (gm ? s.replace(gm[0], " ") : s).replace(/[()=]/g, " ").trim();
+  const rest = (gm ? s.replace(gm[0], " ") : s).replace(/[()=]/g, " ").trim().replace(/\.$/, "");
   const m = rest.match(/^(\d+(?:\.\d+)?|½)?\s*([a-zàâçéèêëîïôûùüÿœ' -]+?)\s*$/i);
   if (!m) return null;
   const count = m[1] === "½" ? 0.5 : m[1] ? num(m[1]) : 1, g = (gm ? num(gm[1]) : sq) / (count || 1);
@@ -126,4 +129,20 @@ function servingUnit(txt, sq) {
   if (!name || /^(portion|serving|g|ml|par|pour)$/.test(name)) return null;
   if (count > 1) name = name.replace(/aux$/, "au").replace(/([^s])s$/, "$1");
   return g > 0 ? { n: name.slice(0, 30), g: Math.round(g * 10) / 10 } : null;
+}
+
+// Text search in Open Food Facts: the search engine gives the most scanned products (fast, no strict rate limit),
+// then each product's values come from the product API (kept in the same cache as scans).
+const SEARCH_CACHE = new Map();
+export async function searchProducts(q, signal) {
+  const key = q.trim().toLowerCase(); if (key.length < 3) return [];
+  if (SEARCH_CACHE.has(key)) return SEARCH_CACHE.get(key);
+  const res = await fetch(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(key)}&page_size=10&sort_by=-unique_scans_n&langs=fr&fields=code,product_name`, { headers: { Accept: "application/json" }, signal });
+  if (!res.ok) throw new Error("off_" + res.status);
+  const codes = ((await res.json()).hits || []).map(h => String(h.code || "").replace(/\D/g, "")).filter(c => c.length >= 8).slice(0, 8);
+  const found = await Promise.all(codes.map(c => lookupBarcode(c).catch(() => null)));
+  if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+  const out = found.filter(r => r && !r.empty && r.kcal > 0);
+  SEARCH_CACHE.set(key, out);
+  return out;
 }
