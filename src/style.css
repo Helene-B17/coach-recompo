@@ -1397,3 +1397,11 @@ a.linkbtn { text-decoration: none }
 .ex-min { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px }
 .ex-min { gap: 5px }
 .ex-min .chip { min-width: 38px; padding-left: 8px; padding-right: 8px; justify-content: center }
+
+/* category tiles: a light tint so they read as buttons */
+.ctile { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 22%, var(--line)) }
+.ctile.new { background: none }
+/* barcode screen */
+.cam .torch { position: absolute; top: 10px; right: 10px; background: rgb(0 0 0 / .45); color: #fff; border-color: rgb(255 255 255 / .5) }
+.cam .torch[aria-pressed="true"] { background: #FFD54A; color: #1d1d1d; border-color: #FFD54A }
+.label-cta { display: flex; align-items: center; gap: 8px; margin-top: 4px }

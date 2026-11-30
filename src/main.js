@@ -292,6 +292,7 @@ const ic = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[k
 const FOLD = {};
 let MWEEK_TXT = ""; // where the week stands on "Bouger", shown in its ? bubble
 const HELP = {
+  label: "Produit introuvable ou sans valeurs : prends en photo son tableau nutritionnel (et son nom si tu veux), Claude le lit et remplit les valeurs. Tu vérifies avant d'ajouter.",
   pnai: "Écris ta liste en vrac (« 3 boîtes de pois chiches, du riz, cumin, paprika, 6 œufs… ») et/ou joins des photos de ton frigo ou de ton placard, puis touche « Créer la liste » : Claude reconnaît les produits et range chacun au bon endroit (frigo, placard, épices…). Tu vérifies avant d'ajouter.",
   start: () => { const ib = S.settings.inbody || {}, tg = targets(day());
     return `Ton bilan InBody de départ : il sert de référence pour suivre ton évolution, et son poids et son métabolisme servent à calculer tes besoins.${ib.cibleMg || ib.cibleMuscle ? `<br><br>L'objectif n'est pas de maigrir mais de <b>changer la composition</b> : <b>${esc(ib.cibleMg)} kg de gras et +${esc(ib.cibleMuscle)} kg de muscle</b>. Trois leviers : <b>des protéines tous les jours (${tg.p} g)</b>, <b>du renforcement 3 fois par semaine</b> même court, et un déficit calorique léger seulement.` : ""}`; },
@@ -2268,6 +2269,7 @@ const ADD_MODES = [
   ["ai", "Décrire", '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5z"/><path d="M8.5 8.5h7M8.5 11.5h4.5"/>'],
 ];
 const MODE_SVG = k => ADD_MODES.find(x => x[0] === k)[2];
+const TORCH_SVG = SVG('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>');
 const BACK_SVG = SVG('<path d="M15 5.5 8.5 12l6.5 6.5"/>', "ico back");
 const GEAR_SVG = SVG('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>');
 const TRASH_SVG = SVG('<path d="M4.5 7h15M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4.5h6V7"/>');
@@ -2286,7 +2288,7 @@ function openAdd(target, keep) {
   let html = sheet(title, `<div id="foodList" class="est"></div>`,
     `<div class="amodes" role="group" aria-label="Façon d'ajouter">${ADD_MODES.filter(([k]) => (k !== "photo" || (to !== "meal" && to !== "pn")) && (k !== "cats" || to === "meal")).map(([k, l, d]) => `<button class="amode" data-act="add-mode" data-m="${k}" aria-pressed="${k === "search"}"><span class="amode-i">${SVG(d)}</span><span>${k === "photo" && to !== "meal" && to !== "pn" ? "Étiquette" : l}</span></button>`).join("")}</div>
      <label class="asearch">${SVG(MODE_SVG("search"))}<input type="search" id="foodSearch" placeholder="${to === "ing" ? "Ingrédient, marque…" : to === "pn" ? "Œufs, lentilles, cumin…" : "Aliment, plat, marque…"}" autocomplete="off" aria-label="Chercher"></label><div class="cats" id="foodCats"></div>`,
-    `<div class="adone"><span class="adone-n num" id="addN" aria-label="Ajoutés">${n}</span><button class="btn primary adone-b" data-act="add-done">Terminé</button></div>`).replace('class="sheet has-f"', 'class="sheet has-f tall"');
+    `<div class="adone"><span class="adone-n num" id="addN" aria-label="Ajoutés" ${n ? "" : "hidden"}>${n}</span><button class="btn primary adone-b" data-act="add-done">Terminé</button></div>`).replace('class="sheet has-f"', 'class="sheet has-f tall"');
   if (to === "ing") html = html.replace('data-act="close"', 'data-act="add-done"').replace('aria-label="Fermer">✕', 'aria-label="Retour au plat">' + BACK_SVG);
   openModal(html);
   const s = $("#foodSearch"); s.addEventListener("input", () => { addState.q = s.value; addState.sel = null; renderFoodList(); });
@@ -2298,7 +2300,7 @@ function addDone() {
   if (addState.to === "pn") { closeModal(); return renderPantry(); }
   const m = addState.back; if (m) openMeal(m); else closeModal();
 }
-function bumpAdd(k = 1) { addState.n = (addState.n || 0) + k; const el = $("#addN"); if (el) { el.textContent = addState.n; el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); } }
+function bumpAdd(k = 1) { addState.n = (addState.n || 0) + k; const el = $("#addN"); if (el) { el.hidden = !addState.n; el.textContent = addState.n; el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); } }
 // an Open Food Facts product → a food with a sensible portion: its serving, a small package (yogurt, bar…), a glass or 100 g
 function offFood(r) {
   const liq = !!(r.liquid || r.prepared), U = liq ? "ml" : "g";
@@ -2968,7 +2970,7 @@ function startCam(meal) {
       if (gen !== scanGen || !v.isConnected || document.hidden) { sc.stop(); return; }
       scanner = sc;
       const b = $("#torchBtn");
-      if (sc.torch && b) { let on = false; b.hidden = false; b.onclick = () => { on = !on; sc.setTorch(on); b.textContent = on ? "Éteindre la lampe" : "Lampe"; }; }
+      if (sc.torch && b) { let on = false; b.hidden = false; b.onclick = () => { on = !on; sc.setTorch(on); b.setAttribute("aria-pressed", String(on)); }; }
     })
     .catch(() => { const c = $(".cam"); if (c && gen === scanGen) c.outerHTML = `<p class="note">Caméra inaccessible. Autorise la caméra pour cette app dans Chrome, ou tape le numéro sous le code-barre.</p>`; });
 }
@@ -2980,11 +2982,10 @@ function openScan(meal) {
   const live = canScanLive();
   const forIng = meal === "ing", forPn = meal === "pn", forBase = meal === "base";
   let html = sheet("Code-barres · " + (forIng ? "ingrédient" : forPn ? "garde-manger" : forBase ? "aliment de base" : mealLabel(meal)), `
-    ${live ? `<div class="cam"><video id="camVideo" muted playsinline></video><div class="aim"></div><div class="hint" id="camHint">Vise le code-barre</div></div>
-      <div class="actions"><button class="btn sm" id="torchBtn" hidden>Lampe</button></div>` : `<p class="note">Le scan en direct n'est pas disponible sur ce navigateur. Tape le numéro sous le code-barre.</p>`}
-    <div class="row"><input type="text" id="eanInput" inputmode="numeric" placeholder="Ou tape le numéro : 3017620422003" style="flex:3 1 200px"><button class="btn soft" id="eanGo" style="flex:0 0 auto">Chercher</button></div>
+    ${live ? `<div class="cam"><video id="camVideo" muted playsinline></video><div class="aim"></div><div class="hint" id="camHint">Vise le code-barre</div><button class="icobtn torch" id="torchBtn" hidden aria-label="Lampe" title="Lampe" aria-pressed="false">${TORCH_SVG}</button></div>` : `<p class="note">Le scan en direct n'est pas disponible sur ce navigateur. Tape le numéro sous le code-barre.</p>`}
+    <div class="row" id="eanRow"><input type="text" id="eanInput" inputmode="numeric" placeholder="Ou tape le numéro : 3017620422003" style="flex:3 1 200px"><button class="btn soft" id="eanGo" style="flex:0 0 auto">Chercher</button></div>
     <div id="scanOut" class="est"></div>
-    <p class="note">Produit introuvable ou sans valeurs ? <button class="btn ghost sm" data-act="label-photo" data-meal="${meal}">Photographier l'étiquette</button> et Claude lit le tableau nutritionnel.</p>`);
+    <div class="label-cta" id="labelCta"><button class="btn primary" data-act="label-photo" data-meal="${meal}">✨ Lire l'étiquette avec Claude</button>${helpQ("label")}</div>`);
   if (forIng) html = html.replace('data-act="close"', 'data-act="dd-add-ing"').replace('aria-label="Fermer">✕', 'aria-label="Retour aux ingrédients">' + BACK_SVG);
   if (!forIng) html = html.replace('data-act="close"', `data-act="add-back" data-meal="${meal}"`).replace('aria-label="Fermer">✕', 'aria-label="Retour">' + BACK_SVG);
   openModal(html, stopScanner);
@@ -2999,7 +3000,7 @@ async function handleCode(code, meal) {
   if (known) { const gr = num(known.grams, 100) || 100, k = 100 / gr; renderProduct({ kcal: known.kcal * k, p: known.p * k, g: known.g * k, l: known.l * k, name: known.name, ean: clean, portion: gr, source: "mine", baseId: known.id, cat: known.cat, pack: known.pack || 0, serving: unitsOf(known)[0] || null }, meal); return; }
   out.innerHTML = `<p class="muted small"><span class="spin" aria-hidden="true"></span> Recherche dans Open Food Facts…</p>`;
   // Open Food Facts is sometimes slow: after a few seconds, offer the label photo instead of waiting
-  const slow = setTimeout(() => { if ($("#scanOut") === out && out.querySelector(".spin")) out.innerHTML = `<p class="muted small"><span class="spin" aria-hidden="true"></span> Open Food Facts est lent aujourd'hui, j'essaie un autre serveur…</p><p class="note">Pas envie d'attendre ? <button class="btn soft sm" data-act="label-photo" data-meal="${meal}">Photographier l'étiquette</button></p>`; }, 4000);
+  const slow = setTimeout(() => { if ($("#scanOut") === out && out.querySelector(".spin")) out.innerHTML = `<p class="muted small"><span class="spin" aria-hidden="true"></span> Open Food Facts est lent aujourd'hui, j'essaie un autre serveur…</p>`; }, 4000);
   try {
     const p = await lookupBarcode(clean).finally(() => clearTimeout(slow));
     if ($("#scanOut") !== out) return;
@@ -3047,11 +3048,12 @@ function renderPnProduct(s) {
 function renderProduct(s, meal) {
   if (meal === "pn") return renderPnProduct(s);
   const out = $("#scanOut"); if (!out) return;
+  const er = $("#eanRow"), lc0 = $("#labelCta"); if (er) er.hidden = true; if (lc0) lc0.hidden = !s.empty;
   const liq = !!(s.prepared || s.liquid || LIQUID.test(s.name || "") || DRINKY.test(s.name || "")), U = liq ? "ml" : "g";
   const badge = { off: ["ok", "Trouvé dans Open Food Facts"], etiquette: ["ok", "Lu sur l'étiquette par Claude"], estimation: ["warn", "Valeurs estimées, tableau non lu"], mine: ["ok", "Déjà dans tes aliments de base"] }[s.source] || ["", ""];
   out.innerHTML = `
     <span class="pill ${badge[0]}" style="justify-self:start">${badge[1]}</span>
-    ${s.empty ? `<p class="note warn-note">Open Food Facts connaît ce produit mais <b>n'a pas ses valeurs nutritionnelles</b>. <button class="btn soft sm" data-act="label-photo" data-meal="${meal}">Photographier l'étiquette</button> pour que Claude les lise, ou recopie-les ci-dessous.</p>`
+    ${s.empty ? `<p class="note warn-note">Open Food Facts connaît ce produit mais <b>n'a pas ses valeurs nutritionnelles</b> : lis l'étiquette avec Claude, ou recopie-les ci-dessous.</p>`
       : s.prepared ? `<p class="note">Valeurs <b>une fois préparé</b> (bouillon dilué dans l'eau, soupe…), pour 100 ml. Indique la quantité de liquide préparé, pas le poids du cube ou de la poudre.</p>`
       : s.source === "off" && !s.complete ? `<p class="note">Valeurs incomplètes dans la base : vérifie avec le paquet.</p>` : ""}
     <div class="field"><label for="scName">Produit</label><input type="text" id="scName" value="${esc(s.name)}"></div>
