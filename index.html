@@ -51,15 +51,15 @@
       <div class="card" id="moveWeek"></div>
       <div class="card" id="renfoWeek"></div>
       <div class="card">
-        <div class="card-h"><h2>Mini-séances<button class="help-q" data-act="help" data-h="sess" aria-label="Explication">?</button></h2><span class="muted small">2 à 10 min, avec minuteur</span></div>
+        <div class="card-h"><h2>Mini-séances<button class="help-q" data-act="help" data-h="sess" aria-label="Explication">?</button></h2></div>
         <div class="chips" id="sessFilter">
           <button class="chip" data-f="all" aria-pressed="true">Toutes</button>
           <button class="chip" data-f="fav" aria-pressed="false">⭐ Favorites</button>
           <button class="chip" data-f="muscle" aria-pressed="false">Renfo</button>
           <button class="chip" data-f="cardio" aria-pressed="false">Cardio</button>
           <button class="chip" data-f="short" aria-pressed="false">≤ 3 min</button>
+          <span class="chip-sep" aria-hidden="true"></span><span id="sessEq" class="eqcs"></span>
         </div>
-        <div id="sessEq"></div>
         <div class="sessions" id="sessions"></div>
       </div>
       <div class="card" id="exLib"></div>
@@ -67,8 +67,7 @@
 
     <!-- PLATS -->
     <section class="panel" id="tab-plats" hidden>
-      <div class="pv-row"><div class="seg two" id="platsView"><button data-pv="base" aria-pressed="false"><svg class="pv-e ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.5c-2-1.5-6.5-1.2-7.3 3-.8 4.2 1.6 10 4.6 10 1.1 0 1.7-.6 2.7-.6s1.6.6 2.7.6c3 0 5.4-5.8 4.6-10-.8-4.2-5.3-4.5-7.3-3z"/><path d="M12 7.5c0-2.2 1-3.7 3-4.5"/></svg><b>Aliments</b></button><button data-pv="mine" aria-pressed="true"><svg class="pv-e ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v5a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5z"/><path d="M3 10h18M2 13h3M19 13h3M9 6.5c0-1 .8-1.5.8-2.5M14 6.5c0-1 .8-1.5.8-2.5"/></svg><b>Mes plats</b></button><button data-pv="rec" aria-pressed="false"><svg class="pv-e ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5c3-1.2 6-1 9 1V20c-3-2-6-2.2-9-1z"/><path d="M21 5.5c-3-1.2-6-1-9 1V20c3-2 6-2.2 9-1z"/></svg><b>Recettes</b></button><button data-pv="menu" aria-pressed="false"><svg class="pv-e ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><b>Menu</b></button></div><button class="pn-fab" data-pv="pantry" aria-pressed="false" aria-label="Mon garde-manger" title="Mon garde-manger"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M5 10h14M8.5 5.5v2M8.5 13v3.5"/></svg></button></div>
-      <div class="card" id="recCard" hidden></div>
+      <div class="pv-row"><div class="seg two" id="platsView"><button data-pv="base" aria-pressed="false"><svg class="pv-e ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.5c-2-1.5-6.5-1.2-7.3 3-.8 4.2 1.6 10 4.6 10 1.1 0 1.7-.6 2.7-.6s1.6.6 2.7.6c3 0 5.4-5.8 4.6-10-.8-4.2-5.3-4.5-7.3-3z"/><path d="M12 7.5c0-2.2 1-3.7 3-4.5"/></svg><b>Aliments</b></button><button data-pv="mine" aria-pressed="true"><svg class="pv-e ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v5a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5z"/><path d="M3 10h18M2 13h3M19 13h3M9 6.5c0-1 .8-1.5.8-2.5M14 6.5c0-1 .8-1.5.8-2.5"/></svg><b>Mes plats</b></button><button data-pv="menu" aria-pressed="false"><svg class="pv-e ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><b>Menu</b></button></div><button class="pn-fab" data-pv="pantry" aria-pressed="false" aria-label="Mon garde-manger" title="Mon garde-manger"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M5 10h14M8.5 5.5v2M8.5 13v3.5"/></svg></button></div>
       <div class="card" id="menuCard" hidden></div>
       <div class="card" id="pantryCard" hidden></div>
       <div class="card" id="baseCard" hidden>
@@ -104,8 +103,7 @@
     <section class="panel" id="tab-profil" hidden>
       <h3 class="psec">Mon corps</h3>
       <div class="card" id="weightCard"></div>
-      <div class="card">
-        <div class="card-h"><h2>Mes mesures</h2><span class="muted small">Toutes les 4–6 semaines</span></div>
+      <div class="card"><details class="fold" data-fold="meas"><summary><span><h2>Mes mesures<button class="help-q" data-act="help" data-h="meas" aria-label="Explication">?</button></h2><span class="muted small">Masse grasse, muscle, tour de taille</span></span><span class="chev" aria-hidden="true">▾</span></summary>
         <div class="form-grid">
           <div class="field"><label for="mDate">Date</label><input type="date" id="mDate"></div>
           <div class="field"><label for="mPoids">Poids (kg)</label><input type="number" id="mPoids" step="0.1" inputmode="decimal"></div>
@@ -113,9 +111,9 @@
           <div class="field"><label for="mMms">Muscle MMS (kg)</label><input type="number" id="mMms" step="0.1" inputmode="decimal"></div>
           <div class="field"><label for="mTaille">Tour de taille (cm)</label><input type="number" id="mTaille" step="0.5" inputmode="decimal"></div>
         </div>
-        <div><button class="btn primary sm" id="addMeasure">Ajouter la mesure</button></div>
+        <button class="btn primary wide" id="addMeasure">Ajouter la mesure</button>
         <div class="tablewrap" id="measures"></div>
-      </div>
+      </details></div>
       <div class="card" id="inbody"></div>
       <h3 class="psec">Mes objectifs</h3>
       <div class="card"><details class="fold" data-fold="needs"><summary><span><h2>Mes besoins quotidiens<button class="help-q" data-act="help" data-h="needs" aria-label="Explication">?</button></h2><span class="muted small" id="needsSum"></span></span><span class="chev" aria-hidden="true">▾</span></summary>

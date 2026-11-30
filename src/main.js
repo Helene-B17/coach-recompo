@@ -227,6 +227,7 @@ function renderHeader() {
   const t = TODAY();
   $("#dateLabel").textContent = S.date === t ? "Aujourd'hui" : S.date === addDays(t, -1) ? "Hier" : dateOf(S.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
   $("#nextDay").disabled = S.date >= t;
+  $(".datenav").hidden = S.tab === "semaine" || S.tab === "profil";
   $$("nav.tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === S.tab)));
   ["jour", "plats", "bouger", "semaine", "profil"].forEach(t2 => { $("#tab-" + t2).hidden = t2 !== S.tab; });
 }
@@ -326,6 +327,7 @@ const HELP = {
   ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Quand ton petit-déj, ton déjeuner et ton dîner sont notés, seuls de petits compléments (laitage, graines, whey neutre ou protéine de pois glissée dans une soupe, une compote, un lait…) sont proposés, pas un repas de plus ; ils s'ajoutent au repas du moment (le dîner le soir). Elles changent chaque jour, et 🔄 en propose d'autres.<br><br><b>✨ Idées de Claude</b> : Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (tu peux tout réafficher en bas). <b>＋ Mon idée</b> crée les tiennes.`,
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>. Un jour se coche dès que tu cumules <b>25 minutes de renfo</b> : mini-séances « renfo » (bouton <b>✓ Fait</b> ou minuteur), haltères, pilates, cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). Les mini-séances du jour s'additionnent ; un chiffre sous le jour montre où tu en es. La marche et le vélo comptent dans tes minutes mais pas ici.`,
   hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, bouger, fruits et légumes) sur les jours passés ; aujourd'hui compte dès que tu as noté un repas. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail.",
+  meas: "À noter toutes les 4 à 6 semaines, par exemple avec une balance impédancemètre ou un mètre ruban. Ton poids du jour se note plus haut, dans « Mon évolution ».",
   inbody: "Recopie ton dernier bilan InBody. Le poids et le métabolisme de base servent à calculer tes besoins.",
   imprec: `<p>1. Sur ton ordinateur, télécharge le <b>modèle</b> et donne-le à Claude (claude.ai) avec des liens de recettes : « ajoute ces recettes à ce fichier en suivant la consigne ».</p>
     <p>2. Tu peux relire et corriger le fichier dans n'importe quel éditeur de texte : chaque recette a ses infos, ses astuces et un tableau d'ingrédients (valeurs pour 100 g).</p>
@@ -411,6 +413,7 @@ function renderIdeas() {
   const list = gap > 5 ? pickIdeas(meal, gap, kLeft, extras) : [];
   card.innerHTML = head + (gap > 5 ? (extras ? "" : moments) + `<div class="ideas">${list.map(x => `<div class="idea">
       <button class="idea-add" data-act="idea" data-id="${esc(x.id)}" data-meal="${meal}" aria-label="Ajouter ${esc(x.n)} au ${esc(mealLabel(meal).toLowerCase())}"><span><b>${esc(x.n)}</b>${x.mine ? ` <span class="idea-mine">à moi</span>` : ""}</span><span class="muted small">${esc(x.q)}</span><span class="p num">+${fr(r1(x.p))} g protéines · ${r0(x.kcal)} kcal${x.fv ? ` · <span style="color:var(--ok)">${fr(r1(x.fv))} 🥦</span>` : ""}</span>${x.tip ? `<span class="muted small">${esc(x.tip)}</span>` : ""}</button>
+      <button class="frow-add idea-plus" data-act="idea" data-id="${esc(x.id)}" data-meal="${meal}" aria-label="Ajouter ${esc(x.n)} au ${esc(mealLabel(meal).toLowerCase())}">${PLUS_SVG}</button>
       <button class="idea-x" data-act="idea-hide" data-id="${esc(x.id)}" aria-label="Ne plus proposer ${esc(x.n)}">✕</button></div>`).join("") || `<p class="muted small">Plus d'idée pour ce moment : réaffiche celles que tu as retirées ou ajoute les tiennes.</p>`}</div>`
       : `<p class="muted small">Protéines atteintes aujourd'hui (${r0(t.p)} g). Bravo !</p>`)
     + `<div class="row idea-tools">${gap > 5 ? `<button class="btn sm" data-act="idea-spin">🔄 Autres</button>` : ""}<button class="btn sm soft" data-act="suggest" ${SUG.busy ? "disabled" : ""}>✨ Idées de Claude</button><button class="btn sm" data-act="idea-form">${IDX.form ? "Fermer" : "＋ Mon idée"}</button></div>`
@@ -562,7 +565,7 @@ function renderMealSheet() {
       <button class="btn ghost sm" data-act="ms-sel-off">Annuler</button></span></div>` : ""}
     <div class="ms-list">${es.length ? es.map(e => {
       const a = entryAmount(e), dsh = dishOfEntry(e), on = !!sel?.has(e.id);
-      const amt = a ? fmtSize(a.g0 * e.qty, a.ml) : `${fr(e.qty)} × ${e.portion}`;
+      const amt = a ? fmtSize(a.g0 * e.qty, a.ml) : xTxt(e.qty, e);
       return `<div class="ms-e2${dsh ? " is-dish" : ""}${on ? " sel" : ""}">
         <button class="ms-row" data-act="ms-tap" data-id="${e.id}" aria-label="${esc(e.name)}${sel ? (on ? ", sélectionné" : "") : " : changer la quantité"}">${sel ? `<span class="ms-ck" aria-hidden="true">${on ? SVG('<path d="m6 12.5 4 4 8-9"/>') : ""}</span>` : foodAva(dsh ? { dish: dsh } : kindOf(e, K))}
           <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}${dsh ? PLAT_TAG : ""}</b><span class="muted small num">${esc(amt)}</span>${macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty)}</span>
@@ -691,7 +694,7 @@ function renderMove() {
   const d = day(), tg = targets(d), s = SESSIONS[challengeIdx], goal = S.settings.moveGoal || 30;
   const mins = d.acts.reduce((a, x) => a + x.min, 0), pct = Math.min(1, mins / goal), C = 2 * Math.PI * 52;
   $("#moveToday").innerHTML = `
-    <h2>Bouger aujourd'hui</h2>
+    <h2>Bouger aujourd'hui${helpQ("sport")}</h2>
     <div class="mv-top">
       <div class="ring sm" role="img" aria-label="${mins} minutes sur ${goal}">
         <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--sunk)" stroke-width="11"/>
@@ -709,8 +712,8 @@ function renderMove() {
         <span class="mic" aria-hidden="true">${actIcon(a)}</span>
         <span class="mtx"><b>${esc(a.name)}</b>${a.detail ? `<span class="muted small">${esc(a.detail)}</span>` : ""}<span class="muted small num">${a.min} min · ${a.kcal} kcal${isRenfo(a) ? ` · <span class="tag muscle">renfo</span>` : ""}</span></span>
         <span class="chev" aria-hidden="true">›</span></div>`).join("")}</div>`
-      : `<p class="muted small">Rien de noté pour l'instant. Une marche, un cours d'aquatonic, une mini-séance : tout compte.</p>`}
-    <p class="muted small">${tg.sport ? `Ces calories s'ajoutent à ton objectif du jour (${S.settings.actShare} % comptés) : +${tg.bonus.kcal} kcal sur l'Assiette.` : "Ton sport n'augmente pas ton objectif du jour (réglage dans Profil)."}</p>`;
+      : ""}
+    ${tg.sport && tg.bonus.kcal > 0 ? `<span class="pill ok mv-bonus num">+${tg.bonus.kcal} kcal sur l'Assiette</span>` : ""}`;
 
   $("#challenge").innerHTML = `
     <div class="ch-h"><span class="label">Défi du moment · ${Math.max(1, Math.round(sessSec(s) / 60))} min</span>${favStar(s.id)}</div>
@@ -737,14 +740,13 @@ function renderMove() {
   const f = S.sessFilter, fq = S.sessEq || "";
   const byType = x => f === "all" || (f === "short" ? sessSec(x) <= 180 : f === "fav" ? isSessFav(x.id) : x.type === f);
   const eqRow = ["corps", "assise", ...GEAR].map(e => [e, SESSIONS.filter(x => byType(x) && sessHasEq(x, e)).length]).filter(([e, n]) => n || e === fq);
-  $("#sessEq").innerHTML = eqTiles("sess-eq", fq || "all", [["all", SESSIONS.filter(byType).length], ...eqRow]); eqScroll("#sessEq");
+  $("#sessEq").innerHTML = eqRow.map(([e]) => `<button class="chip eqc" data-act="sess-eq" data-eq="${e}" aria-pressed="${fq === e}">${eqIco(e)}${esc(EQ_SHORT[e])}</button>`).join("");
   const shown = SESSIONS.filter(x => byType(x) && sessHasEq(x, fq)).sort((a, b) => isSessFav(b.id) - isSessFav(a.id));
-  $("#sessions").innerHTML = (shown.length ? "" : `<p class="muted small">${f === "fav" ? "Pas encore de favori : touche ⭐ sur une mini-séance ou sur le défi du moment." : "Aucune séance."}</p>`) + shown.map(x => `<div class="sess" data-act="sess-open" data-id="${x.id}" role="button" tabindex="0">
-      <div class="meta"><span class="tag ${x.type}">${x.type === "muscle" ? "renfo" : "cardio"}</span><span class="tag num">${Math.max(1, Math.round(sessSec(x) / 60))} min</span>${sessGear(x) ? `<span class="sess-eq">${sessEqs(x).filter(e => GEAR.includes(e)).map(e => `<span title="${esc(EQ_SHORT[e])}" aria-label="${esc(EQ_SHORT[e])}">${eqIco(e)}</span>`).join("")}</span>` : ""}${favStar(x.id)}</div>
-      <h3>${esc(x.name)}</h3><span class="small">${esc(x.target)}</span><span class="muted small">${esc(x.when)}</span>
-      <span class="muted small">${esc(exNames(x).join(" · "))}</span>
-      <div class="actions"><button class="btn primary sm" data-act="start" data-id="${x.id}">▶ Lancer</button>${doneBtn(x.id, "sm")}</div>
-    </div>`).join("");
+  $("#sessions").innerHTML = (shown.length ? "" : `<p class="muted small">${f === "fav" ? "Pas encore de favori : touche ⭐ sur une mini-séance ou sur le défi du moment." : "Aucune séance."}</p>`) + shown.map(x => `<div class="srow">
+      <button class="srow-m" data-act="sess-open" data-id="${x.id}"><span class="srow-i ${x.type}" aria-hidden="true">${x.type === "muscle" ? "💪" : "❤️"}</span>
+        <span class="srow-t"><b>${esc(x.name)}</b><span class="muted small"><span class="num">${Math.max(1, Math.round(sessSec(x) / 60))} min</span> · ${esc(x.target)}${sessGear(x) ? ` <span class="sess-eq">${sessEqs(x).filter(e => GEAR.includes(e)).map(e => `<span title="${esc(EQ_SHORT[e])}" aria-label="${esc(EQ_SHORT[e])}">${eqIco(e)}</span>`).join("")}</span>` : ""}</span></span>
+        ${isSessFav(x.id) ? `<span class="srow-f" aria-label="Favorite">⭐</span>` : ""}${sessDone(x.id) ? `<span class="srow-ok" aria-label="Fait aujourd'hui">✓</span>` : ""}</button>
+      <button class="frow-add srow-go" data-act="start" data-id="${x.id}" aria-label="Lancer ${esc(x.name)}">${SVG('<path d="M8 5.5v13l10.5-6.5z"/>', "ico pl")}</button></div>`).join("");
   $$("#sessFilter .chip").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.f === f)));
   renderExLib();
 }
@@ -1157,12 +1159,12 @@ function renderWeightCard() {
   const good = WC.k === "mms" ? d > 0 : d < 0;
   const todayW = S.measures["m" + TODAY().replace(/-/g, "")]?.poids;
   card.innerHTML = `<div class="card-h"><h2>Mon évolution</h2></div>
-    <div class="weigh"><span>⚖️ <b>Mon poids aujourd'hui</b></span><span class="weigh-in"><input type="number" id="qW" step="0.1" min="20" max="300" inputmode="decimal" value="${todayW ? esc(todayW) : ""}" placeholder="${esc(fr(S.settings.weight || 60))}" aria-label="Poids du jour en kg"><span>kg</span><button class="btn primary sm" data-act="q-weigh">${todayW ? "Modifier" : "Noter"}</button></span></div>
-    <div class="chips" role="group" aria-label="Mesure">${Object.entries(WK).map(([k, [l]]) => `<button class="chip sm" data-act="wc" data-k="${k}" aria-pressed="${k === WC.k}">${l}</button>`).join("")}</div>
+    <div class="weigh"><span>⚖️ <b>Mon poids aujourd'hui</b></span><span class="weigh-in"><input type="number" id="qW" step="0.1" min="20" max="300" inputmode="decimal" value="${todayW ? esc(todayW) : ""}" placeholder="${esc(fr(S.settings.weight || 60))}" aria-label="Poids du jour en kg"><span>kg</span><button class="btn primary" data-act="q-weigh">${todayW ? "Modifier" : "Noter"}</button></span></div>
+    ${all.length ? `<div class="chips" role="group" aria-label="Mesure">${Object.entries(WK).map(([k, [l]]) => `<button class="chip sm" data-act="wc" data-k="${k}" aria-pressed="${k === WC.k}">${l}</button>`).join("")}</div>` : ""}
     ${pts.length ? `${pts.length > 1 ? `<div class="wc-d"><b class="num ${Math.abs(d) < 0.05 ? "" : good ? "good" : "bad"}">${d > 0 ? "+" : d < 0 ? "−" : ""}${fr(Math.abs(d))} ${unit}</b><span class="muted small">depuis le ${esc(fmtDate(first.date))}</span></div>` : ""}
       <div class="chart wc">${lineChart(pts, unit, color)}</div>
-      ${pts.length < 2 ? `<p class="muted small">Ajoute une nouvelle mesure ci-dessous pour voir ta courbe.</p>` : ""}`
-    : `<p class="muted small">Pas encore de ${lab.toLowerCase()} noté. Ajoute une mesure ci-dessous.</p>`}`;
+`
+    : all.length ? `<p class="muted small">Pas encore de ${lab.toLowerCase()} noté.</p>` : ""}`;
 }
 
 
@@ -1353,9 +1355,10 @@ function renderProfile() {
   const ib = S.settings.inbody, tg = targets(day());
   const card = $("#inbody");
   if (!ib || editingInbody) {
-    card.innerHTML = `<div class="card-h"><h2>Mon bilan corporel${helpQ("inbody")}</h2>${ib ? `<button class="btn ghost sm" data-act="ib-cancel">Annuler</button>` : ""}</div>
-      <div class="form-grid">${IB_FIELDS.map(([k, lab, type]) => `<div class="field"><label for="ib_${k}">${lab}</label><input type="${type || "number"}" id="ib_${k}" ${type ? "" : 'step="0.1" inputmode="decimal"'} value="${esc(ib?.[k] ?? "")}"></div>`).join("")}</div>
-      <div><button class="btn primary sm" data-act="ib-save">Enregistrer le bilan</button></div>`;
+    const form = `<div class="form-grid">${IB_FIELDS.map(([k, lab, type]) => `<div class="field"><label for="ib_${k}">${lab}</label><input type="${type || "number"}" id="ib_${k}" ${type ? "" : 'step="0.1" inputmode="decimal"'} value="${esc(ib?.[k] ?? "")}"></div>`).join("")}</div>
+      <button class="btn primary wide" data-act="ib-save">Enregistrer le bilan</button>`;
+    card.innerHTML = ib ? `<div class="card-h"><h2>Mon bilan corporel${helpQ("inbody")}</h2><button class="btn ghost sm" data-act="ib-cancel">Annuler</button></div>${form}`
+      : `<details class="fold" data-fold="ibform" ${FOLD.ibform ? "open" : ""}><summary><span><h2>Mon bilan corporel${helpQ("inbody")}</h2><span class="muted small">Bilan InBody ou équivalent</span></span><span class="chev" aria-hidden="true">▾</span></summary>${form}</details>`;
   } else {
     const stat = (lab, val, st, cls) => `<div class="stat"><span class="label">${lab}</span><b class="num">${val}</b>${st ? `<span class="st ${cls}">${st}</span>` : ""}</div>`;
     card.innerHTML = `<details class="fold" ${FOLD.start ? "open" : ""} data-fold="start"><summary><span><h2>Ton point de départ${helpQ("start")}</h2><span class="muted small">Bilan du ${esc(ib.date ? fmtDate(ib.date) : "–")}${ib.score ? ` · score ${esc(ib.score)}/100` : ""}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
@@ -1402,12 +1405,12 @@ function renderWaterSettings() {
   const s = S.settings, ml = s.waterMl || 250;
   $("#wOpts").hidden = $("#wMlChips").hidden = s.waterShow === false;
   $$("#wMlChips .chip").forEach(c => c.setAttribute("aria-pressed", String(num(c.dataset.ml) === ml)));
-  $("#wSum").textContent = s.waterShow === false ? "Masqué sur l'Assiette." : `${s.waterGoal} verres de ${ml} ml = ${String(r1(s.waterGoal * ml / 1000)).replace(".", ",")} L par jour.`;
+  $("#wSum").textContent = s.waterShow === false ? "Masqué sur l'Assiette." : "";
 }
 function renderFvSettings() {
   const s = S.settings;
   $("#fvShow").checked = s.fvShow !== false; $("#fvGoal").value = s.fvGoal || 5; $("#fvOpts").hidden = s.fvShow === false;
-  $("#fvSum").textContent = s.fvShow === false ? "Masqué sur l'Assiette." : `${s.fvGoal || 5} portions de 80 à 100 g par jour, graines comprises.`;
+  $("#fvSum").textContent = s.fvShow === false ? "Masqué sur l'Assiette." : "";
 }
 function saveFv() {
   const s = S.settings; s.fvShow = $("#fvShow").checked; s.fvGoal = Math.min(15, Math.max(1, r0(num($("#fvGoal").value, s.fvGoal))));
@@ -1521,9 +1524,10 @@ const okUrl = u => /^https:\/\/[^\s]+\.[^\s]+/.test(u);
 function renderRecipes() {
   const mine = S.settings.recSites || [];
   const site = (n, u, d, i) => `<div class="rsite"><a href="${esc(u)}" target="_blank" rel="noopener"><b>${esc(n)}</b><span class="muted small">${esc(d || hostOf(u))}</span></a>${i != null ? `<button class="ing-x" data-act="rec-site-del" data-i="${i}" aria-label="Retirer ${esc(n)}">✕</button>` : `<span class="chev" aria-hidden="true">↗</span>`}</div>`;
-  $("#recCard").innerHTML = `<div class="card-h"><h2>${ic("book")}Recettes${helpQ("rec")}</h2></div>
-    <div class="row"><input type="text" id="recUrl" placeholder="Coller le lien d'une recette" value="${esc(REC.url)}" autocomplete="off" inputmode="url" style="flex:1 1 180px"><button class="btn primary sm" data-act="rec-import">Importer</button></div>
-    ${S.settings.apiKey ? "" : `<p class="note">Ajoute ta clé API OpenRouter dans Profil pour importer des recettes.</p>`}
+  const el = $("#recBody"); if (!el) return;
+  el.innerHTML = `${S.settings.apiKey ? "" : `<button class="pastille" data-act="goto-profil-key">🔑 Ajoute ta clé Claude dans Profil <span aria-hidden="true">›</span></button>`}
+    <div class="row"><input type="text" id="recUrl" placeholder="Coller le lien d'une recette" value="${esc(REC.url)}" autocomplete="off" inputmode="url" style="flex:1 1 180px" ${S.settings.apiKey ? "" : "disabled"}><button class="btn primary" data-act="rec-import" ${S.settings.apiKey ? "" : "disabled"}>Importer</button>${helpQ("rec")}</div>
+    <span class="label">Trouver une recette</span>
     <div class="rsites">${RECIPE_SITES.map(([n, u, d]) => site(n, u, d)).join("")}${mine.map((x, i) => site(x.n, x.u, "", i)).join("")}</div>
     ${REC.addOpen ? `<div class="unit-new"><input type="text" id="rsN" placeholder="Nom du site" aria-label="Nom du site"><input type="text" id="rsU" placeholder="https://…" aria-label="Adresse du site" inputmode="url">
       <button class="btn primary sm" data-act="rec-site-ok">OK</button><button class="btn ghost sm" data-act="rec-site-add">Annuler</button></div>`
@@ -1576,7 +1580,7 @@ function sharedRecipe() {
   const found = [sp.get("url"), sp.get("text"), sp.get("title")].map(x => String(x || "").match(/https:\/\/[^\s]+/)?.[0]).find(Boolean);
   history.replaceState(null, "", location.pathname);
   if (!found) return;
-  S.tab = "plats"; BS.view = "rec"; REC.url = found; renderAll();
+  S.tab = "plats"; BS.view = "mine"; REC.url = found; renderAll();
   importRecipe(found);
 }
 
@@ -1695,7 +1699,7 @@ const shopText = () => { const { list } = shopList(), done = S.settings.shopDone
   return "🛒 Courses\n" + shopExtra().filter(x => !x.done).map(x => `- ${x.n}\n`).join("") + pantry().filter(x => x.low).map(x => `- ${x.n} (à racheter)\n`).join("") + list.filter(v => !done[v.key]).sort((a, b) => a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name)).map(v => `- ${v.name} : ${qtyTxt(v).replace(/&amp;/g, "&")}${pantryHas(v.name) ? " (déjà au garde-manger ?)" : ""}`).join("\n"); };
 /* ---------- pantry (Plats → Aliments): what is already at home, by place ---------- */
 const PN_TAGS = [["frigo", "🧊", "Frigo"], ["congel", "❄️", "Congélateur"], ["fl", "🧺", "Fruits et légumes"], ["placard", "🌾", "Placard"], ["conserve", "🥫", "Conserves et bocaux"], ["epices", "🧂", "Épices et condiments"], ["sucre", "🍯", "Petit-déj et sucré"], ["autre", "📦", "Autre"]];
-const PN = { tag: "auto", ai: false, text: "", files: [], busy: false, msg: "" };
+const PN = { q: "" };
 const pantry = () => S.settings.pantry || [];
 const low = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe");
 const PN_GUESS = [
@@ -1736,17 +1740,9 @@ function renderPantry() {
   const list = pantry(), lows = list.filter(x => x.low).length;
   el.innerHTML = `<div class="card-h"><h2>${ic("fridge")}Mon garde-manger${helpQ("pantry")}</h2>${list.length ? `<span class="muted small num">${list.length} produit${list.length > 1 ? "s" : ""}</span>` : ""}</div>
     <div class="pl-act"><button class="btn primary pl-main" data-act="pn-pick"><span aria-hidden="true">＋</span> Ajouter</button><button class="btn pl-side" data-act="cook-open">🍳 Que cuisiner ?</button></div>
-    <details class="ai-edit" id="pnAiBox" ${PN.ai ? "open" : ""}><summary><span class="ai-h">📝 Remplir avec Claude${helpQ("pnai")}</span></summary>
-      <textarea id="pnText" placeholder="Ex. Frigo : 6 œufs, skyr, tofu fumé, épinards. Placard : lentilles corail, riz, flocons d'avoine.">${esc(PN.text)}</textarea>
-      <div class="row"><label class="btn sm" for="pnPhoto">📷 Photo</label><input type="file" id="pnPhoto" accept="image/*" multiple hidden><span class="note" style="flex:1 1 80px">${PN.files.length ? `${PN.files.length} photo${PN.files.length > 1 ? "s" : ""}` : ""}</span>
-        <button class="btn primary sm" data-act="pn-ai" ${PN.busy ? "disabled" : ""}>${PN.busy ? `<span class="spin" aria-hidden="true"></span> Claude regarde…` : "Créer la liste"}</button></div>
-      ${PN.msg ? `<p class="note" role="status">${esc(PN.msg)}</p>` : ""}</details>
     ${lows ? `<button class="pn-buy" data-act="shop-open">🛒 ${lows} produit${lows > 1 ? "s" : ""} à racheter : voir la liste de courses</button>` : ""}
     ${list.length > 6 ? `<input type="search" id="pnSearch" placeholder="Chercher dans mon garde-manger…" autocomplete="off" value="${esc(PN.q || "")}">` : ""}
     <div id="pnItems"></div>`;
-  $("#pnAiBox").ontoggle = e => { PN.ai = e.target.open; };
-  $("#pnText").oninput = e => { PN.text = e.target.value; };
-  $("#pnPhoto").onchange = e => { PN.files = [...e.target.files].slice(0, 4); renderPantry(); };
   const s = $("#pnSearch"); if (s) s.oninput = e => { PN.q = e.target.value; renderPantryItems(); };
   renderPantryItems();
 }
@@ -1763,52 +1759,24 @@ function renderPantryItems() {
     : `<p class="muted small">Note ce que tu as déjà chez toi, comme les ingrédients d'un plat. Il est rangé par endroit (frigo, placard, épices…). Dans la liste de courses du Menu, ces produits sont surlignés en vert, et « Que cuisiner ? » te dit quels plats tu peux faire.</p>`;
 }
 // add to the pantry the same way as an ingredient to a dish: search the foods, tap to add
-const PNP = { q: "", cat: "mine" };
 function pnIngNames() {
   const seen = new Set(), out = [];
   for (const f of Object.values(S.foods)) for (const it of f.ings || []) { const k = norm(it.name); if (!seen.has(k)) { seen.add(k); out.push({ id: "ing:" + it.name, name: it.name, cat: "mine" }); } }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
-function openPnPick() {
-  PNP.q = ""; PNP.cat = pnIngNames().length ? "mine" : "all";
-  openModal(sheet("Ajouter au garde-manger", `<div id="pnPickList" class="est"></div>`,
-    `<div class="row"><label class="asearch" style="flex:1 1 180px">${SVG(MODE_SVG("search"))}<input type="search" id="pnPickSearch" placeholder="Œufs, lentilles, cumin…" autocomplete="off" aria-label="Chercher"></label><button class="btn soft scan-b" data-act="scan" data-meal="pn" aria-label="Scanner un code-barres">${SVG(MODE_SVG("scan"))}</button></div><div class="cats" id="pnPickCats"></div>`).replace('class="sheet"', 'class="sheet tall"'));
-  $("#pnPickSearch").addEventListener("input", e => { PNP.q = e.target.value; renderPnPick(); });
-  renderPnPick();
+const pnIn = n => pantry().find(x => norm(x.n) === norm(n));
+function pnRow(f, K) {
+  const has = pnIn(f.name), t = PN_TAGS.find(x => x[0] === pnGuess(f.name));
+  const c = K.cat.get(lc(f.name)) || (CAT_ICON[f.cat] ? f.cat : "");
+  return `<div class="frow${has ? " pn-has" : ""}"><button class="frow-m" data-act="pnp-add" data-n="${esc(f.name)}">${c || nameIcon(f.name) ? foodAva({ cat: c, name: f.name }) : `<span class="fava" aria-hidden="true">${f.cat === "off" ? "🏷️" : t[1]}</span>`}
+    <span class="frow-t"><span class="nm">${esc(f.name)}</span><span class="mac">${has ? `✓ ×${pnQ(has)} dans ton garde-manger` : `${t[1]} ${esc(t[2])}`}</span></span><span></span></button>
+    <button class="frow-add${has ? " done" : ""}" data-act="pnp-add" data-n="${esc(f.name)}" aria-label="Ajouter ${esc(f.name)}">${has ? `<b class="num">×${pnQ(has) + 1}</b>` : PLUS_SVG}</button></div>`;
 }
-function renderPnPick() {
-  const mine = pnIngNames(), cats = [...(mine.length ? [["mine", "Dans mes plats"]] : []), ["all", "Tout"], ...BASE_CATS.filter(([c]) => c !== "plat")];
-  $("#pnPickCats").innerHTML = cats.map(([c, l]) => `<button class="chip" data-act="pnp-cat" data-cat="${c}" aria-pressed="${!PNP.q && PNP.cat === c}">${l}</button>`).join("");
-  const q = norm(PNP.q.trim()), seen = new Set();
-  const base = baseFoods().filter(f => f.cat !== "plat"), src = q ? [...mine, ...base] : PNP.cat === "mine" ? mine : base.filter(f => PNP.cat === "all" || f.cat === PNP.cat);
-  const list = src.filter(f => { const n = norm(f.name); if ((q && !n.includes(q)) || seen.has(n)) return false; seen.add(n); return true; }).sort((a, b) => a.name.localeCompare(b.name));
-  const inP = n => pantry().find(x => norm(x.n) === norm(n)), K = kindMaps();
-  $("#pnPickList").innerHTML = (list.length ? list.slice(0, 150).map(f => { const has = inP(f.name), t = PN_TAGS.find(x => x[0] === pnGuess(f.name));
-      return `<div class="frow${has ? " pn-has" : ""}"><button class="frow-m" data-act="pnp-add" data-n="${esc(f.name)}">${foodAva(CAT_ICON[f.cat] ? { cat: f.cat } : kindOf({ name: f.name }, K))}
-      <span class="frow-t"><span class="nm">${esc(f.name)}</span><span class="mac">${has ? `✓ ×${pnQ(has)} dans ton garde-manger` : `${t[1]} ${esc(t[2])}`}</span></span><span></span></button>
-      <button class="frow-add${has ? " done" : ""}" data-act="pnp-add" data-n="${esc(f.name)}" aria-label="Ajouter ${esc(f.name)}">${has ? `<b class="num">×${pnQ(has) + 1}</b>` : PLUS_SVG}</button></div>`; }).join("")
-    : `<p class="muted small">Rien trouvé pour « ${esc(PNP.q.trim())} ».</p>`)
-    + (PNP.q.trim() && !inP(PNP.q.trim()) ? `<button class="ing-add" data-act="pnp-add" data-n="${esc(PNP.q.trim())}">＋ Ajouter « ${esc(PNP.q.trim())} »</button>` : "");
-}
-function pnAddTyped() {
-  const inp = $("#pnName"), names = inp.value.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
-  if (!names.length) { inp.focus(); return; }
-  const n = pnPut(names, PN.tag);
-  renderPantry(); $("#pnName").focus();
-  toast(n ? `${n} produit${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""} au garde-manger` : "Déjà dans ton garde-manger");
-}
-async function pnAi() {
-  if (PN.busy) return;
-  if (!PN.text.trim() && !PN.files.length) { PN.msg = "Écris ce que tu as, ou ajoute une photo."; return renderPantry(); }
-  PN.busy = true; PN.msg = ""; renderPantry();
-  try {
-    const r = await (await AI()).fillPantry(S.settings.apiKey, { text: PN.text.trim(), files: PN.files, tags: PN_TAGS });
-    const list = [...pantry()], have = new Set(list.map(x => norm(x.n))); let n = 0;
-    for (const it of r.items || []) { const nm = String(it.name || "").trim().slice(0, 60); if (!nm || have.has(norm(nm))) continue; have.add(norm(nm)); list.push({ id: uid(), n: nm, t: it.tag }); n++; }
-    S.settings.pantry = list; save();
-    PN.msg = `${n} produit${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""}.${r.comment ? " " + r.comment : ""}`; PN.text = ""; PN.files = [];
-  } catch (e) { PN.msg = (await aiMessage(e)) || ""; }
-  PN.busy = false; renderPantry();
+function pnAddOne(n, q = 1) {
+  const ex = pnIn(n);
+  if (ex) { ex.q = pnQ(ex) + q; delete ex.low; save(); toast(`${ex.n} : ×${ex.q} dans ton garde-manger`); }
+  else if (pnPut([n], "auto", q)) toast(`${n} : ajouté au garde-manger`);
+  renderPantry(); bumpAdd();
 }
 function openPnItem(id) {
   const x = pantry().find(y => y.id === id); if (!x) return;
@@ -1901,8 +1869,7 @@ const BS = { view: "mine", q: "", cat: "all", showHidden: false };
 const BASE_CATS = CATS.filter(([c]) => c !== "recent" && c !== "mes");
 function renderBase() {
   $$(".pv-row [data-pv]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pv === BS.view)));
-  $("#baseCard").hidden = BS.view !== "base"; $("#mineCard").hidden = BS.view !== "mine"; $("#recCard").hidden = BS.view !== "rec"; $("#menuCard").hidden = BS.view !== "menu";
-  if (BS.view === "rec") renderRecipes();
+  $("#baseCard").hidden = BS.view !== "base"; $("#mineCard").hidden = BS.view !== "mine"; $("#menuCard").hidden = BS.view !== "menu";
   if (BS.view === "menu") renderMenu();
   renderPantry();
   $("#baseCat").innerHTML = [["all", "Toutes"], ["fav", "⭐ Favoris"], ...BASE_CATS].map(([c, l]) => `<button class="chip" data-bc="${c}" aria-pressed="${BS.cat === c}">${l}</button>`).join("");
@@ -1910,7 +1877,7 @@ function renderBase() {
   let list = all.filter(f => !f.hidden && (BS.cat === "all" || (BS.cat === "fav" ? isFavF(f.name) : f.cat === BS.cat)) && (!q || norm(f.name).includes(q)));
   list.sort((a, b) => a.name.localeCompare(b.name));
   const hidden = all.filter(f => f.hidden);
-  const row = f => `<div class="drow brow" data-act="base-edit" data-id="${esc(f.id)}" role="button" tabindex="0">${foodAva({ cat: f.cat })}
+  const row = f => `<div class="drow brow" data-act="base-edit" data-id="${esc(f.id)}" role="button" tabindex="0">${foodAva({ cat: f.cat, name: f.name })}
       <span class="dtx"><b>${esc(f.name)}${f.custom ? ` <span class="tag">ajouté</span>` : f.edited ? ` <span class="tag">modifié</span>` : ""}</b><span class="muted small">${esc(f.portion)} · ${esc((CATS.find(c => c[0] === f.cat) || ["", ""])[1])}</span>
         <span class="small num"><b>${r0(f.kcal)} kcal</b> · <span style="color:var(--prot);font-weight:700">${r1(f.p)} g protéines</span></span></span>
       ${foodStar(f.name)}</div>`;
@@ -1993,14 +1960,36 @@ function kindMaps() {
 }
 function kindOf(f, K = kindMaps()) {
   const id = String(f.id || "");
-  if (id.startsWith("off:")) return { off: true };
+  if (id.startsWith("off:")) return { off: true, name: f.name };
   const d = id.startsWith("mes:") ? S.foods[id.slice(4)] : K.dish.get(lc(f.name));
   if (d && !(d.ean && !d.ings?.length)) return { dish: d };
-  return { cat: K.cat.get(lc(f.name)) || (CAT_ICON[f.cat] ? f.cat : "") };
+  return { cat: K.cat.get(lc(f.name)) || (CAT_ICON[f.cat] ? f.cat : ""), name: f.name };
+}
+// an emoji from the food's name (saumon 🐟, œuf 🥚, ananas 🍍…), before falling back on its category
+const NAME_ICON = [
+  [/\b(whey|proteine en poudre|isolat)\b/, "💪"], [/\b(saumon|thon|maquereaux?|sardines?|poissons?|cabillaud|truite|colin|merlu)\b/, "🐟"], [/\b(crevettes?|gambas)\b/, "🦐"],
+  [/\b(oeufs?|omelette)\b/, "🥚"], [/\b(tofu|tempeh|seitan|soja)\b/, "🫛"], [/\b(poulet|dinde|jambon|boeuf|steak|viande|porc|saucisses?|knacki|lardons?)\b/, "🍗"],
+  [/\b(fromages?|emmental|comte|feta|mozzarella|parmesan|chevre|ricotta|cheddar|camembert|raclette)\b/, "🧀"], [/\b(yaourts?|skyr|fromage blanc|faisselle|petits? suisses?|cottage|kefir)\b/, "🥛"], [/\b(lait|creme)\b/, "🥛"], [/\b(beurre de cacahuetes?|puree d'amandes?)\b/, "🥜"], [/\bbeurre\b/, "🧈"],
+  [/\b(lentilles?|pois chiches?|haricots?|flageolets?|feves?|houmous|pois casses)\b/, "🫘"], [/\b(riz|risotto)\b/, "🍚"], [/\b(pates?|spaghetti|tagliatelles?|penne|fusilli|nouilles?|lasagnes?|ravioli)\b/, "🍝"],
+  [/\b(croissant|viennoiseries?|pain au chocolat)\b/, "🥐"], [/\b(pain|baguette|tartines?|brioche|biscottes?|wrap|tortilla)\b/, "🍞"], [/\b(flocons|avoine|muesli|granola|cereales|porridge)\b/, "🥣"], [/\b(pizza)\b/, "🍕"],
+  [/\b(patates? douces?)\b/, "🍠"], [/\b(pommes? de terre|patates?|frites|puree)\b/, "🥔"], [/\b(quinoa|boulgour|semoule|couscous|sarrasin|polenta)\b/, "🌾"],
+  [/\bananas\b/, "🍍"], [/\bbananes?\b/, "🍌"], [/\b(pommes?|compote)\b/, "🍎"], [/\bpoires?\b/, "🍐"], [/\b(oranges?|clementines?|mandarines?|agrumes?)\b/, "🍊"], [/\bcitrons?\b/, "🍋"],
+  [/\b(fraises?|framboises?|myrtilles?|fruits rouges|cerises?)\b/, "🍓"], [/\b(raisins?)\b/, "🍇"], [/\b(kiwis?)\b/, "🥝"], [/\b(mangues?)\b/, "🥭"], [/\b(peches?|abricots?|nectarines?|prunes?|dattes?|figues?|pruneaux?)\b/, "🍑"],
+  [/\b(avocats?)\b/, "🥑"], [/\b(tomates?)\b/, "🍅"], [/\b(carottes?)\b/, "🥕"], [/\b(brocolis?|chou|choux|epinards?|haricots verts|courgettes?|poireaux?|salade|laitue|roquette|concombres?|legumes?|ratatouille|soupe|veloute)\b/, "🥦"],
+  [/\b(champignons?)\b/, "🍄"], [/\b(poivrons?)\b/, "🫑"], [/\b(aubergines?)\b/, "🍆"], [/\b(mais)\b/, "🌽"], [/\b(oignons?|ail|echalotes?)\b/, "🧅"],
+  [/\b(amandes?|noix|noisettes?|cajou|cacahuetes?|pistaches?|graines?|beurre de cacahuete|puree d'amande)\b/, "🥜"], [/\b(huile|olives?)\b/, "🫒"],
+  [/\b(chocolat|cacao|nutella|pate a tartiner)\b/, "🍫"], [/\b(biscuits?|cookies?|gateaux?|madeleines?|barres?)\b/, "🍪"], [/\b(miel|confiture|sirop|sucre)\b/, "🍯"], [/\b(glaces?)\b/, "🍨"],
+  [/\b(cafe|expresso|cappuccino)\b/, "☕"], [/\b(the|tisane|infusion)\b/, "🍵"], [/\b(jus|smoothie)\b/, "🧃"], [/\b(vin|biere|cidre)\b/, "🍷"], [/\b(eau|soda|coca|limonade)\b/, "🥤"],
+  [/\b(epices?|sel|poivre|curry|cumin|paprika|curcuma|herbes|sauce|moutarde|vinaigre|ketchup|mayonnaise|pesto|bouillon)\b/, "🧂"],
+];
+const NICO = new Map();
+function nameIcon(name) {
+  const n = low(name); if (NICO.has(n)) return NICO.get(n);
+  const hit = NAME_ICON.find(([re]) => re.test(n.replace(/[’']/g, "'")))?.[1] || ""; NICO.set(n, hit); return hit;
 }
 function foodAva(k) {
   if (k.dish) { const p = ph(k.dish.photo); return `<span class="fava dish" aria-hidden="true">${p ? `<img src="${esc(p)}" alt="">` : ic("pot")}</span>`; }
-  return `<span class="fava" aria-hidden="true">${k.off ? "🏷️" : CAT_ICON[k.cat] || "🍽️"}</span>`;
+  return `<span class="fava" aria-hidden="true">${(k.name && nameIcon(k.name)) || (k.off ? "🏷️" : CAT_ICON[k.cat] || "🍽️")}</span>`;
 }
 const PLAT_TAG = `<span class="ftag">Plat</span>`;
 
@@ -2011,7 +2000,24 @@ const QX = {};
 const qShown = Q => Q.amt / (Q.u?.g || 1);
 const qCount = Q => Q.x || !["g", "ml"].includes(Q.u?.k);
 const qVals = Q => ({ kcal: Q.per.kcal * Q.amt, p: Q.per.p * Q.amt, g: Q.per.g * Q.amt, l: Q.per.l * Q.amt, fv: (Q.per.fv || 0) * Q.amt });
-const qWord = Q => Q.x ? "× " + Q.u.n : qCount(Q) ? (qShown(Q) > 1 ? plural(Q.u.n) : Q.u.n) : Q.u.k;
+const plural1 = w => { const i = w.indexOf(" "); return i < 0 ? plural(w) : plural(w.slice(0, i)) + w.slice(i); };
+// a portion with no weight: "2 fruits" is counted fruit by fruit ("2 kiwis"), anything else by the portion ("× 1 bol")
+function xUnit(f) {
+  const p = String(f.portion || "portion").trim(), m = p.match(/^(\d+(?:[.,]\d+)?|½)\s+([^\d(]+?)\s*(\(.*\))?$/);
+  const n = m ? (m[1] === "½" ? 0.5 : num(m[1].replace(",", "."))) : 0;
+  if (!(n > 0)) return { k: "x", n: p.replace(/^1\s+/, ""), g: 1 };
+  let w = m[2].trim(); const i = w.indexOf(" "), first = i < 0 ? w : w.slice(0, i);
+  w = (n > 1 ? first.replace(/(eau)x$/, "$1").replace(/s$/, "") : first) + (i < 0 ? "" : w.slice(i));
+  const nm = lc(String(f.name || "")).trim();
+  if (/^(fruits?|l[ée]gumes?|pi[èe]ces?|unit[ée]s?|morceaux?)$/i.test(w) && nm && nm.split(/\s+/).length <= 2) w = nm.replace(/(eau)x$/, "$1").replace(/s(\s|$)/, "$1");
+  return { k: "x", n: w, g: 1 / n, cnt: true };
+}
+// "0,5 × 2 fruits" said the way you'd say it: "1 kiwi"
+function xTxt(qty, f) {
+  const u = xUnit(f); if (!u.cnt) return `${fr(qty)} × ${f.portion}`;
+  const n = r1(qty / u.g); return `${fr(n)} ${n > 1 ? plural1(u.n) : u.n}`;
+}
+const qWord = Q => Q.x ? (Q.u.cnt ? (qShown(Q) > 1 ? plural1(Q.u.n) : Q.u.n) : "× " + Q.u.n) : qCount(Q) ? (qShown(Q) > 1 ? plural(Q.u.n) : Q.u.n) : Q.u.k;
 const qUnitLabel = (Q, u) => u.k === "g" || u.k === "ml" ? u.k : `${u.n} · ${fmtSize(u.g, Q.ml)}`;
 function qTot(Q) {
   const v = qVals(Q), m = (l, x, c) => `<span class="qx-mm"><b class="num" style="color:var(${c})">${fr(r1(x))} g</b><small>${l}</small></span>`;
@@ -2020,7 +2026,7 @@ function qTot(Q) {
 function qtyHtml(pre, Q) {
   QX[pre] = Q;
   const cnt = qCount(Q), sh = qShown(Q), U = Q.u?.k;
-  const quick = U === "pack" ? FRACS.map(([f, l]) => [f, l === "tout" ? "1" : l]) : cnt ? [[0.5, "½"], [1, "1"], [1.5, "1½"], [2, "2"], [3, "3"]]
+  const quick = U === "pack" ? FRACS.map(([f, l]) => [f, l === "tout" ? "1" : l]) : Q.u?.cnt ? [1, 2, 3, 4, 5].map(v => [v, String(v)]) : cnt ? [[0.5, "½"], [1, "1"], [1.5, "1½"], [2, "2"], [3, "3"]]
     : (U === "ml" ? [100, 150, 200, 250, 330] : [30, 50, 100, 150, 200]).map(v => [v, v + " " + U]);
   return `<div class="qx">
     <div class="qx-tot" id="${pre}Tot">${qTot(Q)}</div>
@@ -2053,7 +2059,7 @@ function qAct(a, b) {
   const pre = b.dataset.pre, Q = QX[pre]; if (!Q) return;
   const sh = qShown(Q), ug = () => Q.u?.g || 1;
   if (a === "qx-step") {
-    const st = Q.u?.k === "pack" ? 0.25 : qCount(Q) ? 0.5 : Q.u.k === "ml" ? 10 : 5;
+    const st = Q.u?.k === "pack" ? 0.25 : Q.u?.cnt ? 1 : qCount(Q) ? 0.5 : Q.u.k === "ml" ? 10 : 5;
     Q.amt = Math.max(0, num(b.dataset.d) > 0 ? Math.floor(sh / st + 1e-6) * st + st : Math.ceil(sh / st - 1e-6) * st - st) * ug();
   } else if (a === "qx-set") Q.amt = num(b.dataset.v) * ug();
   else if (a === "qx-unit") {
@@ -2104,15 +2110,16 @@ const PLUS_SVG = SVG('<path d="M12 6v12M6 12h12"/>', "ico pl"), CHECK_SVG = SVG(
 /* One add window everywhere: to a meal ("pdj"…), to the base foods ("base"), to the dish being written ("ing").
    Same tiles, same search (yours + Open Food Facts), same round + and the same quantity screen. */
 function openAdd(target, keep) {
-  const to = target === "base" || target === "ing" ? target : "meal", meal = to === "meal" ? target : null;
+  const to = target === "base" || target === "ing" || target === "pn" ? target : "meal", meal = to === "meal" ? target : null;
   const back = keep ? addState.back : openMealId, n = keep ? addState.n || 0 : 0;
   const cat = to === "meal" ? (allFoods().some(f => isFavF(f.name)) ? "fav" : habitFoods(meal).length ? "hab" : recentFoods().length ? "recent" : "prot")
+    : to === "pn" ? (pnIngNames().length ? "mine" : "all")
     : to === "base" && baseFoods().some(f => isFavF(f.name)) ? "fav" : "all";
   addState = { to, meal, cat, q: "", n, back, mode: "search" };
-  const title = to === "meal" ? "Ajouter · " + mealLabel(meal) : to === "ing" ? "Ajouter un ingrédient" : "Ajouter un aliment";
+  const title = to === "meal" ? "Ajouter · " + mealLabel(meal) : to === "ing" ? "Ajouter un ingrédient" : to === "pn" ? "Ajouter au garde-manger" : "Ajouter un aliment";
   let html = sheet(title, `<div id="foodList" class="est"></div>`,
-    `<div class="amodes" role="group" aria-label="Façon d'ajouter">${ADD_MODES.map(([k, l, d]) => `<button class="amode" data-act="add-mode" data-m="${k}" aria-pressed="${k === "search"}"><span class="amode-i">${SVG(d)}</span><span>${k === "photo" && to !== "meal" ? "Étiquette" : l}</span></button>`).join("")}</div>
-     <label class="asearch">${SVG(MODE_SVG("search"))}<input type="search" id="foodSearch" placeholder="${to === "ing" ? "Ingrédient, marque…" : "Aliment, plat, marque…"}" autocomplete="off" aria-label="Chercher"></label><div class="cats" id="foodCats"></div>`,
+    `<div class="amodes" role="group" aria-label="Façon d'ajouter">${ADD_MODES.map(([k, l, d]) => `<button class="amode" data-act="add-mode" data-m="${k}" aria-pressed="${k === "search"}"><span class="amode-i">${SVG(d)}</span><span>${k === "photo" && to !== "meal" && to !== "pn" ? "Étiquette" : l}</span></button>`).join("")}</div>
+     <label class="asearch">${SVG(MODE_SVG("search"))}<input type="search" id="foodSearch" placeholder="${to === "ing" ? "Ingrédient, marque…" : to === "pn" ? "Œufs, lentilles, cumin…" : "Aliment, plat, marque…"}" autocomplete="off" aria-label="Chercher"></label><div class="cats" id="foodCats"></div>`,
     `<div class="adone"><span class="adone-n num" id="addN" aria-label="Ajoutés">${n}</span><button class="btn primary adone-b" data-act="add-done">Terminé</button></div>`).replace('class="sheet has-f"', 'class="sheet has-f tall"');
   if (to === "ing") html = html.replace('data-act="close"', 'data-act="add-done"').replace('aria-label="Fermer">✕', 'aria-label="Retour au plat">←');
   openModal(html);
@@ -2122,6 +2129,7 @@ function openAdd(target, keep) {
 function addDone() {
   if (addState.to === "ing") return DD ? ingAdded() : closeModal();
   if (addState.to === "base") { closeModal(); return renderBase(); }
+  if (addState.to === "pn") { closeModal(); return renderPantry(); }
   const m = addState.back; if (m) openMeal(m); else closeModal();
 }
 function bumpAdd(k = 1) { addState.n = (addState.n || 0) + k; const el = $("#addN"); if (el) { el.textContent = addState.n; el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); } }
@@ -2168,8 +2176,9 @@ function offSearch(q) {
 }
 // one row: icon, name, usual portion, kcal; tapping the row opens the quantity, the round + adds right away
 function foodRow(f, K, add = true) {
-  const k = kindOf(f, K), q = num(f.lastQ, 1) || 1, g0 = num(f.grams) || entryAmount(f)?.g0 || 0, ml = isMl(f.name, f.ml, f.unitSet) || /\d\s*ml\b/.test(f.portion || "");
-  const amt = q !== 1 ? (g0 ? fmtSize(g0 * q, ml) : `${fr(q)} × ${f.portion}`) : f.portion;
+  const k = kindOf(f, K), g0 = num(f.grams) || entryAmount(f)?.g0 || 0, ml = isMl(f.name, f.ml, f.unitSet) || /\d\s*ml\b/.test(f.portion || "");
+  const xu = !g0 && !k.dish ? xUnit(f) : null, q0 = num(f.lastQ, 1) || 1, one = xu?.cnt && q0 === 1, q = one ? xu.g : q0;
+  const amt = one ? `1 ${xu.n}` : q !== 1 ? (g0 ? fmtSize(g0 * q, ml) : xTxt(q, f)) : f.portion;
   const sub = (k.dish?.ings?.length ? `${k.dish.ings.length} ingrédients · ` : "") + amt;
   return `<div class="frow${k.dish ? " is-dish" : ""}${add ? "" : " no-add"}">
     <button class="frow-m" data-act="pick" data-id="${esc(f.id)}">${foodAva(k)}<span class="frow-t"><span class="nm">${isFavF(f.name) ? `<span class="fav-s" aria-label="Favori">⭐</span> ` : ""}${esc(f.name)}${k.dish ? PLAT_TAG : ""}</span><span class="mac">${esc(sub)}${f.times ? ` · <span class="hab-n">${f.times} fois</span>` : ""}</span></span><span class="k num">${r0(f.kcal * q)}<small> kcal</small></span></button>
@@ -2178,12 +2187,18 @@ function foodRow(f, K, add = true) {
 function addCats(q) {
   const A = addState;
   if (A.to === "ing") return [["all", "Tout"], ...CATS.filter(([c]) => c !== "recent" && c !== "mes"), ["produits", "Produits scannés"], ["plats", "Mes plats"]];
+  if (A.to === "pn") return [...(pnIngNames().length ? [["mine", "Dans mes plats"]] : []), ["all", "Tout"], ...BASE_CATS.filter(([c]) => c !== "plat")];
   if (A.to === "base") return [["all", "Tout"], ...(baseFoods().some(f => isFavF(f.name)) ? [["fav", "⭐ Favoris"]] : []), ...BASE_CATS];
   return [...(allFoods().some(f => isFavF(f.name)) ? [["fav", "⭐ Favoris"]] : []), ...(habitFoods(A.meal).length ? [["hab", "🕘 Habituels"]] : []), ...CATS];
 }
 function addList(q) {
   const A = addState, byName = (a, b) => a.name.localeCompare(b.name);
   if (A.to === "ing") { const all = ingSources(); return q ? searchFoods(all, A.q) : all.filter(f => A.cat === "all" || (A.cat === "produits" ? !!f.ean : f.cat === A.cat)).sort(byName); }
+  if (A.to === "pn") {
+    const mine = pnIngNames(), base = baseFoods().filter(f => f.cat !== "plat"), seen = new Set();
+    const src = q ? [...mine, ...base] : A.cat === "mine" ? mine : base.filter(f => A.cat === "all" || f.cat === A.cat);
+    return src.filter(f => { const n = norm(f.name); if ((q && !n.includes(q)) || seen.has(n)) return false; seen.add(n); return true; }).sort(byName);
+  }
   if (A.to === "base") { const all = baseFoods(); return q ? searchFoods(all, A.q) : all.filter(f => A.cat === "all" || (A.cat === "fav" ? isFavF(f.name) : f.cat === A.cat)).sort(byName); }
   if (!q && A.cat === "fav") return allFoods().filter(f => isFavF(f.name));
   if (!q && A.cat === "hab") return habitFoods(A.meal);
@@ -2203,17 +2218,30 @@ function renderFoodList() {
   if (q) offSearch(A.q); else A.off = null;
   const O = A.off, mine = new Set(list.map(f => norm(f.name))), offL = (O?.list || []).filter(f => !mine.has(norm(f.name)));
   const offHtml = !q || !O ? "" : `<div class="off-h"><span class="label">Open Food Facts</span>${O.busy ? `<span class="spin" aria-hidden="true"></span>` : ""}</div>`
-    + (O.busy ? "" : offL.length ? offL.map(f => foodRow(f, K)).join("") : `<p class="muted small">${O.err ? "Open Food Facts ne répond pas." : "Aucun produit trouvé."}</p>`);
-  const typed = A.q.trim(), more = A.to === "ing" ? `<button class="linkbtn add-new" data-act="ing-new">＋ Créer « ${esc(typed || "un ingrédient")} » avec les valeurs du paquet</button>`
+    + (O.busy ? "" : offL.length ? offL.map(f => A.to === "pn" ? pnRow(f, K) : foodRow(f, K)).join("") : `<p class="muted small">${O.err ? "Open Food Facts ne répond pas." : "Aucun produit trouvé."}</p>`);
+  const typed = A.q.trim(), more = A.to === "pn" ? (typed && !pnIn(typed) ? `<button class="linkbtn add-new" data-act="pnp-add" data-n="${esc(typed)}">＋ Ajouter « ${esc(typed)} »</button>` : "")
+    : A.to === "ing" ? `<button class="linkbtn add-new" data-act="ing-new">＋ Créer « ${esc(typed || "un ingrédient")} » avec les valeurs du paquet</button>`
     : A.to === "base" ? `<button class="linkbtn add-new" data-act="base-new-typed">＋ Saisir ${typed ? "« " + esc(typed) + " »" : "un aliment"} à la main</button>`
     : `<button class="linkbtn add-new" data-act="new-dish-from-add">${ic("pot")} Créer un plat${typed ? " « " + esc(typed) + " »" : ""}</button>`;
-  el.innerHTML = (list.length ? list.slice(0, q ? 30 : 120).map(f => foodRow(f, K, A.to !== "base")).join("")
+  el.innerHTML = (list.length ? list.slice(0, q ? 30 : 120).map(f => A.to === "pn" ? pnRow(f, K) : foodRow(f, K, A.to !== "base")).join("")
     : !q ? `<p class="muted small">${A.cat === "mes" ? "Pas encore de plat enregistré." : A.cat === "recent" ? "Tes aliments récents apparaîtront ici." : "Rien ici."}</p>` : "")
     + offHtml + more;
 }
 // "Photo" / "Étiquette" and "Décrire": Claude reads the photo or the text, you check, then it goes in
 function renderAddAi() {
   const A = addState, C = A.ai || (A.ai = { items: [], text: "" }), el = $("#foodList"), photo = A.mode === "photo";
+  if (A.to === "pn") {
+    const nf = C.files?.length || 0;
+    el.innerHTML = `<div class="aai">
+      ${photo ? `<label class="aai-shot" for="aiPhoto">${nf ? `<b>${nf} photo${nf > 1 ? "s" : ""} ✓</b><span class="muted small">toucher pour changer</span>` : `${SVG(MODE_SVG("photo"))}<b>Photographier le frigo ou le placard</b><span class="muted small">jusqu'à 4 photos</span>`}</label>` : ""}
+      <input type="file" id="aiPhoto" accept="image/*" multiple hidden>
+      <textarea id="aiText" placeholder="${photo ? "Précision (facultatif)" : "Ex. Frigo : 6 œufs, skyr, tofu fumé, épinards. Placard : lentilles corail, riz."}">${esc(C.text)}</textarea>
+      <div class="aai-r"><button class="btn primary" data-act="add-ai-go" ${C.busy ? "disabled" : ""}>${C.busy ? `<span class="spin" aria-hidden="true"></span> Claude regarde…` : "✨ Créer la liste"}</button>${helpQ("pnai")}</div>
+      ${C.err ? `<p class="note" role="status">${esc(C.err)}</p>` : ""}</div>`;
+    $("#aiText").oninput = e => { C.text = e.target.value; };
+    $("#aiPhoto").onchange = e => { C.files = [...e.target.files].slice(0, 4); renderAddAi(); };
+    return;
+  }
   if (A.to !== "meal") {
     el.innerHTML = `<div class="aai">${photo ? `<button class="aai-shot" data-act="add-label">${SVG(MODE_SVG("photo"))}<b>Photographier l'étiquette</b><span class="muted small">tableau nutritionnel du paquet</span></button>`
       : `<textarea id="aiText" placeholder="${A.to === "ing" ? "Ex. 30 g de graines de courge" : "Ex. 1 yaourt grec 0 % (150 g)"}">${esc(C.text)}</textarea>
@@ -2238,10 +2266,16 @@ function renderAddAi() {
 }
 async function addAiGo() {
   const A = addState, C = A.ai; if (!C || C.busy) return;
-  if (!C.text.trim() && !C.file) return $("#aiText")?.focus();
+  if (!C.text.trim() && !C.file && !C.files?.length) return $("#aiText")?.focus();
   C.busy = true; C.err = ""; renderAddAi();
   try {
-    if (A.to === "ing") {
+    if (A.to === "pn") {
+      const r = await (await AI()).fillPantry(S.settings.apiKey, { text: C.text.trim(), files: C.files || [], tags: PN_TAGS });
+      const list = [...pantry()], have = new Set(list.map(x => norm(x.n))); let n = 0;
+      for (const it of r.items || []) { const nm = String(it.name || "").trim().slice(0, 60); if (!nm || have.has(norm(nm))) continue; have.add(norm(nm)); list.push({ id: uid(), n: nm, t: it.tag }); n++; }
+      S.settings.pantry = list; save(); renderPantry(); if (n) bumpAdd(n);
+      C.err = `${n} produit${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""}.${r.comment ? " " + r.comment : ""}`; C.text = ""; C.files = [];
+    } else if (A.to === "ing") {
       const r = await (await AI()).estimateIngredient(S.settings.apiKey, { text: C.text.trim() });
       if (DD && addState === A) { DD.ings.push(ingFromClaude(r)); bumpAdd(); toast(r.name + " ajouté au plat"); C.text = ""; }
     } else if (A.to === "base") {
@@ -2261,7 +2295,8 @@ function pickState(f) {
   const unitSet = f.unitSet || bf?.unitSet, mlSet = f.unitSet ? f.ml : bf?.unitSet ? bf.ml : f.ml;
   const a = num(f.grams) > 0 ? { g0: num(f.grams), ml: unitSet ? !!mlSet : !!f.ml || /\d\s*(ml|cl|l)\b/i.test(f.portion || "") || LIQUID.test(f.name) || DRINKY.test(f.name) } : entryAmount({ portion: f.portion, name: f.name, ml: mlSet, unitSet }) || dishPartWeight(f);
   const lq = num(f.lastQ, 1) || 1;
-  if (!a) return { f, x: true, amt: lq, u: { k: "x", n: String(f.portion || "portion").replace(/^1\s+/, ""), g: 1 }, units: [], per: { kcal: f.kcal, p: f.p, g: f.g, l: f.l, fv: f.fv || 0 } };
+  // counted by the piece ("2 fruits"): adding starts from one piece unless it was taken otherwise last time; editing keeps what was eaten
+  if (!a) { const u = xUnit(f); return { f, x: true, amt: u.cnt && !f.edit && lq === 1 ? u.g : lq, u, units: [], per: { kcal: f.kcal, p: f.p, g: f.g, l: f.l, fv: f.fv || 0 } }; }
   const g0 = a.g0, ml = a.ml, pack = num(f.pack) || num(bf?.pack) || 0;
   const pieces = ml ? [] : unitsOf({ portion: f.portion, units: [...(f.units || []), ...(bf?.units || [])] }).filter(u => !/^(portion|bol|verre|part)$/i.test(u.n)).map(u => ({ k: "u", n: u.n, g: u.g }));
   const plain = /^\s*\d+(?:[.,]\d+)?\s*(g|ml|cl|l)\s*$/i.test(f.portion || "");
@@ -2270,7 +2305,7 @@ function pickState(f) {
   // the unit shown first: a piece (saucisse, tranche…) when the amount is a whole number of them, else the portion, else grams
   const amt = g0 * lq, fits = u => { const nn = amt / u.g; return nn >= 0.5 && Math.abs(nn * 2 - Math.round(nn * 2)) < 0.02; };
   const u = [...pieces, ...(port ? [port] : [])].find(fits) || units[ml ? 1 : 0];
-  return { f, x: false, g0, ml, amt, u, units, pack, per: { kcal: f.kcal / g0, p: f.p / g0, g: f.g / g0, l: f.l / g0, fv: (f.fv || 0) / g0 } };
+  return { f, x: false, g0, ml, amt, u, units, pack, noPack: !pack && num(f.fv) > 0, per: { kcal: f.kcal / g0, p: f.p / g0, g: f.g / g0, l: f.l / g0, fv: (f.fv || 0) / g0 } };
 }
 // weight of one part of a home dish, when every ingredient is in grams or ml
 function dishPartWeight(f) {
@@ -2287,7 +2322,7 @@ function addFromQ(meal, Q) {
   if (Q.pack && Q.packNew) { const bf = baseFoods(true).find(x => lc(x.name) === lc(f.name)); if (bf) { S.base[bf.id] = { ...(S.base[bf.id] || {}), pack: Q.pack }; save(); } }
   return true;
 }
-const amtTxt = Q => Q.x ? `×${fr(Q.amt)}` : qCount(Q) ? `${fr(r1(qShown(Q)))} ${qShown(Q) > 1 ? plural(Q.u.n) : Q.u.n}` : fmtSize(Q.amt, Q.ml);
+const amtTxt = Q => Q.x ? (Q.u.cnt ? `${fr(r1(qShown(Q)))} ${qWord(Q)}` : `×${fr(Q.amt)}`) : qCount(Q) ? `${fr(r1(qShown(Q)))} ${qShown(Q) > 1 ? plural(Q.u.n) : Q.u.n}` : fmtSize(Q.amt, Q.ml);
 function renderPickQty() {
   const Q = addState.sel, el = $("#foodList"); if (!Q || !el) return;
   qtyStep(el, true);
@@ -2295,7 +2330,7 @@ function renderPickQty() {
   Q.render = renderPickQty;
   el.innerHTML = `<div class="iq">
     <button class="linkbtn" data-act="pick-back">← Retour</button>
-    <span class="iq-h">${foodAva(k)}<span class="iq-t"><b class="iq-n">${esc(f.name)}${k.dish ? PLAT_TAG : ""}</b><span class="muted small">${Q.x ? esc(f.portion) : `${r0(Q.per.kcal * 100 * (Q.u?.k === "ml" ? Q.u.g : 1))} kcal / 100 ${Q.ml ? "ml" : "g"}`}</span></span>${foodStar(f.name)}</span>
+    <span class="iq-h">${foodAva(k)}<span class="iq-t"><b class="iq-n">${esc(f.name)}${k.dish ? PLAT_TAG : ""}</b><span class="muted small">${Q.x ? (Q.u.cnt ? `${r0(Q.per.kcal * Q.u.g)} kcal / ${esc(Q.u.n)}` : esc(f.portion)) : `${r0(Q.per.kcal * 100 * (Q.u?.k === "ml" ? Q.u.g : 1))} kcal / 100 ${Q.ml ? "ml" : "g"}`}</span></span>${foodStar(f.name)}</span>
     ${qtyHtml("pk", Q)}
     <button class="btn primary big" data-act="pick-add">${to === "ing" ? "Ajouter au plat" : to === "base" ? "Ajouter à mes aliments" : "Ajouter"} · <span class="num" id="pkK"></span> kcal</button></div>`;
   qtyWire("pk", () => { $("#pkK").textContent = r0(qVals(Q).kcal); });
@@ -2320,7 +2355,7 @@ let EE = null;
 function openEntryEdit(id) {
   const e = day().entries.find(x => x.id === id); if (!e) return;
   const a = entryAmount(e);
-  EE = { id, meal: e.meal, Q: pickState({ name: e.name, portion: e.portion, kcal: e.kcal, p: e.p, g: e.g, l: e.l, fv: e.fv || 0, ...(a ? { grams: a.g0, ml: a.ml } : {}), unitSet: e.unitSet, pack: e.pack, lastQ: e.qty }) };
+  EE = { id, meal: e.meal, Q: pickState({ edit: true, name: e.name, portion: e.portion, kcal: e.kcal, p: e.p, g: e.g, l: e.l, fv: e.fv || 0, ...(a ? { grams: a.g0, ml: a.ml } : {}), unitSet: e.unitSet, pack: e.pack, lastQ: e.qty }) };
   openModal(sheet(mealLabel(e.meal), `<div id="eeBody"></div>`).replace('data-act="close"', 'data-act="ee-back"').replace('aria-label="Fermer">✕', 'aria-label="Retour au repas">←'), () => { EE = null; });
   renderEntryEdit();
 }
@@ -2329,7 +2364,7 @@ function renderEntryEdit() {
   const Q = EE.Q, k = kindOf(e), dsh = dishOfEntry(e);
   Q.render = renderEntryEdit;
   el.innerHTML = `<div class="iq">
-    <span class="iq-h">${foodAva(dsh ? { dish: dsh } : k)}<span class="iq-t"><b class="iq-n">${esc(e.name)}${dsh ? PLAT_TAG : ""}</b><span class="muted small">${Q.x ? esc(e.portion) : `${r0(Q.per.kcal * 100)} kcal / 100 ${Q.ml ? "ml" : "g"}`}</span></span>${foodStar(e.name)}</span>
+    <span class="iq-h">${foodAva(dsh ? { dish: dsh } : k)}<span class="iq-t"><b class="iq-n">${esc(e.name)}${dsh ? PLAT_TAG : ""}</b><span class="muted small">${Q.x ? (Q.u.cnt ? `${r0(Q.per.kcal * Q.u.g)} kcal / ${esc(Q.u.n)}` : esc(e.portion)) : `${r0(Q.per.kcal * 100)} kcal / 100 ${Q.ml ? "ml" : "g"}`}</span></span>${foodStar(e.name)}</span>
     ${qtyHtml("ee", Q)}
     <label class="switch ee-def"><input type="checkbox" id="eeDef" ${isDef(e) ? "checked" : ""}><span>📌 Chaque jour au ${esc(mealLabel(e.meal).toLowerCase())}</span></label>
     <div class="iq-foot"><button class="btn ghost danger" data-act="ee-del">Supprimer</button><button class="btn primary big" data-act="ee-save">Enregistrer · <span class="num" id="eeK"></span> kcal</button></div></div>`;
@@ -2357,7 +2392,7 @@ const LIQUID = /^(lait|cr[eè]me|huile|jus|vin|bi[eè]re|soda|sirop|vinaigre|cou
 const density = name => /huile/i.test(name) ? 0.92 : /lait(?! de coco)/i.test(name) ? 1.03 : 1;
 const ingFactor = it => it.u ? it.u.g : it.ml ? it.dens || 1 : 1;
 const ingQty = it => it.amount / ingFactor(it);
-const ingLabel = it => it.unit === "g" ? (it.u ? `${fr(ingQty(it))} ${it.u.n} (${r0(it.amount)} g)` : it.ml ? `${r0(ingQty(it))} ml` : `${r0(it.amount)} g`) : `${String(r1(it.amount)).replace(".", ",")} × ${it.portion}`;
+const ingLabel = it => it.unit === "g" ? (it.u ? `${fr(ingQty(it))} ${it.u.n} (${r0(it.amount)} g)` : it.ml ? `${r0(ingQty(it))} ml` : `${r0(it.amount)} g`) : xTxt(it.amount, { portion: it.portion, name: it.name });
 const fr = n => String(r1(n)).replace(".", ",");
 const per = (t, n) => ({ kcal: t.kcal / n, p: t.p / n, g: t.g / n, l: t.l / n, fv: t.fv / n });
 // "3 morceaux (30 g)" → { n: "morceau", g: 10 } ; "½ (150 g)" → { n: "pièce", g: 300 }
@@ -2428,15 +2463,15 @@ function renderDishSum() {
 function typeSummary() { return DD.types.length ? DD.types.map(t => dishType(t)[2] + " " + dishType(t)[1]).join(", ") : `<span class="muted">Choisir (petit-déj, plat, dessert…)</span>`; }
 function renderDishEd() {
   const el = $("#dishEd"); if (!el || !DD) return;
-  const isProduct = !!DD.ean && !DD.ings.length, legacy = !DD.ings.length && !DD.ean && !!DD.id, hasIngs = DD.ings.length > 0;
+  const isProduct = !!DD.ean && !DD.ings.length, legacy = !DD.ings.length && !DD.ean && !!DD.id, hasIngs = DD.ings.length > 0, K = kindMaps();
   const aiBox = (open) => `<details class="ai-edit" ${open ? "open" : ""}><summary>${hasIngs ? "✏️ Modifier la recette avec Claude" : "📝 Créer la recette avec Claude"}<span class="muted small">${hasIngs ? "Tu dictes un changement, Claude ajuste les ingrédients" : "Recette en vrac ou photo : Claude fait la liste"}</span></summary>
       <textarea id="dAiText" placeholder="${hasIngs ? "Ex. j'ajoute 100 g de feta, 3 œufs au lieu de 4" : "Ex. ma quiche poireaux-saumon : 1 pâte brisée, 3 œufs, 20 cl de crème, 200 g de saumon fumé, 2 poireaux, 50 g de gruyère. On la coupe en 6."}"></textarea>
       <div class="row"><label class="btn sm" for="dAiPhoto">📷 Photo</label><input type="file" id="dAiPhoto" accept="image/*" hidden><span class="note" id="dAiPhotoName" style="flex:1 1 80px"></span><button class="btn primary sm" data-act="dd-ai">${hasIngs ? "Appliquer" : "Créer la liste"}</button></div>
     </details>`;
   el.innerHTML = `${DD.top && DD.msg ? `<p class="dtop ${DD.busy ? "busy" : ""}" role="status">${DD.busy ? `<span class="spin" aria-hidden="true"></span>` : ""}<span>${esc(DD.msg)}</span></p>` : ""}
-    <div class="dphoto">${ph(DD.photo) ? `<img src="${esc(ph(DD.photo))}" alt="Photo du plat"><div class="dphoto-b"><label class="btn sm" for="dPhotoCam">📷 Reprendre</label><label class="btn sm" for="dPhoto">🖼️ Galerie</label><button class="btn sm" data-act="dd-photo-del">Retirer</button></div>`
-      : `<div class="dphoto-adds"><label class="dphoto-add" for="dPhotoCam">📷 Prendre une photo</label><label class="dphoto-add" for="dPhoto">🖼️ Depuis la galerie</label></div>`}<input type="file" id="dPhoto" accept="image/*" hidden><input type="file" id="dPhotoCam" accept="image/*" capture="environment" hidden></div>
-    <input type="text" id="dName" class="dname" value="${esc(DD.name)}" placeholder="Nom du plat" aria-label="Nom du plat">
+    <div class="dhead"><div class="dphoto-t">${ph(DD.photo) ? `<label for="dPhoto" aria-label="Changer la photo"><img src="${esc(ph(DD.photo))}" alt="Photo du plat"></label><button class="dphoto-x" data-act="dd-photo-del" aria-label="Retirer la photo">✕</button>`
+      : `<label class="dphoto-e" for="dPhoto" aria-label="Ajouter une photo">${SVG(MODE_SVG("photo"))}<span>Photo</span></label>`}<input type="file" id="dPhoto" accept="image/*" hidden></div>
+    <input type="text" id="dName" class="dname" value="${esc(DD.name)}" placeholder="Nom du plat" aria-label="Nom du plat"></div>
     ${isProduct ? "" : `<details class="tsel" ${DD.typeOpen ? "open" : ""}><summary><span class="muted small">Type</span><span id="tselTxt">${typeSummary()}</span><span class="tsel-c" aria-hidden="true">▾</span></summary>
       <div class="tsel-list">${DISH_TYPES.map(([t, l, i]) => `<label class="tsel-o"><input type="checkbox" data-type="${t}" ${DD.types.includes(t) ? "checked" : ""}><span>${i} ${l}</span></label>`).join("")}</div></details>`}
     <div class="ds-top">
@@ -2452,16 +2487,10 @@ function renderDishEd() {
       ${DD.recipe ? `<button class="btn soft sm" data-act="dd-split" style="justify-self:start">✨ Décomposer en ingrédients avec Claude</button>` : ""}` : ""}
     ${!isProduct && !hasIngs && !legacy ? aiBox(false) : ""}
     ${isProduct ? "" : `<div class="ing-h"><h3>Ingrédients${hasIngs ? ` <span class="muted">(${DD.ings.length})</span>` : ""}</h3><span class="muted small">recette entière</span></div>
-    <div class="inglist">${DD.ings.map((it, i) => `<div class="ing">
-        <span class="ing-n"><b>${esc(it.name)}</b><span class="muted small">${it.unit === "g" ? (it.ml ? `${r0(it.b.kcal * 100 * (it.dens || 1))} kcal / 100 ml` : `${r0(it.b.kcal * 100)} kcal / 100 g`) : esc(it.portion)}</span></span>
-        <span class="ing-q"><input type="number" data-ing="${i}" value="${r1(ingQty(it))}" step="${it.unit !== "g" || it.u ? 0.5 : 5}" min="0" inputmode="decimal" aria-label="Quantité de ${esc(it.name)}">${it.unit === "g" ? `<select class="unit" data-unit="${i}" aria-label="Unité">
-          <option value="g" ${!it.u && !it.ml ? "selected" : ""}>g</option><option value="ml" ${!it.u && it.ml ? "selected" : ""}>ml</option>
-          ${(it.units || []).map((u, k) => `<option value="u${k}" ${it.u && it.u.n === u.n ? "selected" : ""}>${esc(u.n)} (${fr(u.g)} g)</option>`).join("")}
-          <option value="new">＋ autre unité…</option></select>` : `<span class="muted small">×</span>`}</span>
-        <span class="ing-k num muted small" id="ingk${i}"></span>
-        <button class="ing-x" data-act="dd-del-ing" data-i="${i}" aria-label="Retirer ${esc(it.name)}">✕</button>
-        ${DD.unitNew === i ? `<div class="unit-new"><span>1</span><input type="text" id="unN" placeholder="tranche, pièce…" aria-label="Nom de l'unité"><span>=</span><input type="number" id="unG" inputmode="decimal" min="0" step="1" placeholder="10" aria-label="Poids en grammes"><span>g</span>
-          <button class="btn primary sm" data-act="dd-unit-ok" data-i="${i}">OK</button><button class="btn ghost sm" data-act="dd-unit-cancel">Annuler</button></div>` : ""}</div>`).join("")}
+    <div class="inglist">${DD.ings.map((it, i) => `<div class="ing ing2">
+        <button class="ing-m" data-act="ie-open" data-i="${i}" aria-label="${esc(it.name)} : changer la quantité">${foodAva(kindOf({ name: it.name }, K))}<span class="ing-n"><b>${esc(it.name)}</b><span class="muted small num">${esc(ingLabel(it))}</span></span>
+        <span class="ing-k num" id="ingk${i}"></span></button>
+        <button class="ing-x" data-act="dd-del-ing" data-i="${i}" aria-label="Retirer ${esc(it.name)}">✕</button></div>`).join("")}
       <button class="ing-add" data-act="dd-add-ing">＋ Ajouter un ingrédient</button></div>`}
     ${!isProduct && hasIngs ? aiBox(DD.aiOpen) : ""}
     ${DD.msg && !DD.top ? `<p class="note">${esc(DD.msg)}</p>` : ""}
@@ -2469,7 +2498,8 @@ function renderDishEd() {
     ${DD.tips?.length && !DD.imp ? tipsHtml(DD.tips, true) : ""}
     ${!isProduct && (hasIngs || legacy) ? `<div class="boost">${DD.imp ? dishImpHtml() : `<div class="boost-h"><span class="boost-i">💪</span><span><b>Booster les protéines</b><br><span class="muted small">Claude garde ta recette et propose 1 à 3 astuces discrètes (graines, skyr, pain complet…).</span></span></div>
       <button class="btn boost-b" data-act="dd-imp">Voir les astuces de Claude</button>`}</div>` : ""}
-    <div class="dfoot"><button class="btn primary" data-act="dd-save">Enregistrer</button>${DD.id ? `<button class="btn ghost danger sm" data-act="dish-del" data-id="${esc(DD.id)}">Supprimer le plat</button>` : ""}</div>`;
+    ${DD.id ? `<button class="linkbtn danger dd-del" data-act="dish-del" data-id="${esc(DD.id)}">🗑 Supprimer ce plat</button>` : ""}
+    <div class="dfoot"><button class="btn primary" data-act="dd-save">Enregistrer</button></div>`;
   $("#dName").oninput = e => { DD.name = e.target.value; };
   $("#dPortion").oninput = e => { DD.portion = e.target.value; };
   $$("#dishEd [data-type]").forEach(cb => cb.onchange = () => { DD.types = DISH_TYPES.map(([t]) => t).filter(t => t === cb.dataset.type ? cb.checked : DD.types.includes(t)); $("#tselTxt").innerHTML = typeSummary(); });
@@ -2482,7 +2512,7 @@ function renderDishEd() {
     it.u = v.startsWith("u") ? it.units[num(v.slice(1))] : null; it.ml = v === "ml"; if (it.ml && !it.dens) it.dens = density(it.name);
     renderDishEd();
   });
-  $("#dPhoto").onchange = $("#dPhotoCam").onchange = async e => {
+  $("#dPhoto").onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
     try { DD.photo = await dishThumb(file); renderDishEd(); } catch { toast("Impossible de lire cette photo."); }
   };
@@ -2551,10 +2581,17 @@ function buildImported(r) {
   return { rec, warn, photo: r.photo, tips: r.tips.length };
 }
 const dishByName = name => Object.entries(S.foods).find(([, f]) => !f.ean && norm(f.name) === norm(name))?.[0];
-function openImport() {
-  IMPR.list = []; IMPR.sel = new Set(); IMPR.msg = "";
-  openModal(sheet("Importer des recettes", `<div id="impBody"></div>`).replace('class="sheet"', 'class="sheet tall"'));
-  renderImport();
+function openImport(mode) {
+  IMPR.list = []; IMPR.sel = new Set(); IMPR.msg = ""; IMPR.mode = mode || IMPR.mode || "link";
+  openModal(sheet("Importer des recettes", `<div id="recBody" class="rec-in"></div><div id="impBody"></div>`,
+    `<div class="seg two" id="impSeg" role="group" aria-label="Importer depuis"><button data-act="imp-mode" data-m="link">🔗 Un lien</button><button data-act="imp-mode" data-m="file">📂 Un fichier</button></div>`).replace(/class="sheet[^"]*"/, m => m.slice(0, -1) + ' tall"'));
+  renderImportMode();
+}
+function renderImportMode() {
+  const link = IMPR.mode === "link";
+  $$("#impSeg [data-m]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.m === IMPR.mode)));
+  $("#recBody").hidden = !link; $("#impBody").hidden = link;
+  if (link) { renderRecipes(); } else renderImport();
 }
 function renderImport() {
   const el = $("#impBody"); if (!el) return;
@@ -2656,8 +2693,35 @@ function ingSources() {
 }
 // quantity step of a picker: the search bar and categories go away, the "Ajouter" button sticks above the keyboard
 const qtyStep = (el, on) => el?.closest(".sheet")?.classList.toggle("qty-step", on);
+// one ingredient of the dish: the same quantity screen as everywhere, then back to the dish
+let IE = null;
+function openIngEdit(i) {
+  const it = DD?.ings[i]; if (!it) return;
+  IE = { i, Q: ingQ(it), unitNew: false };
+  openModal(sheet(DD.name || "Ingrédient", `<div id="ieBody"></div>`).replace('data-act="close"', 'data-act="ie-back"').replace('aria-label="Fermer">✕', 'aria-label="Retour au plat">←'), () => { IE = null; });
+  renderIngEdit();
+}
+function renderIngEdit() {
+  const el = $("#ieBody"), it = IE && DD?.ings[IE.i]; if (!el || !it) return;
+  const Q = IE.Q; Q.render = renderIngEdit;
+  el.innerHTML = `<div class="iq">
+    <span class="iq-h">${foodAva(kindOf({ name: it.name }))}<span class="iq-t"><b class="iq-n">${esc(it.name)}</b><span class="muted small">${it.unit === "g" ? (it.ml ? `${r0(it.b.kcal * 100 * (it.dens || 1))} kcal / 100 ml` : `${r0(it.b.kcal * 100)} kcal / 100 g`) : esc(it.portion)}</span></span></span>
+    ${qtyHtml("ie", Q)}
+    ${Q.x ? "" : IE.unitNew ? `<div class="unit-new"><span>1</span><input type="text" id="ieUN" placeholder="tranche, pièce…" aria-label="Nom de l'unité"><span>=</span><input type="number" id="ieUG" inputmode="decimal" min="0" step="1" placeholder="10" aria-label="Poids en grammes"><span>g</span>
+      <button class="btn primary sm" data-act="ie-unit-ok">OK</button><button class="btn ghost sm" data-act="ie-unit">Annuler</button></div>` : `<button class="linkbtn" data-act="ie-unit">＋ Autre unité (tranche, pièce…)</button>`}
+    <button class="btn primary big" data-act="ie-save">OK · <span class="num" id="ieK"></span> kcal</button>
+    <button class="linkbtn danger" data-act="ie-del">Retirer du plat</button></div>`;
+  qtyWire("ie", () => { $("#ieK").textContent = r0(qVals(Q).kcal); });
+  if (IE.unitNew) $("#ieUN")?.focus();
+}
+function saveIngEdit() {
+  const it = IE && DD?.ings[IE.i], Q = IE?.Q; if (!it || !(Q.amt > 0)) return;
+  it.amount = Q.amt;
+  if (!Q.x) { it.u = Q.u.k === "u" ? { n: Q.u.n, g: Q.u.g } : null; it.ml = Q.u.k === "ml"; if (it.ml) it.dens = Q.u.g; }
+  IE = null; showDish();
+}
 function ingQ(it) {
-  if (it.unit !== "g") return { x: true, amt: num(it.amount, 1), u: { k: "x", n: String(it.portion || "portion").replace(/^1\s+/, ""), g: 1 }, units: [], per: it.b, noPack: true };
+  if (it.unit !== "g") return { x: true, amt: num(it.amount, 1), u: xUnit({ portion: it.portion, name: it.name }), units: [], per: it.b, noPack: true };
   const units = [{ k: "g", n: "g", g: 1 }, { k: "ml", n: "ml", g: it.dens || density(it.name) }, ...(it.units || []).map(u => ({ k: "u", n: u.n, g: u.g }))];
   if (it.u && !units.some(u => u.k === "u" && u.n === it.u.n)) units.push({ k: "u", n: it.u.n, g: it.u.g });
   const u = it.u ? units.find(x => x.k === "u" && x.n === it.u.n) : it.ml ? units[1] : units[0];
@@ -2676,8 +2740,7 @@ function openScan(meal) {
     <div id="scanOut" class="est"></div>
     <p class="note">Produit introuvable ou sans valeurs ? <button class="btn ghost sm" data-act="label-photo" data-meal="${meal}">Photographier l'étiquette</button> et Claude lit le tableau nutritionnel.</p>`);
   if (forIng) html = html.replace('data-act="close"', 'data-act="dd-add-ing"').replace('aria-label="Fermer">✕', 'aria-label="Retour aux ingrédients">←');
-  if (forPn) html = html.replace('data-act="close"', 'data-act="pn-pick"').replace('aria-label="Fermer">✕', 'aria-label="Retour au garde-manger">←');
-  if (!forIng && !forPn) html = html.replace('data-act="close"', `data-act="add-back" data-meal="${meal}"`).replace('aria-label="Fermer">✕', 'aria-label="Retour">←');
+  if (!forIng) html = html.replace('data-act="close"', `data-act="add-back" data-meal="${meal}"`).replace('aria-label="Fermer">✕', 'aria-label="Retour">←');
   openModal(html, stopScanner);
   $("#eanGo").onclick = () => handleCode($("#eanInput").value, meal);
   if (live) {
@@ -2738,7 +2801,7 @@ function renderPnProduct(s) {
     const qn = Math.max(1, r0(num($("#scPnQ").value, 1))), ex = pantry().find(x => norm(x.n) === norm(name));
     if (ex) { ex.q = pnQ(ex) + qn; delete ex.low; }
     const n = ex ? 1 : pnPut([name], $("#scPnTag").value, qn);
-    save(); renderPantry(); openPnPick();
+    save(); renderPantry(); openAdd("pn", addState.to === "pn"); bumpAdd();
     toast(n ? `${name} : ajouté au garde-manger` : `${name} est déjà dans ton garde-manger`);
   };
 }
@@ -2986,7 +3049,8 @@ document.addEventListener("click", e => {
       const m = b.dataset.m, to = addState.to;
       if (m === "scan") return openScan(to === "meal" ? addState.meal : to);
       addState.mode = m; addState.sel = null; renderFoodList();
-      if (m === "photo") to === "meal" ? (!addState.ai?.file && $("#aiPhoto")?.click()) : (openScan(to), openLabelPhoto(to));
+      if (m === "photo" && to === "pn") { if (!addState.ai?.files?.length) $("#aiPhoto")?.click(); }
+      else if (m === "photo") to === "meal" ? (!addState.ai?.file && $("#aiPhoto")?.click()) : (openScan(to), openLabelPhoto(to));
       else if (m === "ai") $("#aiText")?.focus(); else $("#foodSearch")?.focus();
       return;
     }
@@ -3071,14 +3135,10 @@ document.addEventListener("click", e => {
     case "ee-del": { const m = EE?.meal, dd = ensureDay(), en = dd.entries.find(x => x.id === EE?.id); if (!en) return; dd.entries = dd.entries.filter(x => x !== en); saveDay(); openMeal(m); renderAll(); return toast(en.name + " retiré"); }
     case "help": return showHelp(b);
     case "season": closeHelp(); return seasonPick(b.dataset.n);
-    case "pn-pick": return openPnPick();
-    case "pnp-cat": PNP.cat = b.dataset.cat; PNP.q = ""; $("#pnPickSearch").value = ""; return renderPnPick();
-    case "pnp-add": { const n = b.dataset.n, ex = pantry().find(x => norm(x.n) === norm(n));
-      if (ex) { ex.q = pnQ(ex) + 1; delete ex.low; save(); toast(`${ex.n} : ×${ex.q} dans ton garde-manger`); } else if (pnPut([n], "auto")) toast(`${n} : ajouté au garde-manger`); renderPantry();
-      if (PNP.q) { PNP.q = ""; $("#pnPickSearch").value = ""; } renderPnPick(); return $("#pnPickSearch").focus(); }
+    case "pn-pick": return openAdd("pn");
+    case "pnp-add": { pnAddOne(b.dataset.n);
+      if (addState.q) { addState.q = ""; $("#foodSearch").value = ""; } renderFoodList(); return $("#foodSearch")?.focus(); }
     case "season-all": return openSeasonAll();
-    case "pn-ai-open": PN.ai = !PN.ai; PN.msg = ""; return renderPantry();
-    case "pn-ai": return pnAi();
     case "pn-edit": return openPnItem(b.dataset.id);
     case "pn-save": { const x = pantry().find(y => y.id === b.dataset.id), nm = $("#pnEdit")?.value.trim(), t = $("#pnTags [aria-pressed=true]")?.dataset.t;
       const ex = $("#pnExp")?.value || "";
@@ -3117,7 +3177,7 @@ document.addEventListener("click", e => {
     case "del-act": { const dd = ensureDay(); dd.acts = dd.acts.filter(x => x.id !== b.dataset.id); saveDay(); return renderAll(); }
     case "sess-fav": { const id = b.dataset.id, cur = sessFavs(); S.settings.sessFav = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]; save(); renderMove();
       if (b.closest(".sheet")) b.textContent = isSessFav(id) ? "⭐ En favori" : "⭐ Favori"; return toast(isSessFav(id) ? "Ajoutée à tes favoris ⭐" : "Retirée des favoris"); }
-    case "sess-eq": S.sessEq = b.dataset.eq === "all" ? "" : b.dataset.eq; return renderMove();
+    case "sess-eq": S.sessEq = b.dataset.eq === "all" || S.sessEq === b.dataset.eq ? "" : b.dataset.eq; return renderMove();
     case "nudge-add": openMealId = null; return openAdd(b.dataset.meal);
     case "nudge-go": if (b.dataset.k === "renfo") { S.tab = "bouger"; renderHeader(); window.scrollTo(0, 0); }
       else { S.tab = "profil"; renderHeader(); setTimeout(() => { const i = $("#qW"); i?.scrollIntoView({ block: "center" }); i?.focus(); }, 60); } return;
@@ -3148,6 +3208,19 @@ document.addEventListener("click", e => {
     case "dd-serv": DD.serv = Math.max(1, Math.min(50, DD.serv + num(b.dataset.d))); return renderDishEd();
     case "dd-del-ing": DD.ings.splice(num(b.dataset.i), 1); return renderDishEd();
     case "dd-add-ing": return openAdd("ing");
+    case "ie-open": return openIngEdit(num(b.dataset.i));
+    case "ie-back": IE = null; return showDish();
+    case "ie-save": return saveIngEdit();
+    case "ie-del": { if (!IE || !DD) return; if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Retirer ?"; return; } DD.ings.splice(IE.i, 1); IE = null; return showDish(); }
+    case "ie-unit": if (IE) { IE.unitNew = !IE.unitNew; renderIngEdit(); } return;
+    case "ie-unit-ok": {
+      const it = IE && DD?.ings[IE.i]; if (!it) return;
+      const n = $("#ieUN")?.value.trim().slice(0, 30), g = r1(num($("#ieUG")?.value));
+      if (!n) return $("#ieUN").focus(); if (!(g > 0)) return $("#ieUG").focus();
+      it.units = [...(it.units || []).filter(u => u.n !== n), { n, g }];
+      const amt = IE.Q.amt; IE.Q = ingQ(it); IE.Q.u = IE.Q.units.find(u => u.k === "u" && u.n === n); IE.Q.amt = amt; IE.unitNew = false;
+      return renderIngEdit();
+    }
     case "ing-back": return showDish();
     case "ing-new": ING.q = addState.q || ""; return openIngNew();
     case "dd-ai": return dishAi("edit");
@@ -3158,6 +3231,8 @@ document.addEventListener("click", e => {
     case "dd-imp-keep": DD.tips = DD.imp.changes || []; DD.imp = null; renderDishEd(); return toast("Astuces gardées : enregistre le plat");
     case "dd-tips-del": DD.tips = []; return renderDishEd();
     case "imp-open": return openImport();
+    case "imp-mode": IMPR.mode = b.dataset.m; return renderImportMode();
+    case "goto-profil-key": closeModal(); S.tab = "profil"; renderHeader(); return setTimeout(() => { const i = $("#sKey"); i?.scrollIntoView({ block: "center" }); i?.focus(); }, 60);
     case "exp-dishes": return exportDishes();
     case "exp-all": return exportData();
     case "exp-md": return exportMd();
@@ -3217,7 +3292,7 @@ $("#prevDay").onclick = () => { S.date = addDays(S.date, -1); renderAll(); };
 $("#nextDay").onclick = () => { if (S.date < TODAY()) { S.date = addDays(S.date, 1); renderAll(); } };
 $("#dateLabel").onclick = () => { S.date = TODAY(); renderAll(); };
 $("#themeChips").addEventListener("click", e => { const c = e.target.closest("[data-theme-pick]"); if (c) { S.settings.theme = c.dataset.themePick; save(); applyTheme(); } });
-$("#sessFilter").addEventListener("click", e => { const c = e.target.closest(".chip"); if (c) { S.sessFilter = c.dataset.f; renderMove(); } });
+$("#sessFilter").addEventListener("click", e => { const c = e.target.closest(".chip[data-f]"); if (c) { S.sessFilter = c.dataset.f; renderMove(); } });
 $("#newDish").onclick = () => openDish(null);
 $("#histMode").onclick = e => { const c = e.target.closest("[data-hm]"); if (c) { H.mode = c.dataset.hm; H.anchor = null; renderWeek(); } };
 $(".pv-row").onclick = e => { const c = e.target.closest("[data-pv]"); if (c) { BS.view = c.dataset.pv; renderBase(); } };

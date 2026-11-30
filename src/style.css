@@ -37,7 +37,7 @@ header.top { position: sticky; top: 0; z-index: 5; background: var(--bg); paddin
 header.top h1 { font-size: 1.35rem; font-weight: 800; letter-spacing: -.01em }
 header.top h1 span { color: var(--accent) }
 header.top h1.brand { line-height: 0; flex: 0 1 auto; min-width: 0 }
-header.top h1.brand img { margin-left: 5px; height: auto; width: clamp(120px, calc(100vw - 225px), 186px); display: block }
+header.top h1.brand img { margin-left: 5px; height: auto; width: clamp(116px, calc(100vw - 236px), 186px); display: block }
 .logo-d { display: none !important }
 [data-theme="dark"] .logo-l { display: none !important }
 [data-theme="dark"] .logo-d { display: block !important }
@@ -730,7 +730,7 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .rc-d.down { color: var(--warn) }
 
 /* weekly menu */
-#platsView { grid-template-columns: repeat(4, 1fr) }
+#platsView { grid-template-columns: repeat(3, 1fr) }
 .mday { border-top: 1px solid var(--line); padding: 10px 0 4px; display: grid; gap: 2px }
 .mday-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap }
 .mday-h > b { text-transform: capitalize }
@@ -1140,3 +1140,54 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .aai-shot { display: grid; justify-items: center; gap: 6px; padding: 22px 12px; border-radius: 18px; border: 2px dashed var(--accent); background: var(--accent-soft); color: var(--accent); text-align: center; cursor: pointer; font: inherit }
 .aai-shot .ico { width: 40px; height: 40px; stroke-width: 1.6 }
 .aai-shot b { font-size: 1.05rem }
+
+/* date in the header: the label keeps its natural width, the arrows stay round */
+.datenav { flex: 0 0 auto }
+.datenav .d { width: auto; min-width: 0; white-space: nowrap; padding: 6px 6px }
+
+/* recipes inside the import sheet */
+.rec-in { display: grid; gap: 12px }
+.rec-in .pastille { justify-self: start; cursor: pointer }
+#impSeg { margin-top: 4px }
+#impSeg button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent); font-weight: 700 }
+
+/* dish editor: photo tile beside the name, ingredient rows that open the quantity screen */
+.dhead { display: flex; align-items: center; gap: 12px }
+.dhead .dname { flex: 1 1 auto; min-width: 0 }
+.dphoto-t { position: relative; flex: 0 0 64px; width: 64px; height: 64px }
+.dphoto-t img { width: 64px; height: 64px; object-fit: cover; border-radius: 14px; display: block; cursor: pointer }
+.dphoto-e { width: 64px; height: 64px; border: 1.5px dashed var(--line); border-radius: 14px; display: grid; place-items: center; align-content: center; gap: 2px; color: var(--accent); font-size: .72rem; font-weight: 700; cursor: pointer }
+.dphoto-e .ico { width: 22px; height: 22px }
+.dphoto-x { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: .7rem; display: grid; place-items: center }
+#dishEd .ing.ing2 { display: flex; align-items: center; gap: 4px; padding: 0; grid-template-areas: none }
+.ing-m { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 10px 0; text-align: left; color: inherit; font: inherit; cursor: pointer }
+.ing-m .ing-n { flex: 1 1 auto }
+.ing-m .ing-k { flex: 0 0 auto; font-weight: 700; font-size: .9rem }
+.ing-m:active { background: var(--sunk); border-radius: 12px }
+.linkbtn.dd-del { justify-self: center; margin-top: 8px; color: var(--danger) }
+.iq .linkbtn.danger { color: var(--danger); justify-self: center }
+
+/* Bouger: one filter row, compact session rows */
+#sessFilter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px }
+#sessFilter::-webkit-scrollbar { display: none }
+#sessFilter .chip { flex: 0 0 auto }
+.chip-sep { flex: 0 0 1px; align-self: stretch; background: var(--line); margin: 4px 2px }
+.eqcs { display: contents }
+.chip.eqc { display: inline-flex; align-items: center; gap: 6px }
+.chip.eqc svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+#sessions { display: grid }
+.srow { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line) }
+.srow:first-child { border-top: 0 }
+.srow-m { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 11px 0; background: none; border: 0; text-align: left; color: inherit; font: inherit; cursor: pointer }
+.srow-i { flex: 0 0 40px; height: 40px; border-radius: 99px; display: grid; place-items: center; font-size: 1.1rem; background: color-mix(in srgb, var(--prot) 14%, var(--surface)) }
+.srow-i.cardio { background: color-mix(in srgb, var(--move) 16%, var(--surface)) }
+.srow-t { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px }
+.srow-t b { font-weight: 700; overflow-wrap: anywhere }
+.srow-t .sess-eq svg { width: 14px; height: 14px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.8 }
+.srow-f, .srow-ok { flex: 0 0 auto; font-size: .85rem }
+.srow-ok { color: var(--ok); font-weight: 800 }
+.mv-bonus { justify-self: start }
+.trk-sum:empty { display: none }
+.idea-add { padding-right: 60px }
+.idea-plus { position: absolute; right: 10px; bottom: 10px }
+.rec-in .row { flex-wrap: nowrap; align-items: center } .rec-in .row input { min-width: 0; flex: 1 1 auto !important }
