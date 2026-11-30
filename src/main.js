@@ -260,7 +260,7 @@ function renderSum() {
         ${kcalArcs(75, 62, 11, tg.kcal ? t.kcal / tg.kcal : 0)}</svg>
         ${sb ? `<div class="c"><span class="big num" style="color:var(--move)">+${bk}</span><span class="muted small">kcal grâce<br>au sport</span></div>` : `<div class="c"><span class="big num">${Math.abs(left)}</span><span class="muted small">${left >= 0 ? "restantes" : "en trop"}</span></div>`}
       </div>
-      <div class="yz-side"><b class="num">${tg.act}</b><span>Activité</span>${!tg.sport && tg.act ? `<span class="yz-off">non comptée</span>` : ""}</div>
+      <div class="yz-side"><b class="num">${tg.act}</b><span>Brûlées</span>${!tg.sport && tg.act ? `<span class="yz-off">non comptée</span>` : ""}</div>
     </div>
     <div class="yz-macros">
       ${col("Protéines", t.p, tg.p, "var(--prot)", 0, false)}
@@ -528,7 +528,10 @@ function openMeal(m) {
   renderMealSheet();
 }
 const MS = { open: null, ing: null, sel: null, lp: false };
-const macLine = (p, g, l) => `<div class="ms-mac num" aria-label="Protéines ${fr(r1(p))} g, glucides ${fr(r1(g))} g, lipides ${fr(r1(l))} g"><span><b style="color:var(--prot)">P</b> ${fr(r1(p))}</span><span><b style="color:var(--carb)">G</b> ${fr(r1(g))}</span><span><b style="color:var(--fat)">L</b> ${fr(r1(l))}</span></div>`;
+const macPie = (p, g, l) => { const v = [[p * 4, "--prot"], [g * 4, "--carb"], [l * 9, "--fat"]], tot = v.reduce((a, x) => a + x[0], 0); if (!tot) return "";
+  const C = 2 * Math.PI * 8; let off = 0;
+  return `<svg class="ms-pie" viewBox="0 0 22 22" aria-hidden="true">${v.map(([k, c]) => { const len = k / tot * C, o = off; off += len; return len ? `<circle cx="11" cy="11" r="8" fill="none" stroke="var(${c})" stroke-width="5" stroke-dasharray="${len} ${C}" stroke-dashoffset="${-o}" transform="rotate(-90 11 11)"/>` : ""; }).join("")}</svg>`; };
+const macLine = (p, g, l, pie) => `<div class="ms-mac num" aria-label="Protéines ${fr(r1(p))} g, glucides ${fr(r1(g))} g, lipides ${fr(r1(l))} g"><span><i style="color:var(--prot)">P</i><b style="color:var(--prot)">${fr(r1(p))}</b></span><span><i style="color:var(--carb)">G</i><b style="color:var(--carb)">${fr(r1(g))}</b></span><span><i style="color:var(--fat)">L</i><b style="color:var(--fat)">${fr(r1(l))}</b></span>${pie ? macPie(p, g, l) : ""}</div>`;
 // the recipe kept on the entry (dish since deleted or renamed) comes first, else the dish of the same name
 const dishOfEntry = e => e.dish?.ings?.length ? e.dish : Object.values(S.foods).find(f => f.ings?.length && f.name.toLowerCase() === String(e.name).toLowerCase());
 // before a dish disappears (deleted or renamed), past meals keep a copy of its recipe so their details stay visible
@@ -580,7 +583,7 @@ function renderMealSheet() {
       return `<div class="ms-e2${dsh ? " is-dish" : ""}${on ? " sel" : ""}">
         <div class="ms-row" role="button" tabindex="0" data-act="ms-tap" data-id="${e.id}" aria-label="${esc(e.name)}${sel ? (on ? ", sélectionné" : "") : dsh ? " : voir les ingrédients" : " : changer la quantité"}">${sel ? `<span class="ms-ck" aria-hidden="true">${on ? SVG('<path d="m6 12.5 4 4 8-9"/>') : ""}</span>` : foodAva(dsh ? { dish: dsh } : kindOf(e, K))}
           <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}</b>${dsh && !sel ? `<button class="ms-qty num" data-act="ms-qty" data-id="${e.id}" aria-label="Changer la quantité : ${esc(dAmt)}">${esc(dAmt)}${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', "ico")}</button>` : `<span class="muted small num">${esc(dsh ? dAmt : amt)}</span>`}</span></div>
-        <div class="ms-ft"><b class="num ms-kc">${r0(e.kcal * e.qty)}<small>kcal</small></b>${macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty)}${dsh && !sel ? `<button class="ms-ingt" data-act="ms-open" data-id="${e.id}" aria-expanded="${MS.open === e.id}">${dsh.ings.length} ingrédients <span aria-hidden="true">${MS.open === e.id ? "▴" : "▾"}</span></button>` : ""}</div>
+        <div class="ms-ft" data-act="${sel || !dsh ? "ms-tap" : "ms-open"}" data-id="${e.id}"><b class="num ms-kc">${r0(e.kcal * e.qty)}<small>kcal</small></b>${macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty, true)}${dsh && !sel ? `<button class="ms-ingt" data-act="ms-open" data-id="${e.id}" aria-expanded="${MS.open === e.id}">${dsh.ings.length} ingrédients <span aria-hidden="true">${MS.open === e.id ? "▴" : "▾"}</span></button>` : ""}</div>
         ${MS.open === e.id && !sel ? entryIngs(e) : ""}
       </div>`; }).join("") : `<p class="muted small">Rien pour l'instant.</p>`}</div>
     ${sel ? "" : `<div class="ms-acts2"><button class="btn primary big" data-act="open-add" data-meal="${m}">${PLUS_SVG} Ajouter</button>

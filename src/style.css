@@ -1292,3 +1292,13 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .ms-ft .ms-ingt { grid-column: 2; justify-self: start; margin-top: 2px }
 .msel { width: 100%; box-sizing: border-box; justify-self: stretch; justify-content: stretch; grid-template-columns: 1fr }
 .msel-h { gap: 12px }
+
+/* meal card v3: kcal centred under the photo, on the macros' line; whole card tappable */
+.ms-e2 .ms-row, .ms-e2.is-dish .ms-row { padding-left: 8px; grid-template-columns: 50px 1fr; column-gap: 16px }
+.ms-e2 .ms-ft, .ms-e2.is-dish .ms-ft { grid-template-columns: 50px 1fr; column-gap: 16px; align-items: baseline; padding: 6px 8px 12px 8px; cursor: pointer }
+.ms-row .fava, .ms-row .ms-ck { justify-self: center; margin-left: 0; margin-right: 0 }
+.ms-ft .ms-kc { justify-self: stretch; align-items: center; text-align: center }
+.ms-ft .ms-mac { align-items: baseline; gap: 12px; overflow: visible }
+.ms-mac i { width: auto; height: auto; background: none; border-radius: 0; font-style: normal; font-weight: 600; margin-right: 3px }
+.ms-mac b { font-weight: 800 }
+.ms-pie { width: 20px; height: 20px; flex: 0 0 auto; align-self: center; margin-left: 2px }
