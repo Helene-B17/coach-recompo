@@ -1326,7 +1326,7 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .ms-ft .ms-mac { grid-column: 2 / 4; min-width: 0 }
 .ms-ft .ms-mac .ms-pie { grid-row: auto; grid-column: auto; margin-left: auto; align-self: center }
 .ms-ft .ms-mac { position: relative; padding-right: 30px; gap: 10px; font-size: .88rem }
-.ms-ft .ms-mac .ms-pie { position: absolute; right: 0; top: 50%; transform: translateY(-50%); margin: 0 }
+.ms-ft .ms-mac .ms-pie { position: absolute; right: 0; top: 50%; transform: translateY(calc(-50% - 2px)); margin: 0 }
 .ms-mac i { margin-right: 2px }
 
 /* macro dots on big contributors in an ingredient list */
@@ -1405,3 +1405,31 @@ a.linkbtn { text-decoration: none }
 .cam .torch { position: absolute; top: 10px; right: 10px; background: rgb(0 0 0 / .45); color: #fff; border-color: rgb(255 255 255 / .5) }
 .cam .torch[aria-pressed="true"] { background: #FFD54A; color: #1d1d1d; border-color: #FFD54A }
 .label-cta { display: flex; align-items: center; gap: 8px; margin-top: 4px }
+
+/* Historique → Détails: chart cards */
+.hcard { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line) }
+.hcard:first-child { margin-top: 10px }
+.hc-h { display: flex; align-items: center; gap: 6px }
+.hc-h h3 { margin: 0; font-size: 1rem }
+.hc-big { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin: 8px 0 2px }
+.hc-big > b { font-family: var(--display); font-size: 1.75rem; line-height: 1 }
+.hc-big .u { color: var(--muted); font-size: .85rem; font-weight: 600 }
+.hc-big.mac { gap: 4px 18px }
+.hc-big.mac b { font-family: var(--display); font-size: 1.35rem; margin-right: 4px }
+.htr { align-self: center; font-size: .74rem; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--sunk); color: var(--muted); white-space: nowrap }
+.htr.up { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok) }
+.htr.down { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn) }
+.hc-sub { font-size: .82rem; color: var(--muted); margin: 2px 0 4px }
+.hc-svg svg { display: block; width: 100%; height: auto; overflow: visible }
+.hc-svg .hit { cursor: pointer }
+.hc-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .75rem; color: var(--muted); margin-top: 2px }
+.hc-leg span { display: inline-flex; align-items: center }
+.hc-leg i { display: inline-block; margin-right: 6px; flex: 0 0 auto }
+.hc-leg .ln { width: 16px; height: 3px; border-radius: 2px }
+.hc-leg .bd { width: 14px; height: 10px; border-radius: 3px; opacity: .25 }
+.hc-leg .dt { width: 8px; height: 8px; border-radius: 50% }
+.mrow { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 8px }
+.mrow > span { font-size: .78rem; color: var(--muted); font-weight: 600 }
+.mbar { display: flex; height: 24px; border-radius: 8px; overflow: hidden; gap: 2px }
+.mbar span { display: grid; place-items: center; min-width: 0; color: #fff; font-size: .72rem; font-weight: 700; white-space: nowrap }
+.mbar.tg { height: 18px; opacity: .55 }
