@@ -1346,3 +1346,7 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .datenav .d { width: 112px; min-width: 112px; max-width: 112px; flex: 0 0 112px; overflow: hidden; text-overflow: ellipsis; padding: 6px 2px }
 .ms-del { justify-self: start; margin-top: 4px; font-weight: 700 }
 .ms-e2 > .ms-del { display: block; margin: 4px 0 10px 12px }
+/* timer: during a rest, preview of the next exercise */
+.tnext { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 9%, var(--surface)); text-align: left }
+.tnext-n { font-size: 1.15rem }
+.tnext .how { margin: 0 }

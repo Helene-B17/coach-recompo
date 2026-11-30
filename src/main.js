@@ -768,7 +768,7 @@ function renderMove() {
   const shown = SESSIONS.filter(x => byType(x) && sessHasEq(x, fq)).sort((a, b) => isSessFav(b.id) - isSessFav(a.id));
   $("#sessions").innerHTML = (shown.length ? "" : `<p class="muted small">${f === "fav" ? "Pas encore de favori : touche ⭐ sur une mini-séance ou sur le défi du moment." : "Aucune séance."}</p>`) + shown.map(x => `<div class="srow">
       <button class="srow-m" data-act="sess-open" data-id="${x.id}"><span class="srow-i ${x.type}" aria-hidden="true">${x.type === "muscle" ? "💪" : "❤️"}</span>
-        <span class="srow-t"><b>${esc(x.name)}</b><span class="muted small"><span class="num">${Math.max(1, Math.round(sessSec(x) / 60))} min</span> · ${esc(x.target)}${sessGear(x) ? ` <span class="sess-eq">${sessEqs(x).filter(e => GEAR.includes(e)).map(e => `<span title="${esc(EQ_SHORT[e])}" aria-label="${esc(EQ_SHORT[e])}">${eqIco(e)}</span>`).join("")}</span>` : ""}</span></span>
+        <span class="srow-t"><b>${esc(x.name)}</b><span class="muted small">${sessGear(x) ? `<span class="sess-eq">${sessEqs(x).filter(e => GEAR.includes(e)).map(e => `<span title="${esc(EQ_SHORT[e])}" aria-label="${esc(EQ_SHORT[e])}">${eqIco(e)}</span>`).join("")}</span> ` : ""}<span class="num">${Math.max(1, Math.round(sessSec(x) / 60))} min</span> · ${esc(x.target)}</span></span>
         ${isSessFav(x.id) ? `<span class="srow-f" aria-label="Favorite">⭐</span>` : ""}${sessDone(x.id) ? `<span class="srow-ok" aria-label="Fait aujourd'hui">✓</span>` : ""}</button>
       <button class="frow-add srow-go" data-act="start" data-id="${x.id}" aria-label="Lancer ${esc(x.name)}">${SVG('<path d="M8 5.5v13l10.5-6.5z"/>', "ico pl")}</button></div>`).join("");
   $$("#sessFilter .chip").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.f === f)));
@@ -2859,8 +2859,26 @@ function ingQ(it) {
   return { x: false, ml: !!it.ml, amt: num(it.amount), u, units, per: it.b, noPack: true };
 }
 /* ---------- barcode / label scan ---------- */
-let scanner = null;
-function stopScanner() { if (scanner) { scanner.stop(); scanner = null; } }
+// the camera must never stay on once its screen is gone: Android then shows a lasting "Nabooru" notification
+let scanner = null, scanGen = 0, scanMeal = null;
+function stopScanner() { scanGen++; if (scanner) { scanner.stop(); scanner = null; } }
+function startCam(meal) {
+  const v = $("#camVideo"); if (!v) return;
+  const gen = ++scanGen; scanMeal = meal;
+  startScanner(v, code => { navigator.vibrate?.(60); $("#eanInput").value = code; handleCode(code, meal); })
+    .then(sc => {
+      // the screen was closed (or the app hidden) while the camera was starting: switch it off at once
+      if (gen !== scanGen || !v.isConnected || document.hidden) { sc.stop(); return; }
+      scanner = sc;
+      const b = $("#torchBtn");
+      if (sc.torch && b) { let on = false; b.hidden = false; b.onclick = () => { on = !on; sc.setTorch(on); b.textContent = on ? "Éteindre la lampe" : "Lampe"; }; }
+    })
+    .catch(() => { const c = $(".cam"); if (c && gen === scanGen) c.outerHTML = `<p class="note">Caméra inaccessible. Autorise la caméra pour cette app dans Chrome, ou tape le numéro sous le code-barre.</p>`; });
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopScanner();
+  else if ($("#camVideo") && !scanner && !$(".cam")?.hidden) startCam(scanMeal);
+});
 function openScan(meal) {
   const live = canScanLive();
   const forIng = meal === "ing", forPn = meal === "pn", forBase = meal === "base";
@@ -2874,14 +2892,7 @@ function openScan(meal) {
   if (!forIng) html = html.replace('data-act="close"', `data-act="add-back" data-meal="${meal}"`).replace('aria-label="Fermer">✕', 'aria-label="Retour">' + BACK_SVG);
   openModal(html, stopScanner);
   $("#eanGo").onclick = () => handleCode($("#eanInput").value, meal);
-  if (live) {
-    startScanner($("#camVideo"), code => { navigator.vibrate?.(60); $("#eanInput").value = code; handleCode(code, meal); })
-      .then(sc => {
-        scanner = sc;
-        if (sc.torch) { let on = false; const b = $("#torchBtn"); b.hidden = false; b.onclick = () => { on = !on; sc.setTorch(on); b.textContent = on ? "Éteindre la lampe" : "Lampe"; }; }
-      })
-      .catch(() => { const c = $(".cam"); if (c) c.outerHTML = `<p class="note">Caméra inaccessible. Autorise la caméra pour cette app dans Chrome, ou tape le numéro sous le code-barre.</p>`; });
-  }
+  if (live) startCam(meal);
 }
 async function handleCode(code, meal) {
   const clean = String(code).replace(/\D/g, ""), out = $("#scanOut");
@@ -3029,12 +3040,15 @@ function tick() {
   }
   const st = T.s.steps[T.i], nx = T.s.steps[T.i + 1], sec = Math.ceil(rem / 1000), mm = Math.floor(sec / 60), ss = sec % 60;
   const done = T.s.steps.slice(0, T.i).reduce((a, x) => a + x[1], 0) + (st[1] - rem / 1000);
+  // during a rest, the next exercise is already shown so you can get ready
+  const pre = isRest(st[0]) && nx && !isRest(nx[0]) ? EX[nx[0]] : null;
   b.innerHTML = `<span class="label">Étape ${T.i + 1} / ${T.s.steps.length}</span>
     <div class="step" style="color:${isRest(st[0]) ? "var(--muted)" : "var(--ink)"}">${esc(EX[st[0]].name)}</div>
     ${exLoad(st[0])}<div class="clock">${mm ? mm + ":" + pad(ss) : ss}</div>
-    <p class="how">${esc(EX[st[0]].how)}</p>${EX[st[0]].tip ? `<p class="muted small">💡 ${esc(EX[st[0]].tip)}</p>` : ""}
+    ${pre ? `<div class="tnext"><span class="label">Ensuite</span><b class="tnext-n">${esc(pre.name)}</b>${exLoad(nx[0])}<p class="how">${esc(pre.how)}</p>${pre.tip ? `<p class="muted small">💡 ${esc(pre.tip)}</p>` : ""}</div>`
+      : `<p class="how">${esc(EX[st[0]].how)}</p>${EX[st[0]].tip ? `<p class="muted small">💡 ${esc(EX[st[0]].tip)}</p>` : ""}`}
     <div class="bar"><i style="width:${Math.min(100, done / sessSec(T.s) * 100)}%;background:var(--accent)"></i></div>
-    <div class="muted">${nx ? "Ensuite : " + esc(EX[nx[0]].name) : "Dernière étape !"}</div>
+    ${pre ? "" : `<div class="muted">${nx ? "Ensuite : " + esc(EX[nx[0]].name) : "Dernière étape !"}</div>`}
     <div class="actions"><button class="btn" data-act="pause">${T.paused ? "Reprendre" : "Pause"}</button><button class="btn" data-act="skip">Passer</button></div>`;
 }
 function finishTimer() {
