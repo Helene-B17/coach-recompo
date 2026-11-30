@@ -1433,3 +1433,10 @@ a.linkbtn { text-decoration: none }
 .mbar { display: flex; height: 24px; border-radius: 8px; overflow: hidden; gap: 2px }
 .mbar span { display: grid; place-items: center; min-width: 0; color: #fff; font-size: .72rem; font-weight: 700; white-space: nowrap }
 .mbar.tg { height: 18px; opacity: .55 }
+
+/* Détails: its own period tabs; the macro card gets more room */
+.seg.two.four { grid-template-columns: repeat(4, 1fr); margin-top: 12px }
+.hcard.hc-mac { padding-top: 22px; padding-bottom: 10px; margin-top: 22px }
+.hcard.hc-mac .hc-big { margin: 12px 0 14px }
+.hcard.hc-mac .mrow { margin-top: 12px }
+.hcard.hc-mac + .hcard { margin-top: 22px }

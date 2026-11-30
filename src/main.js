@@ -293,11 +293,12 @@ const FOLD = {};
 let MWEEK_TXT = ""; // where the week stands on "Bouger", shown in its ? bubble
 const HELP = {
   label: "Produit introuvable ou sans valeurs : prends en photo son tableau nutritionnel (et son nom si tu veux), Claude le lit et remplit les valeurs. Tu vérifies avant d'ajouter.",
-  hkcal: () => `La courbe : tes calories mangées chaque jour où tu as noté un repas (les autres jours sont sautés)${H.mode === "quarter" ? ", en moyenne par semaine" : ""}. La bande pâle : la zone visée, de 85 à 108 % de ton objectif du jour. Point plein : dans la zone ; orange : au-dessus. La tendance compare à la période d'avant : verte si tu t'es rapprochée de ta cible. Touche un jour pour l'ouvrir.`,
-  hprot: () => `Tes protéines par jour noté${H.mode === "quarter" ? " (moyenne par semaine)" : ""}. La bande commence à 80 % de ton objectif : un point plein l'a atteinte. Touche un jour pour l'ouvrir.`,
-  hmac: "La part de tes calories qui vient des protéines, des glucides et des lipides, sur les jours notés de la période (1 g de protéines ou de glucides = 4 kcal, 1 g de lipides = 9 kcal). « Cible » : la répartition de tes objectifs.",
-  hmove: () => `Tes minutes d'activité${H.mode === "quarter" ? ", total par semaine" : " par jour"}, et en rose la part de renfo. La bande commence à ton objectif (${S.settings.moveGoal || 30} min par jour). Touche un jour pour l'ouvrir.`,
-  hfv: () => `Tes portions de fruits et légumes par jour noté${H.mode === "quarter" ? " (moyenne par semaine)" : ""}. La bande commence à ton objectif de ${S.settings.fvGoal || 5} portions.`,
+  hkcal: () => `La courbe : tes calories mangées chaque jour où tu as noté un repas (les autres jours sont sautés)${detAgg()}. La bande pâle : la zone visée, de 85 à 108 % de ton objectif du jour. Point plein : dans la zone ; orange : au-dessus. La tendance compare à la période d'avant : verte si tu t'es rapprochée de ta cible. Touche un jour pour l'ouvrir.`,
+  hprot: () => `Tes protéines par jour noté${detAgg()}. La bande commence à 80 % de ton objectif : un point plein l'a atteinte. Touche un jour pour l'ouvrir.`,
+  hmac: () => { const s = S.settings, t = targets(day()); return `La part de tes calories qui vient des protéines, des glucides et des lipides, sur les jours notés de la période (1 g de protéines ou de glucides = 4 kcal, 1 g de lipides = 9 kcal).<br><br>« Cible » vient de tes réglages du Profil : <b>protéines</b> = ${fr(s.protPerKg)} g par kg × ${fr(s.weight)} kg = ${t.p} g, soit ${t.p * 4} kcal ; <b>lipides</b> = ${s.fatPct} % de tes calories (${t.l} g) ; <b>glucides</b> = le reste des calories (${t.g} g). Les pourcentages sont calculés sur tes objectifs des jours de la période.`; },
+  hmove: () => `Tes minutes d'activité par jour${detAgg()}, et en rose la part de renfo. La bande commence à ton objectif (${S.settings.moveGoal || 30} min par jour). Touche un jour pour l'ouvrir.`,
+  hfv: () => `Tes portions de fruits et légumes par jour noté${detAgg()}. La bande commence à ton objectif de ${S.settings.fvGoal || 5} portions.`,
+  hwater: () => `Tes verres d'eau par jour où tu en as noté${detAgg()}. La bande commence à ton objectif de ${S.settings.waterGoal || 8} verres (${S.settings.waterMl || 250} ml chacun).`,
   pnai: "Écris ta liste en vrac (« 3 boîtes de pois chiches, du riz, cumin, paprika, 6 œufs… ») et/ou joins des photos de ton frigo ou de ton placard, puis touche « Créer la liste » : Claude reconnaît les produits et range chacun au bon endroit (frigo, placard, épices…). Tu vérifies avant d'ajouter.",
   start: () => { const ib = S.settings.inbody || {}, tg = targets(day());
     return `Ton bilan InBody de départ : il sert de référence pour suivre ton évolution, et son poids et son métabolisme servent à calculer tes besoins.${ib.cibleMg || ib.cibleMuscle ? `<br><br>L'objectif n'est pas de maigrir mais de <b>changer la composition</b> : <b>${esc(ib.cibleMg)} kg de gras et +${esc(ib.cibleMuscle)} kg de muscle</b>. Trois leviers : <b>des protéines tous les jours (${tg.p} g)</b>, <b>du renforcement 3 fois par semaine</b> même court, et un déficit calorique léger seulement.` : ""}`; },
@@ -1001,6 +1002,7 @@ function rings(st, size, future) {
   }).join("")}</svg>`;
 }
 const H = { mode: "week", anchor: null };
+const DT = { mode: "week" }; // period of the charts in Historique → Détails
 function periodKeys(anchor) {
   const a = anchor || H.anchor || TODAY();
   if (H.mode === "week") return weekKeys(a);
@@ -1115,7 +1117,7 @@ function renderWeek() {
     ${goal("💪", "Renforcement", renfoDays, renfoGoal, "var(--danger)", `objectif 3 jours par semaine`, isWeek ? null : s => s.renfo)}`;
 
   renderBadges();
-  renderHistCharts(sts, today, isWeek, isQ);
+  renderHistCharts();
 }
 
 /* ---------- Historique → Détails: one card per chart, key number + trend, smooth curve over the aimed zone ---------- */
@@ -1170,14 +1172,26 @@ function curveChart(id, pts, o) {
   const last = real.filter(({ p }) => !p.today).at(-1) || real.at(-1);
   if (last) { const lx = x(last.i); s += `<text x="${lx.toFixed(1)}" y="${(y(last.p.v) - 9).toFixed(1)}" text-anchor="${lx > W - 40 ? "end" : lx < L + 30 ? "start" : "middle"}" font-size="11.5" font-weight="700" fill="var(--ink)">${lab(last.p.v)}</text>`; }
   pts.forEach((p, i) => {
-    if (p.label) s += `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="${p.today ? "var(--ink)" : "var(--muted)"}" font-weight="${p.today ? 700 : 400}">${esc(p.label)}</text>`;
+    if (p.label) s += `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="${p.today || p.cur ? "var(--ink)" : "var(--muted)"}" font-weight="${p.today || p.cur ? 700 : 400}">${esc(p.label)}</text>`;
     if (p.k && !p.fut) s += `<rect class="hit" x="${(x(i) - bw / 2).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" fill="transparent" data-act="hist-day" data-k="${p.k}"><title>${esc(fmtDate(p.k))}</title></rect>`;
   });
   return s + "</svg>";
 }
-function renderHistCharts(sts, today, isWeek, isQ) {
+const detAgg = () => DT.mode === "quarter" ? " (moyenne par semaine)" : DT.mode === "year" ? " (moyenne par mois)" : "";
+function detKeys(back) {
+  const t = TODAY(), m = DT.mode, range = (a, b) => { const out = []; for (let k = a; k <= b; k = addDays(k, 1)) out.push(k); return out; };
+  if (m === "week") return weekKeys(addDays(t, -7 * back));
+  if (m === "quarter") { const end = addDays(weekKeys(t)[6], -91 * back); return range(addDays(end, -90), end); }
+  const d = dateOf(t);
+  if (m === "year") { const a = new Date(d.getFullYear(), d.getMonth() - 11 - 12 * back, 1), b = new Date(d.getFullYear(), d.getMonth() + 1 - 12 * back, 0); return range(keyOf(a), keyOf(b)); }
+  return range(keyOf(new Date(d.getFullYear(), d.getMonth() - back, 1)), keyOf(new Date(d.getFullYear(), d.getMonth() - back + 1, 0)));
+}
+function renderHistCharts() {
   const el = $("#histCharts"); if (!el) return;
-  const prevSts = periodKeys(shiftKey(-1)).map(dayStats), prevName = isWeek ? "sem. d'avant" : isQ ? "3 mois d'avant" : "mois d'avant";
+  $$("#detMode button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.dm === DT.mode)));
+  const today = TODAY(), isWeek = DT.mode === "week", isQ = DT.mode === "quarter", isY = DT.mode === "year";
+  const sts = detKeys(0).map(dayStats), prevSts = detKeys(1).map(dayStats), prevName = { week: "sem. d'avant", month: "mois d'avant", quarter: "3 mois d'avant", year: "année d'avant" }[DT.mode];
+  const wOn = S.settings.waterShow !== false, wG = S.settings.waterGoal || 8;
   const fvOn = S.settings.fvShow !== false, mg = S.settings.moveGoal || 30, fvG = S.settings.fvGoal || 5;
   const food = arr => arr.filter(s => s.logged && s.k <= today), past = arr => arr.filter(s => s.k <= today);
   const done = arr => arr.filter(s => s.logged && s.k < today), doneAll = arr => arr.filter(s => s.k < today);
@@ -1193,13 +1207,16 @@ function renderHistCharts(sts, today, isWeek, isQ) {
     if (v === "0") return `<span class="htr">= ${prevName}</span>`;
     return `<span class="htr ${good(d) ? "up" : "down"}">${d > 0 ? "↗ +" : "↘ −"}${v}${unit} vs ${prevName}</span>`;
   };
-  const groups = []; if (isQ) for (let i = 0; i < sts.length; i += 7) groups.push(sts.slice(i, i + 7)); else sts.forEach(s => groups.push([s]));
-  const lab = (g, i) => { const d = dateOf(g[0].k); return isQ ? (i % 2 === 0 ? `${d.getDate()}/${d.getMonth() + 1}` : "") : isWeek ? d.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "") : (i % 5 === 0 ? String(d.getDate()) : ""); };
-  const pts = f => groups.map((g, i) => { const lg = food(g), one = !isQ ? g[0] : null; return { k: one?.k, label: lab(g, i), today: g.some(s => s.k === today), fut: g.every(s => s.k > today), ...f(g, lg, one) }; });
+  const groups = [];
+  if (isQ) for (let i = 0; i < sts.length; i += 7) groups.push(sts.slice(i, i + 7));
+  else if (isY) { for (const s of sts) { const m = s.k.slice(0, 7); if (groups.at(-1)?.[0].k.slice(0, 7) === m) groups.at(-1).push(s); else groups.push([s]); } }
+  else sts.forEach(s => groups.push([s]));
+  const lab = (g, i) => { const d = dateOf(g[0].k); return isY ? (i % 2 === 1 ? d.toLocaleDateString("fr-FR", { month: "short" }).replace(".", "") : "") : isQ ? (i % 2 === 0 ? `${d.getDate()}/${d.getMonth() + 1}` : "") : isWeek ? d.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "") : (i % 5 === 0 ? String(d.getDate()) : ""); };
+  const pts = f => groups.map((g, i) => { const lg = food(g), one = !isQ && !isY ? g[0] : null; return { k: one?.k, label: lab(g, i), today: !!one && one.k === today, cur: g.some(s => s.k === today), fut: g.every(s => s.k > today), ...f(g, lg, one) }; });
   const card = (key, title, big, unit, tr, sub, chart, legend) => `<section class="hcard"><div class="hc-h"><h3>${title}</h3>${helpQ(key)}</div>
     ${big != null ? `<div class="hc-big"><b class="num">${big}</b><span class="u">${unit}</span>${tr}</div>` : ""}${sub ? `<p class="hc-sub">${sub}</p>` : ""}
     ${chart ? `<div class="hc-svg">${chart}</div>` : ""}${legend ? `<div class="hc-leg">${legend}</div>` : ""}</section>`;
-  const LN = c => `<i class="ln" style="background:${c}"></i>`, BD = c => `<i class="bd" style="background:${c}"></i>`, DT = c => `<i class="dt" style="background:${c}"></i>`;
+  const LN = c => `<i class="ln" style="background:${c}"></i>`, BD = c => `<i class="bd" style="background:${c}"></i>`, DOT = c => `<i class="dt" style="background:${c}"></i>`;
   const none = `<p class="hc-sub">Pas de repas noté sur cette période.</p>`;
   let html = "";
 
@@ -1210,7 +1227,7 @@ function renderHistCharts(sts, today, isWeek, isQ) {
     const chart = curveChart("kcal", pts((g, lg) => { const v = avg(lg, s => s.t.kcal), t = avg(lg.length ? lg : g, s => s.tg.kcal); return { v, band: [t * 0.85, t * 1.08], ok: v != null && v >= t * 0.85 && v <= t * 1.08, over: v != null && v > t * 1.08 }; }), { color: "var(--accent)", min: 1500, label: "Calories" });
     html += card("hkcal", "Calories", a != null ? nf(a) : null, "kcal / jour", a != null && pa != null ? trend(a, pa, "", d => Math.abs(a - tg) <= Math.abs(pa - ptg)) : "",
       Lg.length ? `${ok} jour${ok > 1 ? "s" : ""} sur ${Lg.length} dans la cible${over ? ` · ${over} au-dessus` : ""}` : anyFood ? wait : "", anyFood ? chart : none,
-      anyFood ? `<span>${LN("var(--accent)")}mangé</span><span>${BD("var(--accent)")}zone visée</span><span>${DT("var(--warn)")}au-dessus</span>` : "");
+      anyFood ? `<span>${LN("var(--accent)")}mangé</span><span>${BD("var(--accent)")}zone visée</span><span>${DOT("var(--warn)")}au-dessus</span>` : "");
   }
   // protein
   {
@@ -1226,20 +1243,17 @@ function renderHistCharts(sts, today, isWeek, isQ) {
     const pc = v => Math.round(v * 100), me = [pc(kp / tot), pc(kg / tot), pc(kl / tot)], aim = [pc(tp / ttot), pc(tgg / ttot), pc(tl / ttot)];
     const C = ["var(--prot)", "var(--carb)", "var(--fat)"], N = ["Prot.", "Gluc.", "Lip."];
     const bar = (arr, cls) => `<div class="mbar ${cls}">${arr.map((v, i) => `<span style="flex:${v} 1 0;background:${C[i]}">${v >= 9 ? v + " %" : ""}</span>`).join("")}</div>`;
-    html += `<section class="hcard"><div class="hc-h"><h3>D'où viennent tes calories</h3>${helpQ("hmac")}</div>
+    html += `<section class="hcard hc-mac"><div class="hc-h"><h3>D'où viennent tes calories</h3>${helpQ("hmac")}</div>
       <div class="hc-big mac">${me.map((v, i) => `<span><b class="num" style="color:${C[i]}">${v} %</b><span class="u">${N[i]}</span></span>`).join("")}</div>
       <div class="mrow"><span>Toi</span>${bar(me, "")}</div><div class="mrow"><span>Cible</span>${bar(aim, "tg")}</div></section>`;
   }
-  // activity
-  {
-    const days = Ps.length || 1, tot = Ps.reduce((a, s) => a + s.mins, 0), a = Ps.length ? tot / days : null, pa = PPs.length ? PPs.reduce((x, s) => x + s.mins, 0) / PPs.length : null;
-    const ok = Ps.filter(s => s.mOk).length, kc = Ps.reduce((x, s) => x + s.d.acts.reduce((b, y) => b + (y.kcal || 0), 0), 0), rf = Ps.some(s => renfo(s) > 0);
-    const goal = isQ ? mg * 7 : mg;
-    const chart = curveChart("move", pts(g => { const p = past(g); return p.length ? { v: p.reduce((x, s) => x + s.mins, 0), v2: p.reduce((x, s) => x + renfo(s), 0), band: [goal, Infinity], ok: p.reduce((x, s) => x + s.mins, 0) >= goal } : { v: null }; }),
-      { color: "var(--move)", color2: rf ? "var(--danger)" : null, min: goal * 1.3, label: "Minutes d'activité" });
-    html += card("hmove", "Activité", a != null ? r0(a) : null, "min / jour", trend(a, pa, " min", d => d > 0),
-      Ps.length ? `${ok} jour${ok > 1 ? "s" : ""} sur ${Ps.length} à ${mg} min · ${nf(kc)} kcal dépensées` : anyDay ? wait : "", anyDay ? chart : "",
-      anyDay ? `<span>${LN("var(--move)")}toutes activités</span>${rf ? `<span>${LN("var(--danger)")}renfo</span>` : ""}<span>${BD("var(--move)")}objectif atteint</span>` : "");
+  // water (same order as on the Assiette: water, then fruits and vegetables)
+  if (wOn) {
+    const wd = arr => arr.filter(s => s.k < today && (s.d.water || 0) > 0), W = wd(sts), PW = wd(prevSts), anyW = sts.some(s => s.k <= today && (s.d.water || 0) > 0);
+    const a = avg(W, s => s.d.water), pa = avg(PW, s => s.d.water), ok = W.filter(s => s.d.water >= wG).length, ml = S.settings.waterMl || 250;
+    const chart = curveChart("water", pts(g => { const p = g.filter(s => s.k <= today && (s.d.water || 0) > 0); const v = avg(p, s => s.d.water); return { v, band: [wG, Infinity], ok: v != null && v >= wG }; }), { color: "var(--move)", min: wG * 1.3, label: "Eau" });
+    html += card("hwater", "Eau", a != null ? fr(a) : null, `verres / jour · ${fr(a * ml / 1000 || 0)} L`, trend(a, pa, "", d => d > 0, true), W.length ? `${ok} jour${ok > 1 ? "s" : ""} sur ${W.length} à ${wG} verres` : anyW ? wait : "",
+      anyW ? chart : `<p class="hc-sub">Pas d'eau notée sur cette période.</p>`, anyW ? `<span>${LN("var(--move)")}verres</span><span>${BD("var(--move)")}objectif atteint</span>` : "");
   }
   // fruits and vegetables
   if (fvOn) {
@@ -1247,6 +1261,16 @@ function renderHistCharts(sts, today, isWeek, isQ) {
     const chart = curveChart("fv", pts((g, lg) => { const v = avg(lg, s => s.fv); return { v, band: [fvG, Infinity], ok: v != null && v >= fvG }; }), { color: "var(--ok)", min: fvG * 1.3, label: "Fruits et légumes" });
     html += card("hfv", "Fruits et légumes", a != null ? fr(a) : null, "portions / jour", trend(a, pa, "", d => d > 0, true), Lg.length ? `${ok} jour${ok > 1 ? "s" : ""} sur ${Lg.length} à ${fvG} portions` : anyFood ? wait : "", anyFood ? chart : none,
       anyFood ? `<span>${LN("var(--ok)")}portions</span><span>${BD("var(--ok)")}objectif atteint</span>` : "");
+  }
+  // activity
+  {
+    const days = Ps.length || 1, tot = Ps.reduce((a, s) => a + s.mins, 0), a = Ps.length ? tot / days : null, pa = PPs.length ? PPs.reduce((x, s) => x + s.mins, 0) / PPs.length : null;
+    const ok = Ps.filter(s => s.mOk).length, kc = Ps.reduce((x, s) => x + s.d.acts.reduce((b, y) => b + (y.kcal || 0), 0), 0), rf = Ps.some(s => renfo(s) > 0);
+    const chart = curveChart("move", pts(g => { const p = past(g); if (!p.length) return { v: null }; const v = p.reduce((x, s) => x + s.mins, 0) / p.length; return { v, v2: p.reduce((x, s) => x + renfo(s), 0) / p.length, band: [mg, Infinity], ok: v >= mg }; }),
+      { color: "var(--move)", color2: rf ? "var(--danger)" : null, min: mg * 1.3, label: "Minutes d'activité" });
+    html += card("hmove", "Activité", a != null ? r0(a) : null, "min / jour", trend(a, pa, " min", d => d > 0),
+      Ps.length ? `${ok} jour${ok > 1 ? "s" : ""} sur ${Ps.length} à ${mg} min · ${nf(kc)} kcal dépensées` : anyDay ? wait : "", anyDay ? chart : "",
+      anyDay ? `<span>${LN("var(--move)")}toutes activités</span>${rf ? `<span>${LN("var(--danger)")}renfo</span>` : ""}<span>${BD("var(--move)")}objectif atteint</span>` : "");
   }
   el.innerHTML = html;
 }
@@ -3678,6 +3702,7 @@ $("#dateLabel").onclick = () => { S.date = TODAY(); renderAll(); };
 $("#themeChips").addEventListener("click", e => { const c = e.target.closest("[data-theme-pick]"); if (c) { S.settings.theme = c.dataset.themePick; save(); applyTheme(); } });
 $("#sessFilter").addEventListener("click", e => { const c = e.target.closest(".chip[data-f]"); if (c) { S.sessFilter = c.dataset.f; renderMove(); } });
 $("#newDish").onclick = () => openDish(null);
+$("#detMode").onclick = e => { const c = e.target.closest("[data-dm]"); if (c) { DT.mode = c.dataset.dm; renderHistCharts(); } };
 $("#histMode").onclick = e => { const c = e.target.closest("[data-hm]"); if (c) { H.mode = c.dataset.hm; H.anchor = null; renderWeek(); } };
 $(".pv-row").onclick = e => { const c = e.target.closest("[data-pv]"); if (c) { BS.view = c.dataset.pv; renderBase(); } };
 $("#baseSearch").addEventListener("input", e => { BS.q = e.target.value; renderBase(); });
