@@ -12,7 +12,7 @@ const AI = () => {
   return aiMod;
 };
 // a dish being written survives a reload of the app (it is reopened on start)
-function keepDishDraft() { try { if (DD && $("#dishEd")) localStorage.setItem("dishDraft", JSON.stringify({ at: Date.now(), dd: { ...DD, imp: null, busy: false, top: false, msg: "" } })); } catch { /* storage full */ } }
+function keepDishDraft() { try { if (DD && $("#dishEd")) localStorage.setItem("dishDraft", JSON.stringify({ at: Date.now(), dd: { ...DD, claude: undefined, imp: null, busy: false, top: false, msg: "" } })); } catch { /* storage full */ } }
 function restoreDishDraft() {
   try {
     const raw = localStorage.getItem("dishDraft"); if (!raw) return; localStorage.removeItem("dishDraft");
@@ -223,10 +223,11 @@ function logAct(name, min, met, type, actId) {
 }
 
 /* ---------- render: header ---------- */
+const DAYS_AHEAD = 7;
 function renderHeader() {
   const t = TODAY();
-  $("#dateLabel").textContent = S.date === t ? "Aujourd'hui" : S.date === addDays(t, -1) ? "Hier" : dateOf(S.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
-  $("#nextDay").disabled = S.date >= t;
+  $("#dateLabel").textContent = S.date === t ? "Aujourd'hui" : S.date === addDays(t, -1) ? "Hier" : S.date === addDays(t, 1) ? "Demain" : dateOf(S.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+  $("#nextDay").disabled = S.date >= addDays(t, DAYS_AHEAD); // up to a week ahead, to plan the next days
   $(".datenav").hidden = S.tab === "semaine" || S.tab === "profil";
   $$("nav.tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === S.tab)));
   ["jour", "plats", "bouger", "semaine", "profil"].forEach(t2 => { $("#tab-" + t2).hidden = t2 !== S.tab; });
@@ -291,10 +292,10 @@ const ic = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[k
 const FOLD = {};
 let MWEEK_TXT = ""; // where the week stands on "Bouger", shown in its ? bubble
 const HELP = {
-  pnai: "Écris ta liste en vrac (« 3 boîtes de pois chiches, du riz, cumin, paprika, 6 œufs… ») ou prends en photo ton frigo ou ton placard : Claude reconnaît les produits et range chacun au bon endroit (frigo, placard, épices…). Tu vérifies avant d'ajouter.",
+  pnai: "Écris ta liste en vrac (« 3 boîtes de pois chiches, du riz, cumin, paprika, 6 œufs… ») et/ou joins des photos de ton frigo ou de ton placard, puis touche « Créer la liste » : Claude reconnaît les produits et range chacun au bon endroit (frigo, placard, épices…). Tu vérifies avant d'ajouter.",
   start: () => { const ib = S.settings.inbody || {}, tg = targets(day());
     return `Ton bilan InBody de départ : il sert de référence pour suivre ton évolution, et son poids et son métabolisme servent à calculer tes besoins.${ib.cibleMg || ib.cibleMuscle ? `<br><br>L'objectif n'est pas de maigrir mais de <b>changer la composition</b> : <b>${esc(ib.cibleMg)} kg de gras et +${esc(ib.cibleMuscle)} kg de muscle</b>. Trois leviers : <b>des protéines tous les jours (${tg.p} g)</b>, <b>du renforcement 3 fois par semaine</b> même court, et un déficit calorique léger seulement.` : ""}`; },
-  meal: "Écris (ou dicte avec le micro du clavier) comme tu parlerais : « une grosse assiette de pâtes au pesto avec du parmesan et une pomme ». Tu peux joindre une photo de l'assiette. Claude estime les calories et les macros, tu vérifies avant d'ajouter.",
+  meal: "Écris (ou dicte avec le micro du clavier) comme tu parlerais : « une grosse assiette de pâtes au pesto avec du parmesan et une pomme ». Tu peux aussi joindre une photo de l'assiette : Claude se sert des deux quand tu touches « Estimer ». Un plat cuisiné arrive avec ses ingrédients : touche-le pour en ajouter, changer une quantité ou en retirer, et coche « Enregistrer dans mes plats » pour le retrouver plus tard. Les aliments simples (une pomme, un yaourt) restent à part.",
   suggest: "Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.",
   sess: "Touche une séance pour voir chaque exercice expliqué. ▶ Lancer démarre le minuteur (consigne affichée pendant l'effort, bip à chaque changement). <b>✓ Fait</b> note une séance faite sans minuteur : ses calories s'ajoutent à ta journée, et ses minutes de renfo comptent pour ta semaine (25 min dans la journée = un jour de renfo).",
   mweek: () => `${MWEEK_TXT ? MWEEK_TXT + "<br><br>" : ""}Les minutes de toutes tes activités (marche, vélo, renfo, ménage…), jour par jour. L'OMS conseille au moins 150 minutes d'activité modérée par semaine. Les barres pleines (vertes) atteignent ton objectif du jour.`,
@@ -2196,10 +2197,10 @@ function openAdd(target, keep) {
     : to === "pn" ? (pnIngNames().length ? "mine" : "all")
     : to === "base" && baseFoods().some(f => isFavF(f.name)) ? "fav" : "all";
   addState = { to, meal, cat, q: "", n, back, mode: "search" };
-  const dayTxt = S.date === TODAY() ? "" : " · " + (S.date === addDays(TODAY(), -1) ? "hier" : dateOf(S.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" }));
+  const dayTxt = S.date === TODAY() ? "" : " · " + (S.date === addDays(TODAY(), -1) ? "hier" : S.date === addDays(TODAY(), 1) ? "demain" : dateOf(S.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" }));
   const title = to === "meal" ? "Ajouter · " + mealLabel(meal) + dayTxt : to === "ing" ? "Ajouter un ingrédient" : to === "pn" ? "Ajouter au garde-manger" : "Ajouter un aliment";
   let html = sheet(title, `<div id="foodList" class="est"></div>`,
-    `<div class="amodes" role="group" aria-label="Façon d'ajouter">${ADD_MODES.map(([k, l, d]) => `<button class="amode" data-act="add-mode" data-m="${k}" aria-pressed="${k === "search"}"><span class="amode-i">${SVG(d)}</span><span>${k === "photo" && to !== "meal" && to !== "pn" ? "Étiquette" : l}</span></button>`).join("")}</div>
+    `<div class="amodes" role="group" aria-label="Façon d'ajouter">${ADD_MODES.filter(([k]) => k !== "photo" || (to !== "meal" && to !== "pn")).map(([k, l, d]) => `<button class="amode" data-act="add-mode" data-m="${k}" aria-pressed="${k === "search"}"><span class="amode-i">${SVG(d)}</span><span>${k === "photo" && to !== "meal" && to !== "pn" ? "Étiquette" : l}</span></button>`).join("")}</div>
      <label class="asearch">${SVG(MODE_SVG("search"))}<input type="search" id="foodSearch" placeholder="${to === "ing" ? "Ingrédient, marque…" : to === "pn" ? "Œufs, lentilles, cumin…" : "Aliment, plat, marque…"}" autocomplete="off" aria-label="Chercher"></label><div class="cats" id="foodCats"></div>`,
     `<div class="adone"><span class="adone-n num" id="addN" aria-label="Ajoutés">${n}</span><button class="btn primary adone-b" data-act="add-done">Terminé</button></div>`).replace('class="sheet has-f"', 'class="sheet has-f tall"');
   if (to === "ing") html = html.replace('data-act="close"', 'data-act="add-done"').replace('aria-label="Fermer">✕', 'aria-label="Retour au plat">' + BACK_SVG);
@@ -2314,10 +2315,10 @@ function renderAddAi() {
   if (A.to === "pn") {
     const nf = C.files?.length || 0;
     el.innerHTML = `<div class="aai">
-      ${photo ? `<label class="aai-shot" for="aiPhoto">${nf ? `<b>${nf} photo${nf > 1 ? "s" : ""} ✓</b><span class="muted small">toucher pour changer</span>` : `${SVG(MODE_SVG("photo"))}<b>Photographier le frigo ou le placard</b><span class="muted small">jusqu'à 4 photos</span>`}</label>` : ""}
+      <textarea id="aiText" placeholder="Ex. Frigo : 6 œufs, skyr, tofu fumé, épinards. Placard : lentilles corail, riz.">${esc(C.text)}</textarea>
       <input type="file" id="aiPhoto" accept="image/*" multiple hidden>
-      <textarea id="aiText" placeholder="${photo ? "Précision (facultatif)" : "Ex. Frigo : 6 œufs, skyr, tofu fumé, épinards. Placard : lentilles corail, riz."}">${esc(C.text)}</textarea>
-      <div class="aai-r"><button class="btn primary" data-act="add-ai-go" ${C.busy ? "disabled" : ""}>${C.busy ? `<span class="spin" aria-hidden="true"></span> Claude regarde…` : "✨ Créer la liste"}</button>${helpQ("pnai")}</div>
+      <div class="aai-r"><label class="btn${nf ? " soft" : ""}" for="aiPhoto">${SVG(MODE_SVG("photo"))} ${nf ? `${nf} photo${nf > 1 ? "s" : ""} ✓` : "Photos"}</label>${nf ? `<button class="btn ghost sm" data-act="add-ai-nophoto" aria-label="Retirer les photos">✕</button>` : ""}
+        <button class="btn primary" data-act="add-ai-go" ${C.busy ? "disabled" : ""}>${C.busy ? `<span class="spin" aria-hidden="true"></span> Claude regarde…` : "✨ Créer la liste"}</button>${helpQ("pnai")}</div>
       ${C.err ? `<p class="note" role="status">${esc(C.err)}</p>` : ""}</div>`;
     $("#aiText").oninput = e => { C.text = e.target.value; };
     $("#aiPhoto").onchange = e => { C.files = [...e.target.files].slice(0, 4); renderAddAi(); };
@@ -2331,19 +2332,21 @@ function renderAddAi() {
     const ta = $("#aiText"); if (ta) ta.oninput = e => { C.text = e.target.value; };
     return;
   }
-  const t = C.items.reduce((a, x) => ({ k: a.k + x.kcal, p: a.p + x.p }), { k: 0, p: 0 });
+  C.dishes ||= [];
+  const dv = d => per(ingTotal(d.ings), Math.max(1, num(d.serv, 1)));
+  const t = [...C.items, ...C.dishes.map(dv)].reduce((a, x) => ({ k: a.k + x.kcal, p: a.p + x.p }), { k: 0, p: 0 });
   el.innerHTML = `<div class="aai">
-    ${photo ? `<label class="aai-shot" for="aiPhoto">${C.file ? `<b>Photo jointe ✓</b><span class="muted small">toucher pour la changer</span>` : `${SVG(MODE_SVG("photo"))}<b>Prendre une photo du plat</b>`}</label>` : ""}
+    <textarea id="aiText" placeholder="Ex. une assiette de pâtes au pesto avec du parmesan, une pomme">${esc(C.text)}</textarea>
     <input type="file" id="aiPhoto" accept="image/*" capture="environment" hidden>
-    <textarea id="aiText" placeholder="${photo ? "Précision (facultatif) : « la moitié de l'assiette »…" : "Ex. une assiette de pâtes au pesto avec du parmesan, une pomme"}">${esc(C.text)}</textarea>
-    <div class="aai-r">${photo ? "" : `<label class="btn${C.file ? " soft" : ""}" for="aiPhoto">${SVG(MODE_SVG("photo"))} ${C.file ? "Photo jointe ✓" : "Photo"}</label>`}
+    <div class="aai-r"><label class="btn${C.file ? " soft" : ""}" for="aiPhoto">${SVG(MODE_SVG("photo"))} ${C.file ? "Photo ✓" : "Photo"}</label>${C.file ? `<button class="btn ghost sm" data-act="add-ai-nophoto" aria-label="Retirer la photo">✕</button>` : ""}
       <button class="btn primary" data-act="add-ai-go" ${C.busy ? "disabled" : ""}>${C.busy ? `<span class="spin" aria-hidden="true"></span> Claude estime…` : "✨ Estimer"}</button>${helpQ("meal")}</div>
     ${C.err ? `<p class="note">${esc(C.err)}</p>` : ""}
-    ${C.items.length ? `<div class="est">${C.items.map((x, i) => `<div class="est-item"><span><b>${esc(x.name)}</b><br><span class="muted small">${esc(x.portion)}</span></span><span class="num small">${x.kcal} kcal · <b style="color:var(--prot)">${x.p} g P</b></span><button class="btn ghost sm" data-act="add-ai-del" data-i="${i}" aria-label="Retirer ${esc(x.name)}">✕</button></div>`).join("")}
+    ${C.items.length || C.dishes.length ? `<div class="est">${C.dishes.map((d, i) => { const v = dv(d); return `<div class="est-item est-dish"><button class="est-open" data-act="add-ai-dish" data-i="${i}" aria-label="Voir et modifier ${esc(d.name)}"><b>${esc(d.name)}</b><span class="muted small">${d.ings.length} ingrédient${d.ings.length > 1 ? "s" : ""}${d.save ? " · gardé dans mes plats" : ""} · <u>modifier</u></span></button><span class="num small">${r0(v.kcal)} kcal · <b style="color:var(--prot)">${fr(r1(v.p))} g P</b></span><button class="btn ghost sm" data-act="add-ai-ddel" data-i="${i}" aria-label="Retirer ${esc(d.name)}">✕</button></div>`; }).join("")}
+      ${C.items.map((x, i) => `<div class="est-item"><span><b>${esc(x.name)}</b><br><span class="muted small">${esc(x.portion)}</span></span><span class="num small">${x.kcal} kcal · <b style="color:var(--prot)">${fr(x.p)} g P</b></span><button class="btn ghost sm" data-act="add-ai-del" data-i="${i}" aria-label="Retirer ${esc(x.name)}">✕</button></div>`).join("")}
       ${C.comment ? `<p class="note">${esc(C.comment)}</p>` : ""}
       <button class="btn primary big" data-act="add-ai-add">Ajouter au ${esc(mealLabel(A.meal).toLowerCase())} · ${r0(t.k)} kcal</button></div>` : ""}</div>`;
   $("#aiText").oninput = e => { C.text = e.target.value; };
-  $("#aiPhoto").onchange = e => { C.file = e.target.files[0] || null; renderAddAi(); if (C.file && !C.items.length) addAiGo(); };
+  $("#aiPhoto").onchange = e => { C.file = e.target.files[0] || null; renderAddAi(); };
 }
 async function addAiGo() {
   const A = addState, C = A.ai; if (!C || C.busy) return;
@@ -2364,11 +2367,40 @@ async function addAiGo() {
       if (addState === A) { C.busy = false; return openBase(null, r); }
     } else {
       const r = await (await AI()).estimateMeal(S.settings.apiKey, { text: C.text.trim(), files: C.file ? [C.file] : [], prefs: S.settings.prefs });
-      C.items = r.items.slice(0, 15).map(x => ({ name: String(x.name).slice(0, 120), portion: String(x.portion).slice(0, 120), kcal: r0(x.kcal), p: r1(x.p), g: r1(x.g), l: r1(x.l), fv: Math.max(0, r1(x.fv || 0)) }));
-      C.comment = r.comment; if (!C.items.length) C.err = "Aucun aliment reconnu. Précise un peu la description.";
+      C.items = (r.items || []).slice(0, 15).map(x => ({ name: String(x.name).slice(0, 120), portion: String(x.portion).slice(0, 120), kcal: r0(x.kcal), p: r1(x.p), g: r1(x.g), l: r1(x.l), fv: Math.max(0, r1(x.fv || 0)) }));
+      C.dishes = (r.dishes || []).slice(0, 6).map(d => ({ name: String(d.name).slice(0, 80), serv: 1, save: false, ings: (d.ingredients || []).filter(x => num(x.grams) > 0).map(ingFromClaude) })).filter(d => d.ings.length);
+      // the photo taken becomes the dish's photo (one dish: no doubt which plate it shows)
+      if (C.file && C.dishes.length === 1) try { C.dishes[0].photo = await dishThumb(C.file); } catch { /* unreadable photo */ }
+      C.comment = r.comment; if (!C.items.length && !C.dishes.length) C.err = "Aucun aliment reconnu. Précise un peu la description.";
+      // one dish and nothing else: straight to the dish screen
+      else if (C.dishes.length === 1 && !C.items.length && addState.ai === C) { C.busy = false; return openAiDish(0); }
     }
   } catch (e) { C.err = await aiMessage(e); }
   C.busy = false; if (addState.ai === C && (addState.mode === "ai" || addState.mode === "photo")) renderAddAi();
+}
+// a dish estimated by Claude opens in the dish screen: ingredients can be changed, and it can be kept in "Mes plats"
+function openAiDish(i) {
+  const A = addState, C = A.ai, d = C.dishes[i], m = A.meal;
+  DD = { id: null, name: d.name, portion: d.portion || "", serv: d.serv || 1, ings: d.ings, manual: { kcal: 0, p: 0, g: 0, l: 0, fv: 0 }, ean: "", recipe: "", photo: d.photo || "", url: "", types: d.types || (m === "pdj" ? ["pdj"] : m === "gouter" ? ["gouter"] : ["repas"]), tips: [], msg: "", imp: null, aiOpen: false,
+    claude: { meal: m, C, i, save: !!d.save, multi: C.dishes.length + C.items.length > 1 } };
+  showDish();
+}
+function backToAi(meal, C) { openAdd(meal); addState.mode = "ai"; addState.ai = C; renderFoodList(); }
+function addAiDish(meal, d) {
+  const serv = Math.max(1, num(d.serv, 1));
+  const rec = dishRecord({ name: d.name, portion: d.portion || (serv === 1 ? "1 portion" : ""), serv, ings: d.ings, manual: {}, photo: d.photo, types: d.types, recipe: "" });
+  const w = d.ings.every(it => it.unit === "g") ? d.ings.reduce((a, it) => a + num(it.amount), 0) / serv : 0;
+  if (d.save) { const old = Object.entries(S.foods).find(([, f]) => lc(f.name) === lc(rec.name)); S.foods[old ? old[0] : "d" + uid()] = { ...(old ? old[1] : { created: Date.now() }), ...rec }; save(); }
+  addEntry(meal, { ...rec, grams: w ? r0(w) : 0 }, 1);
+  if (!d.save) { const en = day().entries.at(-1); en.dish = { name: rec.name, ings: clone(d.ings), serv, photo: rec.photo }; saveDay(); renderAll(); }
+}
+function claudeDishOk() {
+  const c = DD.claude; if (!DD.name.trim()) { $("#dName").focus(); return; }
+  const d = c.C.dishes[c.i];
+  Object.assign(d, { name: DD.name.trim(), ings: DD.ings, serv: DD.serv, photo: DD.photo, portion: DD.portion, types: DD.types, save: !!$("#ddKeep")?.checked });
+  DD = null; try { localStorage.removeItem("dishDraft"); } catch { /* blocked */ }
+  if (c.multi) return backToAi(c.meal, c.C);
+  addAiDish(c.meal, d); openAdd(c.meal); bumpAdd(); toast(d.name + (d.save ? " ajouté et gardé dans tes plats" : " ajouté"));
 }
 // quantity step of the "add to a meal" sheet
 function pickState(f) {
@@ -2473,12 +2505,12 @@ function saveEntryEdit() {
 let DD = null;
 const ingVals = it => { const k = num(it.amount); return { kcal: it.b.kcal * k, p: it.b.p * k, g: it.b.g * k, l: it.b.l * k, fv: (it.b.fv || 0) * k }; };
 const ingTotal = ings => ings.reduce((a, it) => { const v = ingVals(it); return { kcal: a.kcal + v.kcal, p: a.p + v.p, g: a.g + v.g, l: a.l + v.l, fv: a.fv + v.fv }; }, { kcal: 0, p: 0, g: 0, l: 0, fv: 0 });
-// coloured dots next to an ingredient that brings a big share (≥ 25 %) of the dish's protein, carbs or fat
+// coloured dots next to an ingredient that brings a big share (≥ 15 %) of the dish's protein, carbs or fat
 const MAC_DOT = [["p", "--prot", "protéines"], ["g", "--carb", "glucides"], ["l", "--fat", "lipides"]];
 function ingDots(ings, i) {
   if (!ings || ings.length < 2) return "";
   const tot = ingTotal(ings), v = ingVals(ings[i]);
-  const on = MAC_DOT.filter(([k]) => tot[k] >= 3 && v[k] / tot[k] >= 0.25);
+  const on = MAC_DOT.filter(([k]) => tot[k] >= 3 && v[k] / tot[k] >= 0.15);
   return on.length ? `<span class="mdots" role="img" aria-label="Grosse part des ${on.map(x => x[2]).join(" et des ")} du plat" title="Grosse part des ${on.map(x => x[2]).join(" et des ")} du plat">${on.map(([, c]) => `<i style="background:var(${c})"></i>`).join("")}</span>` : "";
 }
 const LIQUID = /^(lait|cr[eè]me|huile|jus|vin|bi[eè]re|soda|sirop|vinaigre|coulis|soupe|boisson|bouillon|eau|velout[eé]|smoothie)\b/i;
@@ -2540,7 +2572,7 @@ function ingAdded() {
   requestAnimationFrame(() => { const rows = $$("#dishEd .ing"), last = rows[rows.length - 1]; (last || $("#dishEd .ing-add"))?.scrollIntoView({ block: "center" }); });
 }
 function showDish() {
-  openModal(sheet(DD.id ? "Modifier le plat" : "Nouveau plat", `<div id="dishEd" class="dished"></div>`));
+  openModal(sheet(DD.claude ? "Ton plat" : DD.id ? "Modifier le plat" : "Nouveau plat", `<div id="dishEd" class="dished"></div>`));
   renderDishEd();
 }
 function renderDishSum() {
@@ -2552,6 +2584,7 @@ function renderDishSum() {
     ${macroStack(v.p, v.g, v.l)}
     ${t ? `<span class="muted small num">Recette entière : ${r0(t.kcal)} kcal · ${r0(t.p)} g de protéines${DD.serv > 1 ? `, ÷ ${DD.serv} parts` : ""}</span>` : ""}`;
   DD.ings.forEach((it, i) => { const k = $("#ingk" + i); if (k) k.textContent = r0(ingVals(it).kcal) + " kcal"; });
+  const ok = $("#ddCOk"); if (ok && DD.claude && !DD.claude.multi) ok.textContent = `Ajouter au ${mealLabel(DD.claude.meal).toLowerCase()} · ${r0(v.kcal)} kcal`;
 }
 function typeSummary() { return DD.types.length ? DD.types.map(t => dishType(t)[2] + " " + dishType(t)[1]).join(", ") : `<span class="muted">Choisir (petit-déj, plat, dessert…)</span>`; }
 function renderDishEd() {
@@ -2592,7 +2625,8 @@ function renderDishEd() {
     ${!isProduct && (hasIngs || legacy) ? `<div class="boost">${DD.imp ? dishImpHtml() : `<div class="boost-h"><span class="boost-i">💪</span><span><b>Booster les protéines</b><br><span class="muted small">Claude garde ta recette et propose 1 à 3 astuces discrètes (graines, skyr, pain complet…).</span></span></div>
       <button class="btn boost-b" data-act="dd-imp">Voir les astuces de Claude</button>`}</div>` : ""}
     ${DD.id ? `<button class="linkbtn danger dd-del" data-act="dish-del" data-id="${esc(DD.id)}">🗑 Supprimer ce plat</button>` : ""}
-    <div class="dfoot"><button class="btn primary" data-act="dd-save">Enregistrer</button></div>`;
+    ${DD.claude ? `<div class="dfoot dfoot-c"><label class="dd-keep"><input type="checkbox" id="ddKeep" ${DD.claude.save ? "checked" : ""}> Enregistrer dans mes plats</label><button class="btn primary" id="ddCOk" data-act="dd-claude-ok">${DD.claude.multi ? "OK" : `Ajouter au ${esc(mealLabel(DD.claude.meal).toLowerCase())} · ${r0(dishVals().kcal)} kcal`}</button></div>`
+      : `<div class="dfoot"><button class="btn primary" data-act="dd-save">Enregistrer</button></div>`}`;
   $("#dName").oninput = e => { DD.name = e.target.value; };
   $("#dPortion").oninput = e => { DD.portion = e.target.value; };
   $$("#dishEd [data-type]").forEach(cb => cb.onchange = () => { DD.types = DISH_TYPES.map(([t]) => t).filter(t => t === cb.dataset.type ? cb.checked : DD.types.includes(t)); $("#tselTxt").innerHTML = typeSummary(); });
@@ -3157,7 +3191,11 @@ document.addEventListener("click", e => {
     case "base-new-typed": { const n = addState.q.trim(); return openBase(null, n ? { name: n.charAt(0).toUpperCase() + n.slice(1) } : null); }
     case "add-ai-go": return addAiGo();
     case "add-ai-del": addState.ai.items.splice(num(b.dataset.i), 1); return renderAddAi();
-    case "add-ai-add": { const A = addState.ai; if (!A?.items.length) return; A.items.forEach(x => addEntry(addState.meal, x)); bumpAdd(A.items.length); addState.ai = null; addState.mode = "search"; renderFoodList(); return toast("Ajouté au " + mealLabel(addState.meal).toLowerCase()); }
+    case "add-ai-nophoto": { const C = addState.ai; if (C) { C.file = null; C.files = []; } return renderAddAi(); }
+    case "add-ai-dish": return openAiDish(num(b.dataset.i));
+    case "add-ai-ddel": addState.ai.dishes.splice(num(b.dataset.i), 1); return renderAddAi();
+    case "dd-claude-ok": return claudeDishOk();
+    case "add-ai-add": { const A = addState.ai; const n = (A?.items.length || 0) + (A?.dishes?.length || 0); if (!n) return; (A.dishes || []).forEach(d => addAiDish(addState.meal, d)); A.items.forEach(x => addEntry(addState.meal, x)); bumpAdd(n); addState.ai = null; addState.mode = "search"; renderFoodList(); return toast("Ajouté au " + mealLabel(addState.meal).toLowerCase()); }
     case "add-done": return addDone();
     case "add-back": return openAdd(b.dataset.meal, b.dataset.meal === addState.meal || b.dataset.meal === addState.to);
     case "qx-step": case "qx-set": case "qx-unit": case "qx-pack": case "qx-pack-ok": return qAct(a, b);
@@ -3397,7 +3435,7 @@ document.addEventListener("click", e => {
 });
 $$("nav.tabs button").forEach(btn => btn.addEventListener("click", () => { S.tab = btn.dataset.tab; renderHeader(); window.scrollTo(0, 0); }));
 $("#prevDay").onclick = () => { S.date = addDays(S.date, -1); renderAll(); };
-$("#nextDay").onclick = () => { if (S.date < TODAY()) { S.date = addDays(S.date, 1); renderAll(); } };
+$("#nextDay").onclick = () => { if (S.date < addDays(TODAY(), DAYS_AHEAD)) { S.date = addDays(S.date, 1); renderAll(); } };
 $("#dateLabel").onclick = () => { S.date = TODAY(); renderAll(); };
 $("#themeChips").addEventListener("click", e => { const c = e.target.closest("[data-theme-pick]"); if (c) { S.settings.theme = c.dataset.themePick; save(); applyTheme(); } });
 $("#sessFilter").addEventListener("click", e => { const c = e.target.closest(".chip[data-f]"); if (c) { S.sessFilter = c.dataset.f; renderMove(); } });

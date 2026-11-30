@@ -1332,3 +1332,15 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 /* macro dots on big contributors in an ingredient list */
 .mdots { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle }
 .mdots i { width: 8px; height: 8px; border-radius: 99px; display: inline-block }
+/* Claude's estimate: a dish row opens the dish screen */
+.est-dish { background: color-mix(in srgb, var(--accent) 8%, var(--surface)) }
+.est-open { display: grid; gap: 2px; border: 0; background: none; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; min-width: 0 }
+.est-open u { color: var(--accent); text-decoration: none; font-weight: 700 }
+.dfoot-c { flex-wrap: wrap }
+.dd-keep { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; font-size: .92rem }
+.dd-keep input { width: 20px; height: 20px; flex: 0 0 auto }
+/* filter row of Mes plats: chips scroll inside their row instead of widening the page */
+.dfilt { min-width: 0; max-width: 100% }
+.dfilt #dishFilter { width: 0 }
+/* the date keeps one width, so the arrows never move */
+.datenav .d { width: 112px; min-width: 112px; max-width: 112px; flex: 0 0 112px; overflow: hidden; text-overflow: ellipsis; padding: 6px 2px }

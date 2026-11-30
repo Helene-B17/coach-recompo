@@ -106,13 +106,13 @@ async function withImages(files, text) {
 
 /* ---------- schemas ---------- */
 const Item = z.object({ name: z.string(), portion: z.string(), kcal: z.number(), p: z.number(), g: z.number(), l: z.number(), fv: z.number() });
-const MealSchema = z.object({ items: z.array(Item), comment: z.string() });
 const LabelSchema = z.object({
   name: z.string(), kcal: z.number(), p: z.number(), g: z.number(), l: z.number(),
   portion_g: z.number(), source: z.enum(["etiquette", "estimation"]), note: z.string(),
 });
 const DishSchema = z.object({ kcal: z.number(), p: z.number(), g: z.number(), l: z.number(), comment: z.string() });
 const Ing = z.object({ name: z.string(), grams: z.number(), kcal100: z.number(), p100: z.number(), g100: z.number(), l100: z.number(), fv100: z.number() });
+const MealSchema = z.object({ dishes: z.array(z.object({ name: z.string(), ingredients: z.array(Ing) })), items: z.array(Item), comment: z.string() });
 const NewDishSchema = z.object({ name: z.string(), portion: z.string(), servings: z.number(), ingredients: z.array(Ing), comment: z.string() });
 const ActSchema = z.object({ kcal: z.number(), comment: z.string() });
 const IdeasSchema = z.object({ ideas: z.array(z.object({ titre: z.string(), description: z.string(), kcal: z.number(), p: z.number() })) });
@@ -122,11 +122,12 @@ const profileLine = prefs => `Profil de l'utilisatrice : ${prefs || "femme adult
 
 /* ---------- features ---------- */
 export async function estimateMeal(apiKey, { text, files, prefs, signal }) {
-  const prompt = `Tu es diététicien. Estime les apports de ce que j'ai mangé. Si la quantité n'est pas précisée, prends une portion française typique pour une femme adulte. Sépare les aliments distincts.
-${files && files.length ? "Une photo du repas est jointe." : ""}
+  const prompt = `Tu es diététicien. Estime les apports de ce que j'ai mangé. Si la quantité n'est pas précisée, prends une portion française typique pour une femme adulte.
+${files && files.length ? "Une photo du repas est jointe : sers-toi de la photo ET de la description ensemble." : ""}
 Description : """${text || "voir la photo"}"""
-Pour chaque aliment : name (nom court en français), portion (quantité estimée), kcal, p (protéines g), g (glucides g), l (lipides g), valeurs pour la portion indiquée, arrondies.
-${FV_RULE}.
+Range chaque chose mangée dans l'une des deux listes :
+- dishes : les plats cuisinés ou composés de plusieurs ingrédients (assiette de pâtes au pesto, salade composée, quiche, curry, sandwich…). Pour chacun : name (nom court du plat en français, avec une majuscule) et ${ING_RULE.replace("la liste des ingrédients de la recette ENTIÈRE", "la liste de ses ingrédients POUR LA PORTION QUE J'AI MANGÉE").replace("dans la recette entière", "dans ma portion")}.
+- items : les aliments simples, pris tels quels (une pomme, un yaourt, un carré de chocolat, un verre de vin, une tranche de pain…). Pour chacun : name (nom court en français), portion (quantité estimée), kcal, p (protéines g), g (glucides g), l (lipides g), valeurs pour la portion indiquée, arrondies. ${FV_RULE}.
 comment : une phrase courte et bienveillante en français, avec une astuce protéines si utile.
 ${profileLine(prefs)}`;
   return ask(apiKey, await withImages(files, prompt), MealSchema, { signal });
