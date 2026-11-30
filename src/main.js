@@ -547,7 +547,7 @@ function entryIngs(e) {
     return `<button class="ms-ing" data-act="ms-ing" data-k="${e.id}:${i}" aria-expanded="${open}">
       <span class="ms-ing-n">${esc(it.name)}${ingDots(f.ings, i)}</span><span class="muted small num">${esc(ingLabel(sc))}</span>
       ${open ? `<span class="ms-ing-d"><b class="num">${r0(v.kcal)} kcal</b>${macLine(v.p, v.g, v.l)}</span>` : ""}</button>`;
-  }).join("")}${f.tips?.length ? tipsHtml(f.tips, false) : ""}</div>`;
+  }).join("")}${f.note ? noteHtml(f.note, false) : ""}${f.tips?.length ? tipsHtml(f.tips, false) : ""}</div>`;
 }
 const fmtSize = (v, ml) => v >= 1000 ? fr(r1(v / 1000)) + (ml ? " L" : " kg") : r0(v) + (ml ? " ml" : " g");
 function rememberUnit(name, ml) {
@@ -1636,7 +1636,7 @@ async function importRecipe(url) {
     if (DD !== d) return; // editor closed meanwhile
     d.name = r.name; d.serv = Math.max(1, r0(r.servings)) || 1; d.portion = r.portion; d.ings = r.ingredients.map(ingFromClaude);
     d.types = (r.types || []).filter(dishType); if (photo) d.photo = photo;
-    d.msg = `${r.comment} Vérifie les quantités puis enregistre.`;
+    d.note = String(r.comment || "").trim(); d.msg = "Vérifie les quantités puis enregistre.";
     REC.url = "";
   } catch (e) { if (DD !== d) return; d.msg = "⚠️ " + await aiMessage(e); }
   d.busy = false; renderDishEd();
@@ -2370,6 +2370,7 @@ async function addAiGo() {
       C.items = (r.items || []).slice(0, 15).map(x => ({ name: String(x.name).slice(0, 120), portion: String(x.portion).slice(0, 120), kcal: r0(x.kcal), p: r1(x.p), g: r1(x.g), l: r1(x.l), fv: Math.max(0, r1(x.fv || 0)) }));
       C.dishes = (r.dishes || []).slice(0, 6).map(d => ({ name: String(d.name).slice(0, 80), serv: 1, save: false, ings: (d.ingredients || []).filter(x => num(x.grams) > 0).map(ingFromClaude) })).filter(d => d.ings.length);
       // the photo taken becomes the dish's photo (one dish: no doubt which plate it shows)
+      if (C.dishes.length === 1 && !C.items.length && r.comment) C.dishes[0].note = String(r.comment).trim();
       if (C.file && C.dishes.length === 1) try { C.dishes[0].photo = await dishThumb(C.file); } catch { /* unreadable photo */ }
       C.comment = r.comment; if (!C.items.length && !C.dishes.length) C.err = "Aucun aliment reconnu. Précise un peu la description.";
       // one dish and nothing else: straight to the dish screen
@@ -2381,23 +2382,23 @@ async function addAiGo() {
 // a dish estimated by Claude opens in the dish screen: ingredients can be changed, and it can be kept in "Mes plats"
 function openAiDish(i) {
   const A = addState, C = A.ai, d = C.dishes[i], m = A.meal;
-  DD = { id: null, name: d.name, portion: d.portion || "", serv: d.serv || 1, ings: d.ings, manual: { kcal: 0, p: 0, g: 0, l: 0, fv: 0 }, ean: "", recipe: "", photo: d.photo || "", url: "", types: d.types || (m === "pdj" ? ["pdj"] : m === "gouter" ? ["gouter"] : ["repas"]), tips: [], msg: "", imp: null, aiOpen: false,
+  DD = { id: null, name: d.name, portion: d.portion || "", serv: d.serv || 1, ings: d.ings, manual: { kcal: 0, p: 0, g: 0, l: 0, fv: 0 }, ean: "", recipe: "", photo: d.photo || "", note: d.note || "", url: "", types: d.types || (m === "pdj" ? ["pdj"] : m === "gouter" ? ["gouter"] : ["repas"]), tips: [], msg: "", imp: null, aiOpen: false,
     claude: { meal: m, C, i, save: !!d.save, multi: C.dishes.length + C.items.length > 1 } };
   showDish();
 }
 function backToAi(meal, C) { openAdd(meal); addState.mode = "ai"; addState.ai = C; renderFoodList(); }
 function addAiDish(meal, d) {
   const serv = Math.max(1, num(d.serv, 1));
-  const rec = dishRecord({ name: d.name, portion: d.portion || (serv === 1 ? "1 portion" : ""), serv, ings: d.ings, manual: {}, photo: d.photo, types: d.types, recipe: "" });
+  const rec = dishRecord({ name: d.name, portion: d.portion || (serv === 1 ? "1 portion" : ""), serv, ings: d.ings, manual: {}, photo: d.photo, note: d.note, types: d.types, recipe: "" });
   const w = d.ings.every(it => it.unit === "g") ? d.ings.reduce((a, it) => a + num(it.amount), 0) / serv : 0;
   if (d.save) { const old = Object.entries(S.foods).find(([, f]) => lc(f.name) === lc(rec.name)); S.foods[old ? old[0] : "d" + uid()] = { ...(old ? old[1] : { created: Date.now() }), ...rec }; save(); }
   addEntry(meal, { ...rec, grams: w ? r0(w) : 0 }, 1);
-  if (!d.save) { const en = day().entries.at(-1); en.dish = { name: rec.name, ings: clone(d.ings), serv, photo: rec.photo }; saveDay(); renderAll(); }
+  if (!d.save) { const en = day().entries.at(-1); en.dish = { name: rec.name, ings: clone(d.ings), serv, photo: rec.photo, note: rec.note }; saveDay(); renderAll(); }
 }
 function claudeDishOk() {
   const c = DD.claude; if (!DD.name.trim()) { $("#dName").focus(); return; }
   const d = c.C.dishes[c.i];
-  Object.assign(d, { name: DD.name.trim(), ings: DD.ings, serv: DD.serv, photo: DD.photo, portion: DD.portion, types: DD.types, save: !!$("#ddKeep")?.checked });
+  Object.assign(d, { name: DD.name.trim(), ings: DD.ings, serv: DD.serv, photo: DD.photo, note: DD.note, portion: DD.portion, types: DD.types, save: !!$("#ddKeep")?.checked });
   DD = null; try { localStorage.removeItem("dishDraft"); } catch { /* blocked */ }
   if (c.multi) return backToAi(c.meal, c.C);
   addAiDish(c.meal, d); openAdd(c.meal); bumpAdd(); toast(d.name + (d.save ? " ajouté et gardé dans tes plats" : " ajouté"));
@@ -2550,7 +2551,7 @@ function dishVals() { return DD.ings.length ? per(ingTotal(DD.ings), Math.max(1,
 function openDish(id, presetName) {
   const f = id ? S.foods[id] : null;
   DD = { id, name: f?.name || presetName || "", portion: f?.portion || "", serv: f?.serv || 1, ings: clone(f?.ings || []),
-    manual: { kcal: f?.kcal || 0, p: f?.p || 0, g: f?.g || 0, l: f?.l || 0, fv: f?.fv || 0 }, ean: f?.ean || "", recipe: f?.recipe || "", photo: f?.photo || "", url: f?.url || "", types: f ? typesOf(f) : [], tips: clone(f?.tips || []), msg: "", imp: null, aiOpen: !f };
+    manual: { kcal: f?.kcal || 0, p: f?.p || 0, g: f?.g || 0, l: f?.l || 0, fv: f?.fv || 0 }, ean: f?.ean || "", recipe: f?.recipe || "", photo: f?.photo || "", note: f?.note || "", url: f?.url || "", types: f ? typesOf(f) : [], tips: clone(f?.tips || []), msg: "", imp: null, aiOpen: !f };
   showDish();
 }
 // photo → small JPEG (max 480 px) so it fits in the phone's local storage and in backups
@@ -2621,6 +2622,7 @@ function renderDishEd() {
     ${!isProduct && hasIngs ? aiBox(DD.aiOpen) : ""}
     ${DD.msg && !DD.top ? `<p class="note">${esc(DD.msg)}</p>` : ""}
     ${DD.url ? `<a class="linkbtn" href="${esc(DD.url)}" target="_blank" rel="noopener">🔗 Voir la recette sur ${esc(hostOf(DD.url))}</a>` : ""}
+    ${DD.note ? noteHtml(DD.note, true) : ""}
     ${DD.tips?.length && !DD.imp ? tipsHtml(DD.tips, true) : ""}
     ${!isProduct && (hasIngs || legacy) ? `<div class="boost">${DD.imp ? dishImpHtml() : `<div class="boost-h"><span class="boost-i">💪</span><span><b>Booster les protéines</b><br><span class="muted small">Claude garde ta recette et propose 1 à 3 astuces discrètes (graines, skyr, pain complet…).</span></span></div>
       <button class="btn boost-b" data-act="dd-imp">Voir les astuces de Claude</button>`}</div>` : ""}
@@ -2667,7 +2669,8 @@ async function dishAi(mode) {
     if (DD !== d0) return;
     DD.name = DD.name || r.name; if (!current && mode !== "split") DD.name = r.name;
     DD.serv = Math.max(1, r0(r.servings)) || DD.serv; DD.portion = r.portion || DD.portion; DD.ings = r.ingredients.map(ingFromClaude);
-    DD.msg = r.comment + " Vérifie les quantités puis enregistre."; DD.aiOpen = false;
+    if (!current) DD.note = String(r.comment || "").trim();
+    DD.msg = (current ? r.comment + " " : "") + "Vérifie les quantités puis enregistre."; DD.aiOpen = false;
   } catch (e) { const m = await aiMessage(e); if (DD !== d0) return; DD.msg = m; }
   renderDishEd();
 }
@@ -2761,11 +2764,12 @@ async function runImport() {
 }
 
 // saved tips (from an imported file, or kept from Claude's suggestions)
+const noteHtml = (note, del) => `<div class="dtips dnote"><div class="dtips-h"><b>💬 L'avis de Claude</b>${del ? `<button class="linkbtn" data-act="dd-note-del">Effacer</button>` : ""}</div><p>${esc(note)}</p></div>`;
 const tipsHtml = (tips, del) => tips?.length ? `<div class="dtips"><div class="dtips-h"><b>💡 Astuces pour ce plat</b>${del ? `<button class="linkbtn" data-act="dd-tips-del">Effacer</button>` : ""}</div>${changesHtml(tips)}<span class="muted small">Gains en protéines par part. Elles ne sont pas comptées dans les valeurs du plat.</span></div>` : "";
 function dishRecord(src) {
   const ings = src.ings, serv = Math.max(1, src.serv), v = ings.length ? per(ingTotal(ings), serv) : src.manual;
   return { name: src.name.trim().slice(0, 120), portion: (src.portion || "").trim().slice(0, 80) || (src.ean ? "1 portion" : `1 part (1/${serv})`), serv, ings,
-    kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), fv: r1(v.fv), recipe: ings.length ? ingsForClaude(ings).slice(0, 3000) : src.recipe, photo: src.photo || undefined, url: src.url || undefined, types: src.types?.length ? src.types : undefined, type: undefined, tips: src.tips?.length ? src.tips : undefined };
+    kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), fv: r1(v.fv), recipe: ings.length ? ingsForClaude(ings).slice(0, 3000) : src.recipe, photo: src.photo || undefined, note: src.note || undefined, url: src.url || undefined, types: src.types?.length ? src.types : undefined, type: undefined, tips: src.tips?.length ? src.tips : undefined };
 }
 function saveDish() {
   if (!DD.name.trim()) { $("#dName").focus(); return; }
@@ -3371,6 +3375,7 @@ document.addEventListener("click", e => {
     case "dd-ai": return dishAi("edit");
     case "dd-split": return dishAi("split");
     case "dd-save": return saveDish();
+    case "dd-note-del": DD.note = ""; return renderDishEd();
     case "dd-imp": return dishImprove();
     case "dd-imp-close": DD.imp = null; return renderDishEd();
     case "dd-imp-keep": DD.tips = DD.imp.changes || []; DD.imp = null; renderDishEd(); return toast("Astuces gardées : enregistre le plat");
