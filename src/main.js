@@ -544,7 +544,7 @@ function entryIngs(e) {
   return `<div class="ms-ings">${f.ings.map((it, i) => {
     const sc = { ...it, amount: num(it.amount) * k }, v = ingVals(sc), open = MS.ing === e.id + ":" + i;
     return `<button class="ms-ing" data-act="ms-ing" data-k="${e.id}:${i}" aria-expanded="${open}">
-      <span class="ms-ing-n">${esc(it.name)}</span><span class="muted small num">${esc(ingLabel(sc))}</span>
+      <span class="ms-ing-n">${esc(it.name)}${ingDots(f.ings, i)}</span><span class="muted small num">${esc(ingLabel(sc))}</span>
       ${open ? `<span class="ms-ing-d"><b class="num">${r0(v.kcal)} kcal</b>${macLine(v.p, v.g, v.l)}</span>` : ""}</button>`;
   }).join("")}<span class="muted small">${f.serv > 1 ? `Ta part : ${fr(e.qty)} sur ${f.serv} de la recette. ` : ""}Touche un ingrédient pour ses calories et macros.</span>${f.tips?.length ? tipsHtml(f.tips, false) : ""}</div>`;
 }
@@ -2473,6 +2473,14 @@ function saveEntryEdit() {
 let DD = null;
 const ingVals = it => { const k = num(it.amount); return { kcal: it.b.kcal * k, p: it.b.p * k, g: it.b.g * k, l: it.b.l * k, fv: (it.b.fv || 0) * k }; };
 const ingTotal = ings => ings.reduce((a, it) => { const v = ingVals(it); return { kcal: a.kcal + v.kcal, p: a.p + v.p, g: a.g + v.g, l: a.l + v.l, fv: a.fv + v.fv }; }, { kcal: 0, p: 0, g: 0, l: 0, fv: 0 });
+// coloured dots next to an ingredient that brings a big share (≥ 25 %) of the dish's protein, carbs or fat
+const MAC_DOT = [["p", "--prot", "protéines"], ["g", "--carb", "glucides"], ["l", "--fat", "lipides"]];
+function ingDots(ings, i) {
+  if (!ings || ings.length < 2) return "";
+  const tot = ingTotal(ings), v = ingVals(ings[i]);
+  const on = MAC_DOT.filter(([k]) => tot[k] >= 3 && v[k] / tot[k] >= 0.25);
+  return on.length ? `<span class="mdots" role="img" aria-label="Grosse part des ${on.map(x => x[2]).join(" et des ")} du plat" title="Grosse part des ${on.map(x => x[2]).join(" et des ")} du plat">${on.map(([, c]) => `<i style="background:var(${c})"></i>`).join("")}</span>` : "";
+}
 const LIQUID = /^(lait|cr[eè]me|huile|jus|vin|bi[eè]re|soda|sirop|vinaigre|coulis|soupe|boisson|bouillon|eau|velout[eé]|smoothie)\b/i;
 const density = name => /huile/i.test(name) ? 0.92 : /lait(?! de coco)/i.test(name) ? 1.03 : 1;
 const ingFactor = it => it.u ? it.u.g : it.ml ? it.dens || 1 : 1;
@@ -2573,7 +2581,7 @@ function renderDishEd() {
     ${!isProduct && !hasIngs && !legacy ? aiBox(false) : ""}
     ${isProduct ? "" : `<div class="ing-h"><h3>Ingrédients${hasIngs ? ` <span class="muted">(${DD.ings.length})</span>` : ""}</h3><span class="muted small">recette entière</span></div>
     <div class="inglist">${DD.ings.map((it, i) => `<div class="ing ing2">
-        <button class="ing-m" data-act="ie-open" data-i="${i}" aria-label="${esc(it.name)} : changer la quantité">${foodAva(kindOf({ name: it.name }, K))}<span class="ing-n"><b>${esc(it.name)}</b><span class="muted small num">${esc(ingLabel(it))}</span></span>
+        <button class="ing-m" data-act="ie-open" data-i="${i}" aria-label="${esc(it.name)} : changer la quantité">${foodAva(kindOf({ name: it.name }, K))}<span class="ing-n"><b>${esc(it.name)}${ingDots(DD.ings, i)}</b><span class="muted small num">${esc(ingLabel(it))}</span></span>
         <span class="ing-k num" id="ingk${i}"></span></button>
         <button class="ing-x" data-act="dd-del-ing" data-i="${i}" aria-label="Retirer ${esc(it.name)}">✕</button></div>`).join("")}
       <button class="ing-add" data-act="dd-add-ing">＋ Ajouter un ingrédient</button></div>`}

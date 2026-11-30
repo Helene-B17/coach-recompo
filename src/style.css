@@ -1328,3 +1328,7 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .ms-ft .ms-mac { position: relative; padding-right: 30px; gap: 10px; font-size: .88rem }
 .ms-ft .ms-mac .ms-pie { position: absolute; right: 0; top: 50%; transform: translateY(-50%); margin: 0 }
 .ms-mac i { margin-right: 2px }
+
+/* macro dots on big contributors in an ingredient list */
+.mdots { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle }
+.mdots i { width: 8px; height: 8px; border-radius: 99px; display: inline-block }
