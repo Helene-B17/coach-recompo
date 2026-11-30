@@ -1191,3 +1191,11 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .idea-add { padding-right: 60px }
 .idea-plus { position: absolute; right: 10px; bottom: 10px }
 .rec-in .row { flex-wrap: nowrap; align-items: center } .rec-in .row input { min-width: 0; flex: 1 1 auto !important }
+
+/* Historique: start of a period, only the tiles that mean something, the same star as in the rings */
+.hstart { display: grid; gap: 4px }
+.hstart b { font-family: var(--display); font-size: 1.25rem }
+.hstats3.n1 { grid-template-columns: 1fr }
+.hstats3.n2 { grid-template-columns: 1fr 1fr }
+.h3-star.star { position: static; transform: none; width: 26px; height: 26px; display: grid; place-items: center }
+.h3-star svg { width: 26px; height: 26px }

@@ -1039,28 +1039,34 @@ function renderWeek() {
   // one dot per day: filled = goal reached, hollow = missed, faint = future
   const dots = (test, color) => `<div class="hdots ${isWeek ? "wk" : ""}">${sts.map(s => { const fut = s.k > today, ok = !fut && test(s);
     return `<i class="${fut ? "fut" : ok ? "on" : s.k === today && !s.logged ? "now" : ""}" style="--c:${color}" title="${esc(fmtDate(s.k))}"></i>`; }).join("")}</div>`;
-  const goal = (icon, label, v, of, color, hint, test) => `<div class="hgoal"><span class="hg-i" style="background:color-mix(in srgb, ${color} 16%, transparent);color:${color}">${icon}</span>
-    <span class="hg-t"><b>${label}</b><span class="muted small">${hint}</span></span><span class="hg-v num"><b>${v}</b>/${of}</span>
-    ${test ? dots(test, color) : `<div class="hslots">${Array.from({ length: of }, (_, i) => `<i class="${i < v ? "on" : ""}" style="--c:${color}"></i>`).join("")}</div>`}</div>`;
-  const sc = periodScore(sts, today), prev = periodScore(periodKeys(shiftKey(-1)).map(dayStats), today);
+  // today counts in the total only once its goal is reached: a day still going on is never a "miss"
+  const goal = (icon, label, v, of, color, hint, test) => (test && (of = sts.filter(s => s.k < today || (s.k === today && test(s))).length), `<div class="hgoal"><span class="hg-i" style="background:color-mix(in srgb, ${color} 16%, transparent);color:${color}">${icon}</span>
+    <span class="hg-t"><b>${label}</b><span class="muted small">${hint}</span></span><span class="hg-v num">${of ? `<b>${v}</b>/${of}` : ""}</span>
+    ${test ? dots(test, color) : `<div class="hslots">${Array.from({ length: of }, (_, i) => `<i class="${i < v ? "on" : ""}" style="--c:${color}"></i>`).join("")}</div>`}</div>`);
+  const prevSts = periodKeys(shiftKey(-1)).map(dayStats), sc = periodScore(sts, today), prev = periodScore(prevSts, today), prevLogged = prevSts.filter(s => s.logged).length;
   const st = streak(), best = Math.max(st, S.settings.bestStreak || 0);
   if (best > (S.settings.bestStreak || 0)) { S.settings.bestStreak = best; save(); }
   const perf = past.filter(perfect).length;
-  const delta = sc.n && prev.n ? Math.round(sc.pct - prev.pct) : null;
+  // the score only means something once a day of the period is over; before that, today's goals in plain words
+  const nowSt = sts.find(s => s.k === today), todayN = nowSt ? lvl(nowSt) : 0, period = isWeek ? "la semaine" : isQ ? "ces 3 mois" : "le mois";
+  const prevName = isWeek ? "la semaine dernière" : isQ ? "les 3 mois d'avant" : "le mois dernier";
+  const showPrev = sc.past >= 2 && prevLogged >= 2, live = keys.includes(today);
+  const tiles = [live && st > 0 && `<div class="h3"><span class="h3-i">🔥</span><b class="num">${st}</b><span class="small muted">jour${st > 1 ? "s" : ""} d'affilée</span></div>`,
+    live && best > st && `<div class="h3"><span class="h3-i">🏆</span><b class="num">${best}</b><span class="small muted">record</span></div>`,
+    perf > 0 && `<div class="h3"><span class="h3-i star h3-star">${STAR_SVG}</span><b class="num">${perf}</b><span class="small muted">journée${perf > 1 ? "s" : ""} parfaite${perf > 1 ? "s" : ""}</span></div>`].filter(Boolean);
   $("#histGoals").innerHTML = `
-    <div class="hhero">
+    ${sc.past ? `<div class="hhero">
       <div class="hh-ring">${scoreRing(sc.pct, sc.n)}</div>
-      <div class="hh-t"><span class="label">${isWeek ? "Ta semaine" : isQ ? "Tes 3 mois" : "Ton mois"}</span>
-        <b>${sc.n ? cheer(sc.pct) : "Pas encore de jour noté"}</b>
-        <span class="muted small">${sc.n ? `${sc.ok} objectif${sc.ok > 1 ? "s" : ""} atteint${sc.ok > 1 ? "s" : ""} sur ${sc.of}` : "Note tes repas pour voir ton score."}</span>
-        ${delta != null ? `<span class="hh-d ${delta >= 0 ? "up" : "down"}">${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta)} pts vs ${isWeek ? "semaine précédente" : isQ ? "3 mois d'avant" : "mois précédent"}</span>` : ""}</div>
+      <div class="hh-t"><span class="label">${isWeek ? "Ta semaine" : isQ ? "Tes 3 mois" : "Ton mois"}${helpQ("hist")}</span>
+        <b>${cheer(sc.pct)}</b>
+        <span class="muted small">${sc.ok} objectif${sc.ok > 1 ? "s" : ""} atteint${sc.ok > 1 ? "s" : ""} sur ${sc.of}, en ${sc.n} jour${sc.n > 1 ? "s" : ""}</span>
+        ${showPrev ? `<span class="hh-d ${sc.pct >= prev.pct ? "up" : "down"}">${prevName[0].toUpperCase() + prevName.slice(1)} : ${Math.round(prev.pct)} %</span>` : ""}</div>
     </div>
-    ${sc.n ? `<p class="hh-msg">${esc(insight(sc, when))}</p>` : ""}
-    <div class="hstats3">
-      <div class="h3"><span class="h3-i">🔥</span><b class="num">${st}</b><span class="small muted">jour${st > 1 ? "s" : ""} d'affilée</span></div>
-      <div class="h3"><span class="h3-i">🏆</span><b class="num">${best}</b><span class="small muted">record</span></div>
-      <div class="h3"><span class="h3-i" style="color:#E0A100">★</span><b class="num">${perf}</b><span class="small muted">journée${perf > 1 ? "s" : ""} parfaite${perf > 1 ? "s" : ""}</span></div>
-    </div>
+    ${sc.past >= 2 ? `<p class="hh-msg">${esc(insight(sc, when))}</p>` : ""}`
+    : nowSt ? `<div class="hstart"><span class="label">${isWeek ? "Ta semaine" : isQ ? "Tes 3 mois" : "Ton mois"}</span><b>${period[0].toUpperCase() + period.slice(1)} commence</b>
+      <span class="muted small">${todayN ? `Aujourd'hui : ${todayN} objectif${todayN > 1 ? "s" : ""} sur ${nG} déjà atteint${todayN > 1 ? "s" : ""}.` : `Aujourd'hui : ${nG} objectifs à atteindre.`} Ton score apparaîtra demain.</span></div>`
+    : `<p class="muted small">Pas de jour noté sur cette période.</p>`}
+    ${tiles.length ? `<div class="hstats3 n${tiles.length}">${tiles.join("")}</div>` : ""}
     <h2>Objectifs ${isWeek ? "de la semaine" : isQ ? "des 3 mois" : "du mois"}</h2>
     ${goal("🍽️", "Calories dans la cible", past.filter(s => s.kOk).length, past.length, "var(--accent)", `entre 85 et 108 % · ${past.filter(s => s.over).length} jour${past.filter(s => s.over).length > 1 ? "s" : ""} au-dessus`, s => s.kOk)}
     ${goal("🥚", "Protéines", past.filter(s => s.pOk).length, past.length, "var(--prot)", "au moins 80 % de l'objectif", s => s.pOk)}
