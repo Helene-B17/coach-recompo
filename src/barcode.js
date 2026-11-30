@@ -126,7 +126,7 @@ function servingUnit(txt, sq) {
   if (!m) return null;
   const count = m[1] === "½" ? 0.5 : m[1] ? num(m[1]) : 1, g = (gm ? num(gm[1]) : sq) / (count || 1);
   let name = m[2].trim().toLowerCase().replace(/^(de|d')\s*/, "");
-  if (!name || /^(portion|serving|g|ml|par|pour)$/.test(name)) return null;
+  if (!name || /^(portion|portions|serving|servings|g|gr|grs?|grams?|grammes?|ml|millilitres?|cl|l|par|pour)$/.test(name)) return null;
   if (count > 1) name = name.replace(/aux$/, "au").replace(/([^s])s$/, "$1");
   return g > 0 ? { n: name.slice(0, 30), g: Math.round(g * 10) / 10 } : null;
 }

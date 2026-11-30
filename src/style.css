@@ -1133,3 +1133,10 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 #exLib > .fold > summary h2 { display: inline }
 .hlegend .lg-star { display: inline-flex; vertical-align: -3px; margin-right: 2px }
 .hlegend .lg-star svg { width: 15px; height: 15px; display: block }
+.drow.brow { grid-template-columns: 42px 1fr 40px }
+.frow-ed { width: 44px; text-align: center; font-size: 1.4rem; color: var(--muted) }
+.frow.pn-has .frow-m { opacity: .6 }
+.frow-add b { font-size: .85rem }
+.aai-shot { display: grid; justify-items: center; gap: 6px; padding: 22px 12px; border-radius: 18px; border: 2px dashed var(--accent); background: var(--accent-soft); color: var(--accent); text-align: center; cursor: pointer; font: inherit }
+.aai-shot .ico { width: 40px; height: 40px; stroke-width: 1.6 }
+.aai-shot b { font-size: 1.05rem }
