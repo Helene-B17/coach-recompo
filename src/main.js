@@ -575,10 +575,11 @@ function renderMealSheet() {
         ${sel.size ? `<button class="btn danger" data-act="ms-sel-del">🗑 Retirer${sel.size > 1 ? ` (${sel.size})` : ""}</button>` : ""}</div></div>`; })() : ""}
     <div class="ms-list">${es.length ? es.map(e => {
       const a = entryAmount(e), dsh = dishOfEntry(e), on = !!sel?.has(e.id);
-      const amt = a ? fmtSize(a.g0 * e.qty, a.ml) : xTxt(e.qty, e);
+      const amt = a ? fmtSize(a.g0 * e.qty, a.ml) : xTxt(e.qty, e), serv = dsh ? Math.max(1, num(dsh.serv, 1)) : 1;
+      const dAmt = dsh ? `${e.qty === 1 && serv > 1 ? `1 part (1/${serv})` : `${fr(r1(e.qty))} part${e.qty > 1 ? "s" : ""}`}${(g => g ? " · " + fmtSize(g * e.qty, a?.ml) : "")(a?.g0 || dishPartWeight({ name: e.name })?.g0)}` : "";
       return `<div class="ms-e2${dsh ? " is-dish" : ""}${on ? " sel" : ""}">
-        <button class="ms-row" data-act="ms-tap" data-id="${e.id}" aria-label="${esc(e.name)}${sel ? (on ? ", sélectionné" : "") : " : changer la quantité"}">${sel ? `<span class="ms-ck" aria-hidden="true">${on ? SVG('<path d="m6 12.5 4 4 8-9"/>') : ""}</span>` : foodAva(dsh ? { dish: dsh } : kindOf(e, K))}
-          <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}</b><span class="muted small num">${esc(amt)}</span>${dsh ? macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty) : ""}</span></button>
+        <div class="ms-row" role="button" tabindex="0" data-act="ms-tap" data-id="${e.id}" aria-label="${esc(e.name)}${sel ? (on ? ", sélectionné" : "") : dsh ? " : voir les ingrédients" : " : changer la quantité"}">${sel ? `<span class="ms-ck" aria-hidden="true">${on ? SVG('<path d="m6 12.5 4 4 8-9"/>') : ""}</span>` : foodAva(dsh ? { dish: dsh } : kindOf(e, K))}
+          <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}</b>${dsh && !sel ? `<button class="ms-qty num" data-act="ms-qty" data-id="${e.id}" aria-label="Changer la quantité : ${esc(dAmt)}">${esc(dAmt)}${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', "ico")}</button>` : `<span class="muted small num">${esc(dsh ? dAmt : amt)}</span>`}${dsh ? macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty) : ""}</span></div>
         <div class="ms-ft">${dsh ? (sel ? "<span></span>" : `<button class="ms-ingt" data-act="ms-open" data-id="${e.id}" aria-expanded="${MS.open === e.id}">${dsh.ings.length} ingrédients <span aria-hidden="true">${MS.open === e.id ? "▴" : "▾"}</span></button>`) : macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty)}<b class="num ms-kc">${r0(e.kcal * e.qty)}<small> kcal</small></b></div>
         ${MS.open === e.id && !sel ? entryIngs(e) : ""}
       </div>`; }).join("") : `<p class="muted small">Rien pour l'instant.</p>`}</div>
@@ -2185,6 +2186,7 @@ const ADD_MODES = [
   ["ai", "Décrire", '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5z"/><path d="M8.5 8.5h7M8.5 11.5h4.5"/>'],
 ];
 const MODE_SVG = k => ADD_MODES.find(x => x[0] === k)[2];
+const BACK_SVG = SVG('<path d="M15 5.5 8.5 12l6.5 6.5"/>', "ico back");
 const PLUS_SVG = SVG('<path d="M12 6v12M6 12h12"/>', "ico pl"), CHECK_SVG = SVG('<path d="m6 12.5 4 4 8-9"/>', "ico pl");
 /* One add window everywhere: to a meal ("pdj"…), to the base foods ("base"), to the dish being written ("ing").
    Same tiles, same search (yours + Open Food Facts), same round + and the same quantity screen. */
@@ -2201,7 +2203,7 @@ function openAdd(target, keep) {
     `<div class="amodes" role="group" aria-label="Façon d'ajouter">${ADD_MODES.map(([k, l, d]) => `<button class="amode" data-act="add-mode" data-m="${k}" aria-pressed="${k === "search"}"><span class="amode-i">${SVG(d)}</span><span>${k === "photo" && to !== "meal" && to !== "pn" ? "Étiquette" : l}</span></button>`).join("")}</div>
      <label class="asearch">${SVG(MODE_SVG("search"))}<input type="search" id="foodSearch" placeholder="${to === "ing" ? "Ingrédient, marque…" : to === "pn" ? "Œufs, lentilles, cumin…" : "Aliment, plat, marque…"}" autocomplete="off" aria-label="Chercher"></label><div class="cats" id="foodCats"></div>`,
     `<div class="adone"><span class="adone-n num" id="addN" aria-label="Ajoutés">${n}</span><button class="btn primary adone-b" data-act="add-done">Terminé</button></div>`).replace('class="sheet has-f"', 'class="sheet has-f tall"');
-  if (to === "ing") html = html.replace('data-act="close"', 'data-act="add-done"').replace('aria-label="Fermer">✕', 'aria-label="Retour au plat">←');
+  if (to === "ing") html = html.replace('data-act="close"', 'data-act="add-done"').replace('aria-label="Fermer">✕', 'aria-label="Retour au plat">' + BACK_SVG);
   openModal(html);
   const s = $("#foodSearch"); s.addEventListener("input", () => { addState.q = s.value; addState.sel = null; renderFoodList(); });
   renderFoodList();
@@ -2415,7 +2417,7 @@ function renderPickQty() {
   const f = Q.f, k = kindOf(f), to = addState.to;
   Q.render = renderPickQty;
   el.innerHTML = `<div class="iq">
-    <button class="linkbtn" data-act="pick-back">← Retour</button>
+    <button class="linkbtn back-l" data-act="pick-back">${BACK_SVG} Retour</button>
     <span class="iq-h">${foodAva(k)}<span class="iq-t"><b class="iq-n">${esc(f.name)}${k.dish ? PLAT_TAG : ""}</b><span class="muted small">${Q.x ? (Q.u.cnt ? `${r0(Q.per.kcal * Q.u.g)} kcal / ${esc(Q.u.n)}` : esc(f.portion)) : Q.dishServ > 1 ? `Recette en ${Q.dishServ} parts` : `${r0(Q.per.kcal * 100 * (Q.u?.k === "ml" ? Q.u.g : 1))} kcal / 100 ${Q.ml ? "ml" : "g"}`}</span></span>${foodStar(f.name)}</span>
     ${qtyHtml("pk", Q)}
     <button class="btn primary big" data-act="pick-add">${to === "ing" ? "Ajouter au plat" : to === "base" ? "Ajouter à mes aliments" : "Ajouter"} · <span class="num" id="pkK"></span> kcal</button></div>`;
@@ -2442,7 +2444,7 @@ function openEntryEdit(id) {
   const e = day().entries.find(x => x.id === id); if (!e) return;
   const a = entryAmount(e);
   EE = { id, meal: e.meal, Q: pickState({ edit: true, name: e.name, portion: e.portion, kcal: e.kcal, p: e.p, g: e.g, l: e.l, fv: e.fv || 0, ...(a ? { grams: a.g0, ml: a.ml } : {}), unitSet: e.unitSet, pack: e.pack, lastQ: e.qty }) };
-  openModal(sheet(mealLabel(e.meal), `<div id="eeBody"></div>`).replace('data-act="close"', 'data-act="ee-back"').replace('aria-label="Fermer">✕', 'aria-label="Retour au repas">←'), () => { EE = null; });
+  openModal(sheet(mealLabel(e.meal), `<div id="eeBody"></div>`).replace('data-act="close"', 'data-act="ee-back"').replace('aria-label="Fermer">✕', 'aria-label="Retour au repas">' + BACK_SVG), () => { EE = null; });
   renderEntryEdit();
 }
 function renderEntryEdit() {
@@ -2753,7 +2755,7 @@ function openIngNew() {
     </div>
     <label class="row small" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" id="inFv" style="flex:0 0 auto;width:20px;height:20px"> <span>C'est un fruit ou un légume (compte dans les 5 par jour)</span></label>
     <div class="actions"><button class="btn primary" id="inAdd">Ajouter au plat</button></div>`);
-  html = html.replace('data-act="close"', 'data-act="dd-add-ing"').replace('aria-label="Fermer">✕', 'aria-label="Retour aux ingrédients">←');
+  html = html.replace('data-act="close"', 'data-act="dd-add-ing"').replace('aria-label="Fermer">✕', 'aria-label="Retour aux ingrédients">' + BACK_SVG);
   openModal(html);
   $("#inCat").value = "veg"; $("#inFv").checked = true;
   $("#inCat").onchange = () => { $("#inFv").checked = $("#inCat").value === "veg"; };
@@ -2782,7 +2784,7 @@ let IE = null;
 function openIngEdit(i) {
   const it = DD?.ings[i]; if (!it) return;
   IE = { i, Q: ingQ(it), unitNew: false };
-  openModal(sheet(DD.name || "Ingrédient", `<div id="ieBody"></div>`).replace('data-act="close"', 'data-act="ie-back"').replace('aria-label="Fermer">✕', 'aria-label="Retour au plat">←'), () => { IE = null; });
+  openModal(sheet(DD.name || "Ingrédient", `<div id="ieBody"></div>`).replace('data-act="close"', 'data-act="ie-back"').replace('aria-label="Fermer">✕', 'aria-label="Retour au plat">' + BACK_SVG), () => { IE = null; });
   renderIngEdit();
 }
 function renderIngEdit() {
@@ -2823,8 +2825,8 @@ function openScan(meal) {
     <div class="row"><input type="text" id="eanInput" inputmode="numeric" placeholder="Ou tape le numéro : 3017620422003" style="flex:3 1 200px"><button class="btn soft" id="eanGo" style="flex:0 0 auto">Chercher</button></div>
     <div id="scanOut" class="est"></div>
     <p class="note">Produit introuvable ou sans valeurs ? <button class="btn ghost sm" data-act="label-photo" data-meal="${meal}">Photographier l'étiquette</button> et Claude lit le tableau nutritionnel.</p>`);
-  if (forIng) html = html.replace('data-act="close"', 'data-act="dd-add-ing"').replace('aria-label="Fermer">✕', 'aria-label="Retour aux ingrédients">←');
-  if (!forIng) html = html.replace('data-act="close"', `data-act="add-back" data-meal="${meal}"`).replace('aria-label="Fermer">✕', 'aria-label="Retour">←');
+  if (forIng) html = html.replace('data-act="close"', 'data-act="dd-add-ing"').replace('aria-label="Fermer">✕', 'aria-label="Retour aux ingrédients">' + BACK_SVG);
+  if (!forIng) html = html.replace('data-act="close"', `data-act="add-back" data-meal="${meal}"`).replace('aria-label="Fermer">✕', 'aria-label="Retour">' + BACK_SVG);
   openModal(html, stopScanner);
   $("#eanGo").onclick = () => handleCode($("#eanInput").value, meal);
   if (live) {
@@ -3211,8 +3213,11 @@ document.addEventListener("click", e => {
     case "ms-tap": {
       if (MS.lp) { MS.lp = false; return; }
       if (MS.sel) { const id = b.dataset.id; MS.sel.has(id) ? MS.sel.delete(id) : MS.sel.add(id); if (!MS.sel.size) MS.sel = null; return renderMealSheet(); }
+      const en = day().entries.find(x => x.id === b.dataset.id);
+      if (en && dishOfEntry(en)) { MS.open = MS.open === en.id ? null : en.id; MS.ing = null; return renderMealSheet(); }
       return openEntryEdit(b.dataset.id);
     }
+    case "ms-qty": return openEntryEdit(b.dataset.id);
     case "ms-sel-on": MS.sel = new Set(); return renderMealSheet();
     case "ms-sel-off": MS.sel = null; return renderMealSheet();
     case "ms-sel-del": { const ids = MS.sel; if (!ids?.size) return; if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Supprimer ?"; return; } const dd = ensureDay(); dd.entries = dd.entries.filter(x => !ids.has(x.id)); MS.sel = null; saveDay(); renderAll(); return toast(`${ids.size} retiré${ids.size > 1 ? "s" : ""}`); }

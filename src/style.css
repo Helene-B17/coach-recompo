@@ -1265,3 +1265,17 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .msel .btn.danger { color: var(--danger); background: var(--surface) }
 .msel .btn.soft { background: color-mix(in srgb, var(--accent) 18%, var(--surface)) }
 .ms-e2.sel { background: var(--accent-soft); border-radius: 16px; border-top-color: transparent } .ms-e2.sel .ms-row { background: none } .ms-e2.sel + .ms-e2 { border-top-color: transparent }
+
+/* dish in a meal: the amount is a button that opens the quantity; a little room above "N ingrédients" */
+.ms-qty { justify-self: start; display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 1px; padding: 4px 10px 4px 12px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--surface); color: var(--accent); font-weight: 700; font-size: .82rem; cursor: pointer }
+.ms-qty .ico { width: 14px; height: 14px; stroke-width: 2.2 }
+.ms-qty:active { background: var(--accent-soft) }
+.ms-e2.is-dish .ms-ft { padding-top: 8px }
+.ms-row[role="button"] { cursor: pointer }
+/* unit chips: no scroll area (it drew a pale band under the chosen chip on Android) */
+.qx-units { flex-wrap: wrap; overflow: visible; padding-bottom: 0 }
+/* back: a centred chevron, same weight as the other icons */
+.close .ico.back { width: 22px; height: 22px; stroke-width: 2.4; display: block; margin: auto }
+.back-l { display: inline-flex; align-items: center; gap: 4px }
+.back-l .ico.back { width: 18px; height: 18px; stroke-width: 2.4 }
+.sheet.qty-step .iq > .btn.big, .iq-foot, #dmBody > .btn.big { box-shadow: 0 12px 0 0 var(--surface); margin-top: 6px }
