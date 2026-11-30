@@ -1279,3 +1279,16 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .back-l { display: inline-flex; align-items: center; gap: 4px }
 .back-l .ico.back { width: 18px; height: 18px; stroke-width: 2.4 }
 .sheet.qty-step .iq > .btn.big, .iq-foot, #dmBody > .btn.big { box-shadow: 0 12px 0 0 var(--surface); margin-top: 6px }
+
+/* meal sheet card: left column = photo + kcal, right = text */
+.ms-row { grid-template-columns: 50px 1fr; gap: 16px; padding-left: 8px }
+.ms-row .fava, .ms-row .ms-ck { justify-self: center }
+.ms-ft { display: grid; grid-template-columns: 50px 1fr; column-gap: 16px; row-gap: 6px; align-items: center; padding: 6px 8px 12px 8px }
+.ms-e2.is-dish .ms-ft { padding: 6px 8px 12px 8px }
+.ms-ft .ms-kc { grid-row: 1; grid-column: 1; display: flex; flex-direction: column; align-items: center; line-height: 1.05; font-size: 1.05rem }
+.ms-ft .ms-kc small { font-size: .68rem; font-weight: 600; color: var(--muted) }
+.ms-ft .ms-mac { grid-row: 1; grid-column: 2; gap: 14px; font-size: .9rem; color: var(--ink) }
+.ms-ft .ms-mac b { font-weight: 800; margin-right: 1px }
+.ms-ft .ms-ingt { grid-column: 2; justify-self: start; margin-top: 2px }
+.msel { width: 100%; box-sizing: border-box; justify-self: stretch; justify-content: stretch; grid-template-columns: 1fr }
+.msel-h { gap: 12px }

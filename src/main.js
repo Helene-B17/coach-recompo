@@ -528,7 +528,7 @@ function openMeal(m) {
   renderMealSheet();
 }
 const MS = { open: null, ing: null, sel: null, lp: false };
-const macLine = (p, g, l) => `<div class="ms-mac num"><span><i style="background:var(--prot)"></i><b style="color:var(--prot)">${fr(r1(p))}</b> g prot.</span><span><i style="background:var(--carb)"></i><b style="color:var(--carb)">${fr(r1(g))}</b> g gluc.</span><span><i style="background:var(--fat)"></i><b style="color:var(--fat)">${fr(r1(l))}</b> g lip.</span></div>`;
+const macLine = (p, g, l) => `<div class="ms-mac num" aria-label="Protéines ${fr(r1(p))} g, glucides ${fr(r1(g))} g, lipides ${fr(r1(l))} g"><span><b style="color:var(--prot)">P</b> ${fr(r1(p))}</span><span><b style="color:var(--carb)">G</b> ${fr(r1(g))}</span><span><b style="color:var(--fat)">L</b> ${fr(r1(l))}</span></div>`;
 // the recipe kept on the entry (dish since deleted or renamed) comes first, else the dish of the same name
 const dishOfEntry = e => e.dish?.ings?.length ? e.dish : Object.values(S.foods).find(f => f.ings?.length && f.name.toLowerCase() === String(e.name).toLowerCase());
 // before a dish disappears (deleted or renamed), past meals keep a copy of its recipe so their details stay visible
@@ -569,7 +569,7 @@ function renderMealSheet() {
       ${mac("Protéines", sub.p, "var(--prot)")}${mac("Glucides", sub.g, "var(--carb)")}${mac("Lipides", sub.l, "var(--fat)")}</div>
     ${macroStack(sub.p, sub.g, sub.l)}
     ${sel ? (() => { const one = sel.size === 1 ? es.find(e => sel.has(e.id)) : null;
-      return `<div class="msel"><div class="msel-h"><b class="num">${sel.size} sélectionné${sel.size > 1 ? "s" : ""}</b><button class="linkbtn" data-act="ms-sel-off">Annuler</button></div>
+      return `<div class="msel"><div class="msel-h"><b class="num">${sel.size ? `${sel.size} sélectionné${sel.size > 1 ? "s" : ""}` : "Touche pour sélectionner"}</b><button class="linkbtn" data-act="ms-sel-off">Annuler</button></div>
       <div class="msel-b">${one ? `<button class="btn${isDef(one) ? " soft" : ""}" data-act="ms-def" data-id="${one.id}" aria-pressed="${isDef(one)}">📌 ${isDef(one) ? "Noté chaque jour" : `Chaque jour au ${esc(mealLabel(m).toLowerCase())}`}</button>`
         : sel.size > 1 ? `<button class="btn primary" data-act="ms-to-dish">${ic("pot")} Créer un plat</button>` : ""}
         ${sel.size ? `<button class="btn danger" data-act="ms-sel-del">🗑 Retirer${sel.size > 1 ? ` (${sel.size})` : ""}</button>` : ""}</div></div>`; })() : ""}
@@ -579,8 +579,8 @@ function renderMealSheet() {
       const dAmt = dsh ? `${e.qty === 1 && serv > 1 ? `1 part (1/${serv})` : `${fr(r1(e.qty))} part${e.qty > 1 ? "s" : ""}`}${(g => g ? " · " + fmtSize(g * e.qty, a?.ml) : "")(a?.g0 || dishPartWeight({ name: e.name })?.g0)}` : "";
       return `<div class="ms-e2${dsh ? " is-dish" : ""}${on ? " sel" : ""}">
         <div class="ms-row" role="button" tabindex="0" data-act="ms-tap" data-id="${e.id}" aria-label="${esc(e.name)}${sel ? (on ? ", sélectionné" : "") : dsh ? " : voir les ingrédients" : " : changer la quantité"}">${sel ? `<span class="ms-ck" aria-hidden="true">${on ? SVG('<path d="m6 12.5 4 4 8-9"/>') : ""}</span>` : foodAva(dsh ? { dish: dsh } : kindOf(e, K))}
-          <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}</b>${dsh && !sel ? `<button class="ms-qty num" data-act="ms-qty" data-id="${e.id}" aria-label="Changer la quantité : ${esc(dAmt)}">${esc(dAmt)}${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', "ico")}</button>` : `<span class="muted small num">${esc(dsh ? dAmt : amt)}</span>`}${dsh ? macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty) : ""}</span></div>
-        <div class="ms-ft">${dsh ? (sel ? "<span></span>" : `<button class="ms-ingt" data-act="ms-open" data-id="${e.id}" aria-expanded="${MS.open === e.id}">${dsh.ings.length} ingrédients <span aria-hidden="true">${MS.open === e.id ? "▴" : "▾"}</span></button>`) : macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty)}<b class="num ms-kc">${r0(e.kcal * e.qty)}<small> kcal</small></b></div>
+          <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}</b>${dsh && !sel ? `<button class="ms-qty num" data-act="ms-qty" data-id="${e.id}" aria-label="Changer la quantité : ${esc(dAmt)}">${esc(dAmt)}${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', "ico")}</button>` : `<span class="muted small num">${esc(dsh ? dAmt : amt)}</span>`}</span></div>
+        <div class="ms-ft"><b class="num ms-kc">${r0(e.kcal * e.qty)}<small>kcal</small></b>${macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty)}${dsh && !sel ? `<button class="ms-ingt" data-act="ms-open" data-id="${e.id}" aria-expanded="${MS.open === e.id}">${dsh.ings.length} ingrédients <span aria-hidden="true">${MS.open === e.id ? "▴" : "▾"}</span></button>` : ""}</div>
         ${MS.open === e.id && !sel ? entryIngs(e) : ""}
       </div>`; }).join("") : `<p class="muted small">Rien pour l'instant.</p>`}</div>
     ${sel ? "" : `<div class="ms-acts2"><button class="btn primary big" data-act="open-add" data-meal="${m}">${PLUS_SVG} Ajouter</button>
