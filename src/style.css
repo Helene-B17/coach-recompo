@@ -1302,3 +1302,15 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .ms-mac i { width: auto; height: auto; background: none; border-radius: 0; font-style: normal; font-weight: 600; margin-right: 3px }
 .ms-mac b { font-weight: 800 }
 .ms-pie { width: 20px; height: 20px; flex: 0 0 auto; align-self: center; margin-left: 2px }
+
+/* fruits & veg: icons + round plus, ideas fold */
+.fvline { display: flex; align-items: center; gap: 10px }
+.fvline .fvrow { flex: 1 1 auto; min-width: 0 }
+.fv-plus { flex: 0 0 auto }
+.fv-ideas { justify-self: start; margin-top: 2px; font-weight: 700 }
+.fvl-r { display: inline-flex; align-items: center; gap: 10px }
+.fv-minus { width: 30px; height: 30px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 1.1rem; line-height: 1; cursor: pointer; display: grid; place-items: center }
+
+.fv-ideas { justify-self: start; text-decoration: none; font-weight: 600 }
+.fv-ideas[aria-expanded="true"] { background: color-mix(in srgb, var(--ok) 14%, var(--surface)) }
+#fv .fv-sea { margin-top: 0 }

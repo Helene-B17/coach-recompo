@@ -346,7 +346,7 @@ const HELP = {
   fv: `<p><b>1 portion = 80 à 100 g</b>, soit à peu près la taille d'un poing : une pomme, 2 clémentines, une poignée de fruits rouges, un bol de soupe (½ à 2 portions selon la taille), une assiette de crudités, une demi-assiette de légumes cuits.</p>
     <p><b>Ça compte</b> : frais, surgelés ou en conserve, crus ou cuits, en soupe, en compote sans sucre ajouté. Les <b>graines</b> (courge, chia, lin, tournesol, sésame) aussi : une poignée de 30 g = 1 portion, une cuillère à soupe = ½. Un verre de jus 100 % pur jus compte pour une seule portion par jour au maximum.</p>
     <p><b>Ça ne compte pas</b> : les pommes de terre (ce sont des féculents) et les légumes secs comme les lentilles ou les pois chiches (excellents pour les protéines, mais comptés à part).</p>
-    <p>Touche les fruits pour voir ce qui a été compté aujourd'hui. Un fruit ou légume pas noté dans un repas : « ＋ 1 portion ». Pour en retirer une, garde le doigt appuyé sur ce bouton. Repère du PNNS (mangerbouger.fr).</p>`,
+    <p>Touche les fruits pour voir ce qui a été compté aujourd'hui. Un fruit ou légume pas noté dans un repas : le bouton ＋. Pour en retirer un, touche les fruits puis − sur la ligne « Ajouté à la main ». « Idées » propose des fruits et légumes de saison : touche-en un pour l'ajouter à un repas. Repère du PNNS (mangerbouger.fr).</p>`,
 };
 let helpBtn = null;
 function closeHelp() { $("#helpPop")?.remove(); helpBtn = null; }
@@ -368,26 +368,22 @@ addEventListener("scroll", () => { if (helpBtn) closeHelp(); }, true);
 addEventListener("keydown", e => { if (e.key === "Escape") closeHelp(); });
 
 const FV_ICONS = ["🍎", "🥕", "🥦", "🍓", "🍅", "🍐", "🥒", "🍊", "🫐", "🥬"];
-let fvHelp = false, fvDetail = false;
+let fvHelp = false, fvDetail = false, fvIdeas = false;
 function renderFv() {
   const card = $("#fv"); card.hidden = S.settings.fvShow === false; if (card.hidden) return;
   const d = day(), n = totals(d).fv, goal = S.settings.fvGoal || 5, slots = Math.max(goal, Math.ceil(n));
   const fromMeals = r1(n - (d.fvAdj || 0));
   const counted = d.entries.filter(e => (e.fv || 0) * num(e.qty, 1) > 0.04);
-  card.innerHTML = `<div class="card-h"><h2>Fruits et légumes${helpQ("fv")}</h2><span class="muted small num">${fr(r1(n))} / ${goal}${n >= goal ? " ✓" : ""} <button class="fv-chev" data-act="fv-detail" aria-label="Voir ce qui a été compté">${fvDetail ? "▴" : "▾"}</button></span></div>
-    <button class="fvrow" data-act="fv-detail" aria-expanded="${fvDetail}" aria-label="Voir ce qui a été compté">${Array.from({ length: slots }, (_, i) => { const f = Math.max(0, Math.min(1, n - i)); return `<span class="fvs ${f >= 1 ? "on" : f > 0 ? "half" : ""}" aria-hidden="true">${FV_ICONS[i % FV_ICONS.length]}</span>`; }).join("")}</button>
-    ${fvDetail ? `<div class="fvlist">${counted.length || d.fvAdj ? counted.map(e => `<div class="fvl"><span>${esc(e.name)} <span class="muted small">· ${esc(mealLabel(e.meal).toLowerCase())}</span></span><b class="num">${fr(r1(e.fv * num(e.qty, 1)))}</b></div>`).join("")
-        + (d.fvAdj ? `<div class="fvl"><span>Ajouté à la main</span><b class="num">${d.fvAdj > 0 ? "+" : ""}${fr(r1(d.fvAdj))}</b></div>` : "")
-      : `<p class="muted small">Rien de compté pour l'instant aujourd'hui.</p>`}</div>
-      <div class="fv-sea"><div class="fv-sea-h"><b class="small">🌱 De saison en ${esc(dateOf(S.date).toLocaleDateString("fr-FR", { month: "long" }))}</b><button class="linkbtn small" data-act="season-all">Liste complète</button></div>
-        <div class="chips">${seasonNow().map(x => `<button class="chip sm" data-act="season" data-n="${esc(x.n)}">${x.i} ${esc(x.n)}</button>`).join("")}</div>
-        <span class="muted small">Touche-en un pour l'ajouter à un repas.</span></div>` : ""}
-    <div class="fvctl2"><button class="btn soft fv-one" data-act="fv" data-d="1" aria-label="Ajouter une portion de fruits ou légumes (appui long pour en retirer une)">＋ 1 portion</button></div>`;
-  // long press on "+ 1 portion" takes one back
-  const one = card.querySelector(".fv-one"); let lt = null;
-  one.onpointerdown = () => { lt = setTimeout(() => { lt = "done"; one.dataset.skip = "1"; const dd = ensureDay(), cur = totals(dd).fv; if (cur <= 0) return; dd.fvAdj = r1((dd.fvAdj || 0) - Math.min(1, cur)); saveDay(); renderFv(); renderWeek(); toast("Une portion retirée"); }, 550); };
-  one.onpointerup = one.onpointerleave = one.onpointercancel = () => { if (lt !== "done") clearTimeout(lt); lt = null; };
-  one.oncontextmenu = e => e.preventDefault();
+  const shown = Math.min(n, goal), adj = r1(d.fvAdj || 0);
+  card.innerHTML = `<div class="card-h"><h2>Fruits et légumes${helpQ("fv")}</h2><span class="muted small num">${fr(r1(shown))} / ${goal}${n >= goal ? " ✓" : ""} <button class="fv-chev" data-act="fv-detail" aria-label="Voir ce qui a été compté">${fvDetail ? "▴" : "▾"}</button></span></div>
+    <div class="fvline"><button class="fvrow" data-act="fv-detail" aria-expanded="${fvDetail}" aria-label="Voir ce qui a été compté">${Array.from({ length: goal }, (_, i) => { const f = Math.max(0, Math.min(1, n - i)); return `<span class="fvs ${f >= 1 ? "on" : f > 0 ? "half" : ""}" aria-hidden="true">${FV_ICONS[i % FV_ICONS.length]}</span>`; }).join("")}</button>
+      <button class="frow-add fv-plus" data-act="fv" data-d="1" aria-label="Ajouter une portion de fruits ou légumes">${PLUS_SVG}</button></div>
+    ${fvDetail ? `<div class="fvlist">${counted.length || adj ? counted.map(e => `<div class="fvl"><span>${esc(e.name)} <span class="muted small">· ${esc(mealLabel(e.meal).toLowerCase())}</span></span><b class="num">${fr(r1(e.fv * num(e.qty, 1)))}</b></div>`).join("")
+        + (adj ? `<div class="fvl"><span>Ajouté à la main</span><span class="fvl-r"><b class="num">${adj > 0 ? "+" : ""}${fr(adj)}</b>${adj > 0 ? `<button class="fv-minus" data-act="fv-minus" aria-label="Retirer une portion ajoutée à la main">−</button>` : ""}</span></div>` : "")
+      : `<p class="muted small">Rien de compté pour l'instant aujourd'hui.</p>`}</div>` : ""}
+    <button class="chip sm fv-ideas" data-act="fv-ideas" aria-expanded="${fvIdeas}">🌱 Idées de saison <span aria-hidden="true">${fvIdeas ? "▴" : "▾"}</span></button>
+    ${fvIdeas ? `<div class="fv-sea">
+        <div class="chips">${seasonNow().map(x => `<button class="chip sm" data-act="season" data-n="${esc(x.n)}">${x.i} ${esc(x.n)}</button>`).join("")}<button class="linkbtn small" data-act="season-all">Tout le mois ›</button></div></div>` : ""}`;
 }
 
 /* ---------- render: protein ideas (bottom of the page) ---------- */
@@ -531,7 +527,7 @@ const MS = { open: null, ing: null, sel: null, lp: false };
 const macPie = (p, g, l) => { const v = [[p * 4, "--prot"], [g * 4, "--carb"], [l * 9, "--fat"]], tot = v.reduce((a, x) => a + x[0], 0); if (!tot) return "";
   const C = 2 * Math.PI * 8; let off = 0;
   return `<svg class="ms-pie" viewBox="0 0 22 22" aria-hidden="true">${v.map(([k, c]) => { const len = k / tot * C, o = off; off += len; return len ? `<circle cx="11" cy="11" r="8" fill="none" stroke="var(${c})" stroke-width="5" stroke-dasharray="${len} ${C}" stroke-dashoffset="${-o}" transform="rotate(-90 11 11)"/>` : ""; }).join("")}</svg>`; };
-const macLine = (p, g, l, pie) => `<div class="ms-mac num" aria-label="Protéines ${fr(r1(p))} g, glucides ${fr(r1(g))} g, lipides ${fr(r1(l))} g"><span><i style="color:var(--prot)">P</i><b style="color:var(--prot)">${fr(r1(p))}</b></span><span><i style="color:var(--carb)">G</i><b style="color:var(--carb)">${fr(r1(g))}</b></span><span><i style="color:var(--fat)">L</i><b style="color:var(--fat)">${fr(r1(l))}</b></span>${pie ? macPie(p, g, l) : ""}</div>`;
+const macLine = (p, g, l, pie) => `<div class="ms-mac num" aria-label="Protéines ${fr(r1(p))} g, glucides ${fr(r1(g))} g, lipides ${fr(r1(l))} g"><span><i style="color:var(--prot)">Prot.</i><b style="color:var(--prot)">${fr(r1(p))}</b></span><span><i style="color:var(--carb)">Gluc.</i><b style="color:var(--carb)">${fr(r1(g))}</b></span><span><i style="color:var(--fat)">Lip.</i><b style="color:var(--fat)">${fr(r1(l))}</b></span>${pie ? macPie(p, g, l) : ""}</div>`;
 // the recipe kept on the entry (dish since deleted or renamed) comes first, else the dish of the same name
 const dishOfEntry = e => e.dish?.ings?.length ? e.dish : Object.values(S.foods).find(f => f.ings?.length && f.name.toLowerCase() === String(e.name).toLowerCase());
 // before a dish disappears (deleted or renamed), past meals keep a copy of its recipe so their details stay visible
@@ -3200,7 +3196,9 @@ document.addEventListener("click", e => {
       save(); renderAll(); return toast("Enregistré dans Mes plats");
     }
     case "del-entry": { const dd = ensureDay(); dd.entries = dd.entries.filter(x => x.id !== b.dataset.id); saveDay(); return renderAll(); }
-    case "fv": { if (b.dataset.skip) { delete b.dataset.skip; return; } const dd = ensureDay(); const cur = totals(dd).fv; dd.fvAdj = r1((dd.fvAdj || 0) + Math.max(num(b.dataset.d), -cur)); saveDay(); renderFv(); return renderWeek(); }
+    case "fv-ideas": fvIdeas = !fvIdeas; return renderFv();
+    case "fv-minus": { const dd = ensureDay(); dd.fvAdj = r1(Math.max(0, (dd.fvAdj || 0) - 1)); saveDay(); renderFv(); renderWeek(); return toast("Une portion retirée"); }
+    case "fv": { const dd = ensureDay(); const cur = totals(dd).fv; dd.fvAdj = r1((dd.fvAdj || 0) + Math.max(num(b.dataset.d), -cur)); saveDay(); renderFv(); return renderWeek(); }
     case "sum-bonus": sumBonus = !sumBonus; clearTimeout(sumBonusT); if (sumBonus) sumBonusT = setTimeout(() => { sumBonus = false; renderSum(); }, 5000); return renderSum();
     case "rec-import": return importRecipe(REC.url);
     case "rec-site-add": REC.addOpen = !REC.addOpen; renderRecipes(); return REC.addOpen && $("#rsN").focus();
