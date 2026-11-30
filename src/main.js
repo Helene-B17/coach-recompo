@@ -547,7 +547,7 @@ function entryIngs(e) {
     return `<button class="ms-ing" data-act="ms-ing" data-k="${e.id}:${i}" aria-expanded="${open}">
       <span class="ms-ing-n">${esc(it.name)}${ingDots(f.ings, i)}</span><span class="muted small num">${esc(ingLabel(sc))}</span>
       ${open ? `<span class="ms-ing-d"><b class="num">${r0(v.kcal)} kcal</b>${macLine(v.p, v.g, v.l)}</span>` : ""}</button>`;
-  }).join("")}<span class="muted small">${f.serv > 1 ? `Ta part : ${fr(e.qty)} sur ${f.serv} de la recette. ` : ""}Touche un ingrédient pour ses calories et macros.</span>${f.tips?.length ? tipsHtml(f.tips, false) : ""}</div>`;
+  }).join("")}${f.tips?.length ? tipsHtml(f.tips, false) : ""}<button class="linkbtn danger ms-del" data-act="ms-del" data-id="${e.id}">🗑 Retirer du repas</button></div>`;
 }
 const fmtSize = (v, ml) => v >= 1000 ? fr(r1(v / 1000)) + (ml ? " L" : " kg") : r0(v) + (ml ? " ml" : " g");
 function rememberUnit(name, ml) {
@@ -3274,6 +3274,7 @@ document.addEventListener("click", e => {
     case "ms-to-dish": return MS.sel?.size && dishFromEntries(MS.sel);
     case "ee-back": return openMeal(EE?.meal || "dej");
     case "ee-save": return saveEntryEdit();
+    case "ms-del": { if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Retirer ce plat ?"; return; } const dd = ensureDay(), en = dd.entries.find(x => x.id === b.dataset.id); if (!en) return; dd.entries = dd.entries.filter(x => x !== en); MS.open = null; saveDay(); renderMealSheet(); renderAll(); return toast(en.name + " retiré"); }
     case "ee-del": { const m = EE?.meal, dd = ensureDay(), en = dd.entries.find(x => x.id === EE?.id); if (!en) return; dd.entries = dd.entries.filter(x => x !== en); saveDay(); openMeal(m); renderAll(); return toast(en.name + " retiré"); }
     case "help": return showHelp(b);
     case "season": closeHelp(); return seasonPick(b.dataset.n);
