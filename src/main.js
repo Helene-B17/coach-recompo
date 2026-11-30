@@ -1199,7 +1199,8 @@ function renderHistCharts() {
   const Lg = done(sts), PLg = done(prevSts), Ps = doneAll(sts), PPs = doneAll(prevSts), anyFood = food(sts).length, anyDay = past(sts).length;
   const wait = `<p class="hc-sub">Ta moyenne apparaîtra demain, une fois la journée finie.</p>`;
   const renfo = s => s.d.acts.filter(isRenfo).reduce((a, x) => a + x.min, 0);
-  const plural = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
+  // "3 jours sur 5", "aucun jour sur 2", "1 jour sur 1"
+  const hit = (n, of) => `${n ? n : "aucun"} jour${n > 1 ? "s" : ""} sur ${of}`;
   // trend against the period before: green when it goes the right way
   const trend = (cur, prev, unit, good, dec) => {
     if (cur == null || prev == null) return "";
@@ -1226,14 +1227,14 @@ function renderHistCharts() {
     const ok = Lg.filter(s => s.kOk).length, over = Lg.filter(s => s.over).length;
     const chart = curveChart("kcal", pts((g, lg) => { const v = avg(lg, s => s.t.kcal), t = avg(lg.length ? lg : g, s => s.tg.kcal); return { v, band: [t * 0.85, t * 1.08], ok: v != null && v >= t * 0.85 && v <= t * 1.08, over: v != null && v > t * 1.08 }; }), { color: "var(--accent)", min: 1500, label: "Calories" });
     html += card("hkcal", "Calories", a != null ? nf(a) : null, "kcal / jour", a != null && pa != null ? trend(a, pa, "", d => Math.abs(a - tg) <= Math.abs(pa - ptg)) : "",
-      Lg.length ? `${ok} jour${ok > 1 ? "s" : ""} sur ${Lg.length} dans la cible${over ? ` · ${over} au-dessus` : ""}` : anyFood ? wait : "", anyFood ? chart : none,
+      Lg.length ? `Dans la cible : ${hit(ok, Lg.length)}${over ? ` · au-dessus : ${over}` : ""}` : anyFood ? wait : "", anyFood ? chart : none,
       anyFood ? `<span>${LN("var(--accent)")}mangé</span><span>${BD("var(--accent)")}zone visée</span><span>${DOT("var(--warn)")}au-dessus</span>` : "");
   }
   // protein
   {
     const a = avg(Lg, s => s.t.p), pa = avg(PLg, s => s.t.p), tg = r0(avg(Lg.length ? Lg : Ps, s => s.tg.p) || targets(day()).p), ok = Lg.filter(s => s.pOk).length;
     const chart = curveChart("prot", pts((g, lg) => { const v = avg(lg, s => s.t.p), t = avg(lg.length ? lg : g, s => s.tg.p); return { v, band: [t * 0.8, Infinity], ok: v != null && v >= t * 0.8 }; }), { color: "var(--prot)", min: 60, label: "Protéines" });
-    html += card("hprot", "Protéines", a != null ? r0(a) : null, "g / jour", trend(a, pa, " g", d => d > 0), Lg.length ? `${ok} jour${ok > 1 ? "s" : ""} sur ${Lg.length} à 80 % de ton objectif (${tg} g)` : anyFood ? wait : "", anyFood ? chart : none,
+    html += card("hprot", "Protéines", a != null ? r0(a) : null, "g / jour", trend(a, pa, " g", d => d > 0), Lg.length ? `Objectif atteint (80 % de ${tg} g) : ${hit(ok, Lg.length)}` : anyFood ? wait : "", anyFood ? chart : none,
       anyFood ? `<span>${LN("var(--prot)")}mangé</span><span>${BD("var(--prot)")}à partir de 80 %</span>` : "");
   }
   // where the calories come from
@@ -1252,14 +1253,14 @@ function renderHistCharts() {
     const wd = arr => arr.filter(s => s.k < today && (s.d.water || 0) > 0), W = wd(sts), PW = wd(prevSts), anyW = sts.some(s => s.k <= today && (s.d.water || 0) > 0);
     const a = avg(W, s => s.d.water), pa = avg(PW, s => s.d.water), ok = W.filter(s => s.d.water >= wG).length, ml = S.settings.waterMl || 250;
     const chart = curveChart("water", pts(g => { const p = g.filter(s => s.k <= today && (s.d.water || 0) > 0); const v = avg(p, s => s.d.water); return { v, band: [wG, Infinity], ok: v != null && v >= wG }; }), { color: "var(--move)", min: wG * 1.3, label: "Eau" });
-    html += card("hwater", "Eau", a != null ? fr(a) : null, `verres / jour · ${fr(a * ml / 1000 || 0)} L`, trend(a, pa, "", d => d > 0, true), W.length ? `${ok} jour${ok > 1 ? "s" : ""} sur ${W.length} à ${wG} verres` : anyW ? wait : "",
+    html += card("hwater", "Eau", a != null ? fr(a) : null, `verres / jour · ${fr(a * ml / 1000 || 0)} L`, trend(a, pa, "", d => d > 0, true), W.length ? `Objectif de ${wG} verres atteint : ${hit(ok, W.length)}` : anyW ? wait : "",
       anyW ? chart : `<p class="hc-sub">Pas d'eau notée sur cette période.</p>`, anyW ? `<span>${LN("var(--move)")}verres</span><span>${BD("var(--move)")}objectif atteint</span>` : "");
   }
   // fruits and vegetables
   if (fvOn) {
     const a = avg(Lg, s => s.fv), pa = avg(PLg, s => s.fv), ok = Lg.filter(s => s.fvOk).length;
     const chart = curveChart("fv", pts((g, lg) => { const v = avg(lg, s => s.fv); return { v, band: [fvG, Infinity], ok: v != null && v >= fvG }; }), { color: "var(--ok)", min: fvG * 1.3, label: "Fruits et légumes" });
-    html += card("hfv", "Fruits et légumes", a != null ? fr(a) : null, "portions / jour", trend(a, pa, "", d => d > 0, true), Lg.length ? `${ok} jour${ok > 1 ? "s" : ""} sur ${Lg.length} à ${fvG} portions` : anyFood ? wait : "", anyFood ? chart : none,
+    html += card("hfv", "Fruits et légumes", a != null ? fr(a) : null, "portions / jour", trend(a, pa, "", d => d > 0, true), Lg.length ? `Objectif de ${fvG} portions atteint : ${hit(ok, Lg.length)}` : anyFood ? wait : "", anyFood ? chart : none,
       anyFood ? `<span>${LN("var(--ok)")}portions</span><span>${BD("var(--ok)")}objectif atteint</span>` : "");
   }
   // activity
@@ -1269,7 +1270,7 @@ function renderHistCharts() {
     const chart = curveChart("move", pts(g => { const p = past(g); if (!p.length) return { v: null }; const v = p.reduce((x, s) => x + s.mins, 0) / p.length; return { v, v2: p.reduce((x, s) => x + renfo(s), 0) / p.length, band: [mg, Infinity], ok: v >= mg }; }),
       { color: "var(--move)", color2: rf ? "var(--danger)" : null, min: mg * 1.3, label: "Minutes d'activité" });
     html += card("hmove", "Activité", a != null ? r0(a) : null, "min / jour", trend(a, pa, " min", d => d > 0),
-      Ps.length ? `${ok} jour${ok > 1 ? "s" : ""} sur ${Ps.length} à ${mg} min · ${nf(kc)} kcal dépensées` : anyDay ? wait : "", anyDay ? chart : "",
+      Ps.length ? `Objectif de ${mg} min atteint : ${hit(ok, Ps.length)} · ${nf(kc)} kcal dépensées` : anyDay ? wait : "", anyDay ? chart : "",
       anyDay ? `<span>${LN("var(--move)")}toutes activités</span>${rf ? `<span>${LN("var(--danger)")}renfo</span>` : ""}<span>${BD("var(--move)")}objectif atteint</span>` : "");
   }
   el.innerHTML = html;
