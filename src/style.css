@@ -1321,3 +1321,10 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .ms-ft .ms-ingt { grid-column: 2 / 4 }
 .ms-qty { margin-left: -6px }
 .ms-e2:not(.is-dish) .ms-ft { padding-right: 14px }
+
+/* ring inside the macro line, pushed to the right edge: centred on the line and lined up across rows */
+.ms-ft .ms-mac { grid-column: 2 / 4; min-width: 0 }
+.ms-ft .ms-mac .ms-pie { grid-row: auto; grid-column: auto; margin-left: auto; align-self: center }
+.ms-ft .ms-mac { position: relative; padding-right: 30px; gap: 10px; font-size: .88rem }
+.ms-ft .ms-mac .ms-pie { position: absolute; right: 0; top: 50%; transform: translateY(-50%); margin: 0 }
+.ms-mac i { margin-right: 2px }
