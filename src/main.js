@@ -1170,7 +1170,7 @@ function curveChart(id, pts, o) {
       : `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="3.4" fill="${p.ok || p.over ? c : "var(--surface)"}" stroke="${c}" stroke-width="2"/>`;
   });
   const last = real.filter(({ p }) => !p.today).at(-1) || real.at(-1);
-  if (last) { const lx = x(last.i); s += `<text x="${lx.toFixed(1)}" y="${(y(last.p.v) - 9).toFixed(1)}" text-anchor="${lx > W - 40 ? "end" : lx < L + 30 ? "start" : "middle"}" font-size="11.5" font-weight="700" fill="var(--ink)">${lab(last.p.v)}</text>`; }
+  if (last) { const lx = x(last.i); s += `<text x="${lx.toFixed(1)}" y="${Math.max(11, y(last.p.v) - 14).toFixed(1)}" text-anchor="${lx > W - 40 ? "end" : lx < L + 30 ? "start" : "middle"}" font-size="11.5" font-weight="700" fill="var(--ink)" stroke="var(--surface)" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${lab(last.p.v)}</text>`; }
   pts.forEach((p, i) => {
     if (p.label) s += `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="${p.today || p.cur ? "var(--ink)" : "var(--muted)"}" font-weight="${p.today || p.cur ? 700 : 400}">${esc(p.label)}</text>`;
     if (p.k && !p.fut) s += `<rect class="hit" x="${(x(i) - bw / 2).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" fill="transparent" data-act="hist-day" data-k="${p.k}"><title>${esc(fmtDate(p.k))}</title></rect>`;
@@ -1275,6 +1275,14 @@ function renderHistCharts() {
   el.innerHTML = html;
 }
 
+// after a pinch-zoom to tap a small day, come back to normal size: briefly locking the scale resets it on phones
+function resetZoom() {
+  if (!(window.visualViewport?.scale > 1.01)) return;
+  const m = document.querySelector('meta[name="viewport"]'); if (!m) return;
+  const c = m.getAttribute("content");
+  m.setAttribute("content", c + ", maximum-scale=1");
+  setTimeout(() => m.setAttribute("content", c), 400);
+}
 function openHistDay(k) {
   const st = dayStats(k), d = st.d;
   const row = (ok, color, label, val, hint) => `<div class="hd-row"><span class="dot" style="background:${color}"></span><span><b>${label}</b><br><span class="muted small num">${val}</span></span><span class="hd-ok ${ok ? "ok" : ""}">${ok ? "✓ atteint" : hint}</span></div>`;
@@ -3577,7 +3585,7 @@ document.addEventListener("click", e => {
     case "sess-open": return openSession(b.dataset.id);
     case "hist-prev": return shiftPeriod(-1);
     case "hist-next": return shiftPeriod(1);
-    case "hist-day": return openHistDay(b.dataset.k);
+    case "hist-day": resetZoom(); return openHistDay(b.dataset.k);
     case "hist-open": S.date = b.dataset.k; S.tab = "jour"; closeModal(); renderAll(); return window.scrollTo(0, 0);
     case "del-act": { const dd = ensureDay(); dd.acts = dd.acts.filter(x => x.id !== b.dataset.id); saveDay(); return renderAll(); }
     case "sess-fav": { const id = b.dataset.id, cur = sessFavs(); S.settings.sessFav = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]; save(); renderMove();
