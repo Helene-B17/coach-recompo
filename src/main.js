@@ -547,7 +547,7 @@ function entryIngs(e) {
     return `<button class="ms-ing" data-act="ms-ing" data-k="${e.id}:${i}" aria-expanded="${open}">
       <span class="ms-ing-n">${esc(it.name)}${ingDots(f.ings, i)}</span><span class="muted small num">${esc(ingLabel(sc))}</span>
       ${open ? `<span class="ms-ing-d"><b class="num">${r0(v.kcal)} kcal</b>${macLine(v.p, v.g, v.l)}</span>` : ""}</button>`;
-  }).join("")}${f.tips?.length ? tipsHtml(f.tips, false) : ""}<button class="linkbtn danger ms-del" data-act="ms-del" data-id="${e.id}">🗑 Retirer du repas</button></div>`;
+  }).join("")}${f.tips?.length ? tipsHtml(f.tips, false) : ""}</div>`;
 }
 const fmtSize = (v, ml) => v >= 1000 ? fr(r1(v / 1000)) + (ml ? " L" : " kg") : r0(v) + (ml ? " ml" : " g");
 function rememberUnit(name, ml) {
@@ -581,7 +581,7 @@ function renderMealSheet() {
         <div class="ms-row" role="button" tabindex="0" data-act="ms-tap" data-id="${e.id}" aria-label="${esc(e.name)}${sel ? (on ? ", sélectionné" : "") : dsh ? " : voir les ingrédients" : " : changer la quantité"}">${sel ? `<span class="ms-ck" aria-hidden="true">${on ? SVG('<path d="m6 12.5 4 4 8-9"/>') : ""}</span>` : foodAva(dsh ? { dish: dsh } : kindOf(e, K))}
           <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}</b>${dsh && !sel ? `<button class="ms-qty num" data-act="ms-qty" data-id="${e.id}" aria-label="Changer la quantité : ${esc(dAmt)}">${esc(dAmt)}${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', "ico")}</button>` : `<span class="muted small num">${esc(dsh ? dAmt : amt)}</span>`}</span></div>
         <div class="ms-ft" data-act="${sel || !dsh ? "ms-tap" : "ms-open"}" data-id="${e.id}"><b class="num ms-kc">${r0(e.kcal * e.qty)}<small>kcal</small></b>${macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty, true)}${dsh && !sel ? `<button class="ms-ingt" data-act="ms-open" data-id="${e.id}" aria-expanded="${MS.open === e.id}">${dsh.ings.length} ingrédients <span aria-hidden="true">${MS.open === e.id ? "▴" : "▾"}</span></button>` : ""}</div>
-        ${MS.open === e.id && !sel ? entryIngs(e) : ""}
+        ${MS.open === e.id && !sel ? entryIngs(e) + `<button class="linkbtn danger ms-del" data-act="ms-del" data-id="${e.id}">🗑 Retirer du repas</button>` : ""}
       </div>`; }).join("") : `<p class="muted small">Rien pour l'instant.</p>`}</div>
     ${sel ? "" : `<div class="ms-acts2"><button class="btn primary big" data-act="open-add" data-meal="${m}">${PLUS_SVG} Ajouter</button>
       ${yHas ? `<button class="btn" data-act="copy-y" data-meal="${m}">↺ Comme hier</button>` : ""}
