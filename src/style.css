@@ -1370,3 +1370,30 @@ a.linkbtn { text-decoration: none }
 .mv-stats { grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 8px; align-items: baseline }
 .mv-stats div { display: contents }
 .mv-stats b { min-width: 0; justify-self: end; text-align: right }
+
+/* categories of dishes: big tiles with an emoji */
+.ctiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 10px 0 4px }
+.ctile { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 16px; padding: 14px 8px 12px; display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 104px; font: inherit; font-weight: 700; text-align: center; line-height: 1.2; cursor: pointer }
+.ctile .ce { font-size: 2.2rem; line-height: 1.1 }
+.ctile .cn { overflow-wrap: anywhere }
+.ctile small { color: var(--muted); font-weight: 600; font-size: .78rem }
+.ctile.new { border-style: dashed; color: var(--muted); background: none }
+.ctile.new .ce { font-size: 1.8rem }
+.ctile:active { transform: scale(.98) }
+.dcat-h { display: flex; align-items: center; gap: 8px; padding: 8px 0 6px }
+.dcat-t { flex: 1; min-width: 0; font-weight: 800; font-size: 1.08rem }
+.cated { display: grid; grid-template-columns: 84px 1fr; gap: 10px; margin-bottom: 14px }
+.cat-emo { font-size: 1.6rem; text-align: center }
+.cat-del { margin-top: 12px }
+.cat-del.confirm { background: var(--danger); color: #fff; border-color: transparent }
+.cflist { display: grid }
+.cf-o { display: grid; grid-template-columns: auto 40px 1fr; gap: 12px; align-items: center; padding: 8px 2px; border-top: 1px solid var(--line); font-weight: 600; cursor: pointer }
+.cf-o input { width: 22px; height: 22px; accent-color: var(--accent) }
+.cf-o .dthumb { width: 40px; height: 40px; font-size: 1.15rem; border-radius: 10px }
+/* a session or an exercise done again */
+.done-grp { display: inline-flex; align-items: center; gap: 6px }
+.done-grp .done-b { cursor: default }
+.ex-do { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px }
+.ex-min { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px }
+.ex-min { gap: 5px }
+.ex-min .chip { min-width: 38px; padding-left: 8px; padding-right: 8px; justify-content: center }
