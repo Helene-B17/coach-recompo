@@ -1314,3 +1314,10 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .fv-ideas { justify-self: start; text-decoration: none; font-weight: 600 }
 .fv-ideas[aria-expanded="true"] { background: color-mix(in srgb, var(--ok) 14%, var(--surface)) }
 #fv .fv-sea { margin-top: 0 }
+
+/* macro ring in its own fixed column, so the rings of a meal line up */
+.ms-e2 .ms-ft, .ms-e2.is-dish .ms-ft { grid-template-columns: 50px 1fr 22px }
+.ms-ft .ms-pie { grid-row: 1; grid-column: 3; align-self: center; justify-self: end; margin: 0 }
+.ms-ft .ms-ingt { grid-column: 2 / 4 }
+.ms-qty { margin-left: -6px }
+.ms-e2:not(.is-dish) .ms-ft { padding-right: 14px }
