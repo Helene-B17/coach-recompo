@@ -384,10 +384,9 @@ for (const x of IDEAS) { if (x.m.includes("c")) x.m = x.m.replace("c", ""), x.c 
 export const ACTS = [
   { id: "marche", name: "Marche", icon: "🚶‍♀️", met: [2.8, 3.5, 4.5], renfo: false, min: 30 },
   { id: "velo", name: "Vélo d'appartement", icon: "🚴‍♀️", met: [3.5, 5.5, 7], renfo: false, min: 30 },
-  { id: "pedalier", name: "Pédalier sous le bureau", icon: "🦶", met: [2, 2.5, 3.5], renfo: false, min: 30 },
   { id: "natation", name: "Natation", icon: "🏊‍♀️", met: [5, 6, 8], renfo: false, min: 30 },
   { id: "danse", name: "Danse", icon: "💃", met: [3.5, 5, 6.5], renfo: false, min: 10 },
-  { id: "halteres", name: "Renforcement / haltères", icon: "🏋️‍♀️", met: [2.8, 3.5, 5], renfo: true, min: 10 },
+  { id: "halteres", name: "Renforcement", icon: "🏋️‍♀️", met: [2.8, 3.5, 5], renfo: true, min: 10 },
   { id: "pilates", name: "Pilates / yoga", icon: "🧘‍♀️", met: [2.5, 3, 4], renfo: true, min: 20 },
   { id: "menage", name: "Ménage actif", icon: "🧹", met: [2.8, 3.3, 4], renfo: false, min: 20 },
   { id: "autre", name: "Autre activité", icon: "✨", met: [3, 4, 6], renfo: false, min: 20 },

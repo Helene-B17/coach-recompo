@@ -581,7 +581,7 @@ function renderMealSheet() {
         <div class="ms-row" role="button" tabindex="0" data-act="ms-tap" data-id="${e.id}" aria-label="${esc(e.name)}${sel ? (on ? ", sélectionné" : "") : dsh ? " : voir les ingrédients" : " : changer la quantité"}">${sel ? `<span class="ms-ck" aria-hidden="true">${on ? SVG('<path d="m6 12.5 4 4 8-9"/>') : ""}</span>` : foodAva(dsh ? { dish: dsh } : kindOf(e, K))}
           <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}</b>${dsh && !sel ? `<button class="ms-qty num" data-act="ms-qty" data-id="${e.id}" aria-label="Changer la quantité : ${esc(dAmt)}">${esc(dAmt)}${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', "ico")}</button>` : `<span class="muted small num">${esc(dsh ? dAmt : amt)}</span>`}</span></div>
         <div class="ms-ft" data-act="${sel || !dsh ? "ms-tap" : "ms-open"}" data-id="${e.id}"><b class="num ms-kc">${r0(e.kcal * e.qty)}<small>kcal</small></b>${macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty, true)}${dsh && !sel ? `<button class="ms-ingt" data-act="ms-open" data-id="${e.id}" aria-expanded="${MS.open === e.id}">${dsh.ings.length} ingrédients <span aria-hidden="true">${MS.open === e.id ? "▴" : "▾"}</span></button>` : ""}</div>
-        ${MS.open === e.id && !sel ? entryIngs(e) + `<button class="linkbtn danger ms-del" data-act="ms-del" data-id="${e.id}">🗑 Retirer du repas</button>` : ""}
+        ${MS.open === e.id && !sel ? entryIngs(e) + `<div class="ms-delr"><button class="icobtn danger ms-del" data-act="ms-del" data-id="${e.id}" aria-label="Retirer ${esc(e.name)} du repas" title="Retirer du repas">${TRASH_SVG}</button></div>` : ""}
       </div>`; }).join("") : `<p class="muted small">Rien pour l'instant.</p>`}</div>
     ${sel ? "" : `<div class="ms-acts2"><button class="btn primary big" data-act="open-add" data-meal="${m}">${PLUS_SVG} Ajouter</button>
       ${yHas ? `<button class="btn" data-act="copy-y" data-meal="${m}">↺ Comme hier</button>` : ""}
@@ -889,7 +889,7 @@ function renderLog() {
   const anyFav = favs().length || sessFavs().length; LG.recents ||= LG.id ? [] : habitActs();
   el.innerHTML = `
     ${!LG.id && (anyFav || LG.recents.length) ? `<div class="lg-favs">
-      ${anyFav ? `<div class="card-h"><b>⭐ Favoris${helpQ("favs")}</b>${favs().length ? `<button class="linkbtn" data-act="fav-manage">Gérer</button>` : ""}</div>
+      ${anyFav ? `<div class="card-h"><b>⭐ Favoris${helpQ("favs")}</b>${favs().length ? `<button class="icobtn" data-act="fav-manage" aria-label="Gérer les favoris" title="Gérer les favoris">${GEAR_SVG}</button>` : ""}</div>
       <div class="chips">${SESSIONS.filter(x => isSessFav(x.id)).map(x => `<button class="chip fav" data-act="sess-open" data-id="${x.id}">▶ ${esc(x.name)} · ${Math.max(1, Math.round(sessSec(x) / 60))} min</button>`).join("")}${favs().map(f => `<button class="chip fav" data-act="fav-log" data-id="${f.id}">${actIcon(f)} ${esc(favLabel(f))} · ${f.min} min</button>`).join("")}</div>` : ""}
       ${LG.recents.length ? `<b class="small">🕘 Comme d'habitude</b><div class="chips">${LG.recents.map((f, i) => `<button class="chip" data-act="recent-log" data-i="${i}">${actIcon(f)} ${esc(favLabel(f))} · ${f.min} min</button>`).join("")}</div>` : ""}</div>` : ""}
     <div class="tiles">${ACTS.filter(a => !a.group).map(a => `<button class="tile" data-act="lg-type" data-id="${a.id}" aria-pressed="${a.id === LG.actId}"><span class="ti">${a.icon}</span><span>${esc(a.name)}</span></button>`).join("")}
@@ -2187,6 +2187,8 @@ const ADD_MODES = [
 ];
 const MODE_SVG = k => ADD_MODES.find(x => x[0] === k)[2];
 const BACK_SVG = SVG('<path d="M15 5.5 8.5 12l6.5 6.5"/>', "ico back");
+const GEAR_SVG = SVG('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>');
+const TRASH_SVG = SVG('<path d="M4.5 7h15M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4.5h6V7"/>');
 const PLUS_SVG = SVG('<path d="M12 6v12M6 12h12"/>', "ico pl"), CHECK_SVG = SVG('<path d="m6 12.5 4 4 8-9"/>', "ico pl");
 /* One add window everywhere: to a meal ("pdj"…), to the base foods ("base"), to the dish being written ("ing").
    Same tiles, same search (yours + Open Food Facts), same round + and the same quantity screen. */
@@ -2449,7 +2451,7 @@ function renderPickQty() {
   const f = Q.f, k = kindOf(f), to = addState.to;
   Q.render = renderPickQty;
   el.innerHTML = `<div class="iq">
-    <button class="linkbtn back-l" data-act="pick-back">${BACK_SVG} Retour</button>
+    <button class="icobtn back-l" data-act="pick-back" aria-label="Retour" title="Retour">${BACK_SVG}</button>
     <span class="iq-h">${foodAva(k)}<span class="iq-t"><b class="iq-n">${esc(f.name)}${k.dish ? PLAT_TAG : ""}</b><span class="muted small">${Q.x ? (Q.u.cnt ? `${r0(Q.per.kcal * Q.u.g)} kcal / ${esc(Q.u.n)}` : esc(f.portion)) : Q.dishServ > 1 ? `Recette en ${Q.dishServ} parts` : `${r0(Q.per.kcal * 100 * (Q.u?.k === "ml" ? Q.u.g : 1))} kcal / 100 ${Q.ml ? "ml" : "g"}`}</span></span>${foodStar(f.name)}</span>
     ${qtyHtml("pk", Q)}
     <button class="btn primary big" data-act="pick-add">${to === "ing" ? "Ajouter au plat" : to === "base" ? "Ajouter à mes aliments" : "Ajouter"} · <span class="num" id="pkK"></span> kcal</button></div>`;
@@ -2626,7 +2628,7 @@ function renderDishEd() {
     ${DD.tips?.length && !DD.imp ? tipsHtml(DD.tips, true) : ""}
     ${!isProduct && (hasIngs || legacy) ? `<div class="boost">${DD.imp ? dishImpHtml() : `<div class="boost-h"><span class="boost-i">💪</span><span><b>Booster les protéines</b><br><span class="muted small">Claude garde ta recette et propose 1 à 3 astuces discrètes (graines, skyr, pain complet…).</span></span></div>
       <button class="btn boost-b" data-act="dd-imp">Voir les astuces de Claude</button>`}</div>` : ""}
-    ${DD.id ? `<button class="linkbtn danger dd-del" data-act="dish-del" data-id="${esc(DD.id)}">🗑 Supprimer ce plat</button>` : ""}
+    ${DD.id ? `<button class="linkbtn danger dd-del" data-act="dish-del" data-id="${esc(DD.id)}">${TRASH_SVG} Supprimer ce plat</button>` : ""}
     ${DD.claude ? `<div class="dfoot dfoot-c"><label class="dd-keep"><input type="checkbox" id="ddKeep" ${DD.claude.save ? "checked" : ""}> Enregistrer dans mes plats</label><button class="btn primary" id="ddCOk" data-act="dd-claude-ok">${DD.claude.multi ? "OK" : `Ajouter au ${esc(mealLabel(DD.claude.meal).toLowerCase())} · ${r0(dishVals().kcal)} kcal`}</button></div>`
       : `<div class="dfoot"><button class="btn primary" data-act="dd-save">Enregistrer</button></div>`}`;
   $("#dName").oninput = e => { DD.name = e.target.value; };
@@ -2764,8 +2766,8 @@ async function runImport() {
 }
 
 // saved tips (from an imported file, or kept from Claude's suggestions)
-const noteHtml = (note, del) => `<div class="dtips dnote"><div class="dtips-h"><b>💬 L'avis de Claude</b>${del ? `<button class="linkbtn" data-act="dd-note-del">Effacer</button>` : ""}</div><p>${esc(note)}</p></div>`;
-const tipsHtml = (tips, del) => tips?.length ? `<div class="dtips"><div class="dtips-h"><b>💡 Astuces pour ce plat</b>${del ? `<button class="linkbtn" data-act="dd-tips-del">Effacer</button>` : ""}</div>${changesHtml(tips)}<span class="muted small">Gains en protéines par part. Elles ne sont pas comptées dans les valeurs du plat.</span></div>` : "";
+const noteHtml = (note, del) => `<div class="dtips dnote"><div class="dtips-h"><b>💬 L'avis de Claude</b>${del ? `<button class="icobtn sm" data-act="dd-note-del" aria-label="Effacer l'avis de Claude" title="Effacer">${TRASH_SVG}</button>` : ""}</div><p>${esc(note)}</p></div>`;
+const tipsHtml = (tips, del) => tips?.length ? `<div class="dtips"><div class="dtips-h"><b>💡 Astuces pour ce plat</b>${del ? `<button class="icobtn sm" data-act="dd-tips-del" aria-label="Effacer les astuces" title="Effacer">${TRASH_SVG}</button>` : ""}</div>${changesHtml(tips)}<span class="muted small">Gains en protéines par part. Elles ne sont pas comptées dans les valeurs du plat.</span></div>` : "";
 function dishRecord(src) {
   const ings = src.ings, serv = Math.max(1, src.serv), v = ings.length ? per(ingTotal(ings), serv) : src.manual;
   return { name: src.name.trim().slice(0, 120), portion: (src.portion || "").trim().slice(0, 80) || (src.ean ? "1 portion" : `1 part (1/${serv})`), serv, ings,
@@ -2841,7 +2843,7 @@ function renderIngEdit() {
     ${Q.x ? "" : IE.unitNew ? `<div class="unit-new"><span>1</span><input type="text" id="ieUN" placeholder="tranche, pièce…" aria-label="Nom de l'unité"><span>=</span><input type="number" id="ieUG" inputmode="decimal" min="0" step="1" placeholder="10" aria-label="Poids en grammes"><span>g</span>
       <button class="btn primary sm" data-act="ie-unit-ok">OK</button><button class="btn ghost sm" data-act="ie-unit">Annuler</button></div>` : `<button class="linkbtn" data-act="ie-unit">＋ Autre unité (tranche, pièce…)</button>`}
     <button class="btn primary big" data-act="ie-save">OK · <span class="num" id="ieK"></span> kcal</button>
-    <button class="linkbtn danger" data-act="ie-del">Retirer du plat</button></div>`;
+    <button class="linkbtn danger" data-act="ie-del">${TRASH_SVG} Retirer du plat</button></div>`;
   qtyWire("ie", () => { $("#ieK").textContent = r0(qVals(Q).kcal); });
   if (IE.unitNew) $("#ieUN")?.focus();
 }
@@ -3292,7 +3294,7 @@ document.addEventListener("click", e => {
     case "ms-to-dish": return MS.sel?.size && dishFromEntries(MS.sel);
     case "ee-back": return openMeal(EE?.meal || "dej");
     case "ee-save": return saveEntryEdit();
-    case "ms-del": { if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Retirer ce plat ?"; return; } const dd = ensureDay(), en = dd.entries.find(x => x.id === b.dataset.id); if (!en) return; dd.entries = dd.entries.filter(x => x !== en); MS.open = null; saveDay(); renderMealSheet(); renderAll(); return toast(en.name + " retiré"); }
+    case "ms-del": { if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.classList.add("confirm"); b.innerHTML = TRASH_SVG + "<span>Retirer ?</span>"; return; } const dd = ensureDay(), en = dd.entries.find(x => x.id === b.dataset.id); if (!en) return; dd.entries = dd.entries.filter(x => x !== en); MS.open = null; saveDay(); renderMealSheet(); renderAll(); return toast(en.name + " retiré"); }
     case "ee-del": { const m = EE?.meal, dd = ensureDay(), en = dd.entries.find(x => x.id === EE?.id); if (!en) return; dd.entries = dd.entries.filter(x => x !== en); saveDay(); openMeal(m); renderAll(); return toast(en.name + " retiré"); }
     case "help": return showHelp(b);
     case "season": closeHelp(); return seasonPick(b.dataset.n);
