@@ -1164,7 +1164,9 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .ing-m .ing-n { flex: 1 1 auto }
 .ing-m .ing-k { flex: 0 0 auto; font-weight: 700; font-size: .9rem }
 .ing-m:active { background: var(--sunk); border-radius: 12px }
-.linkbtn.dd-del { justify-self: center; margin-top: 8px; color: var(--danger) }
+.dd-links { display: flex; justify-content: center; gap: 24px; margin-top: 8px }
+.dd-links .linkbtn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px }
+.dd-links .linkbtn .ico { width: 18px; height: 18px }
 .iq .linkbtn.danger { color: var(--danger); justify-self: center }
 
 /* Bouger: one filter row, compact session rows */
@@ -1453,3 +1455,8 @@ a.linkbtn { text-decoration: none }
 .chg-sel { grid-template-columns: auto auto 1fr; cursor: pointer }
 .chg-sel input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--accent) }
 .chg-t.marque { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--ink) }
+/* profile: tabs inside the folded card, other measures button, history */
+.pf-tabs { margin-top: 2px }
+.pf-ibh { display: inline-flex; align-items: center; gap: 6px }
+.wc-more { justify-self: start }
+.wc-hist { margin-top: 0 }

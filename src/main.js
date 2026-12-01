@@ -257,11 +257,14 @@ function logAct(name, min, met, type, actId) {
 
 /* ---------- render: header ---------- */
 const DAYS_AHEAD = 7;
+const dayName = k => { const t = TODAY(); return k === t ? "Aujourd'hui" : k === addDays(t, -1) ? "Hier" : k === addDays(t, 1) ? "Demain" : dateOf(k).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }); };
+// "d'hier", "de demain", "du mar. 3 déc." for the day on screen when it isn't today (the Plats tab has no date bar)
+const dayOf = k => k === TODAY() ? "" : k === addDays(TODAY(), -1) ? " d'hier" : k === addDays(TODAY(), 1) ? " de demain" : " du " + dayName(k);
 function renderHeader() {
   const t = TODAY();
-  $("#dateLabel").textContent = S.date === t ? "Aujourd'hui" : S.date === addDays(t, -1) ? "Hier" : S.date === addDays(t, 1) ? "Demain" : dateOf(S.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+  $("#dateLabel").textContent = dayName(S.date);
   $("#nextDay").disabled = S.date >= addDays(t, DAYS_AHEAD); // up to a week ahead, to plan the next days
-  $(".datenav").hidden = S.tab === "semaine" || S.tab === "profil";
+  $(".datenav").hidden = S.tab !== "jour" && S.tab !== "bouger"; // the day only matters on the Assiette and Activités
   $$("nav.tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === S.tab)));
   ["jour", "plats", "bouger", "semaine", "profil"].forEach(t2 => { $("#tab-" + t2).hidden = t2 !== S.tab; });
 }
@@ -344,7 +347,7 @@ const HELP = {
   exlib: "Tous les exercices de l'app, rangés selon le matériel : sans matériel, cardio, assise (discret, au bureau), haltères de 2 kg, élastique jaune (résistance légère), tube de résistance à poignées, mini-bandes à passer autour des cuisses, kettlebells de 6, 8 et 12 kg, sangles de suspension fixées en haut d'une porte. Le matériel choisi dans les filtres des mini-séances filtre aussi cette liste ; sur « Tout », chaque matériel a son groupe à déplier. Touche un exercice pour voir comment le faire, le poids conseillé et les mini-séances qui l'utilisent. <b>✓ Fait</b> le note dans ta journée avec les minutes que tu choisis ; ＋ le note encore une fois.",
   pantry: "Ce que tu as déjà chez toi, rangé par endroit (frigo, placard, épices…). <b>＋ Ajouter</b> : cherche un produit (« Dans mes plats » montre les ingrédients de tes recettes), scanne son code-barres, ou touche <b>Décrire</b> pour écrire tes produits en vrac et/ou photographier ton frigo : Claude fait la liste. Le rangement est deviné. Touche un produit pour le renommer, le ranger ailleurs, noter une <b>date limite</b> (l'Assiette te prévient 2 jours avant) ou le marquer <b>🔸 bientôt fini</b> (il passe dans la liste de courses). Dans le Menu, la <b>liste de courses</b> surligne en vert ce que tu as déjà, et ce que tu coches entre dans ton garde-manger. <b>🍳 Que cuisiner ?</b> (ici ou dans Menu) classe tes plats selon ce que tu as ; dans Mes plats, chaque plat indique s'il te manque des ingrédients, et le tri « Faisables » les range.",
   base: "Les aliments simples qu'on retrouve en ajoutant un repas, rangés par catégorie. <b>＋ Ajouter</b> ouvre la même fenêtre que pour un repas : cherche un produit (Open Food Facts), scanne son code-barres, photographie son étiquette ou décris-le à Claude ; le + le range ici avec sa portion habituelle. Tu peux aussi le saisir à la main. Touche un aliment pour corriger ses valeurs, sa portion ou la taille de son paquet, ou pour le masquer.",
-  dishes: "Tes recettes : des assemblages d'aliments de base. Touche un plat pour le modifier, ou ＋ pour l'ajouter à un repas. Tes plats sont rangés par catégories : touche une tuile pour l'ouvrir. Un plat peut être dans plusieurs catégories : coche-les dans le plat, ou ＋ dans la catégorie. « Protéiné » se remplit seul avec les plats à 20 g de protéines ou plus par part. ⚙️ change le nom et l'emoji d'une catégorie, « Nouvelle catégorie » en crée une. Dans une catégorie, le tri ↕ range la liste. <b>Importer</b> ajoute une recette depuis un lien ou un fichier.",
+  dishes: "Tes recettes : des assemblages d'aliments de base. Touche un plat pour le modifier, ou ＋ pour l'ajouter à un repas. Pour une variation, <b>Dupliquer</b> (en bas d'un plat) ou un appui long sur un plat de la liste en ouvre une copie à modifier, photo comprise. Tes plats sont rangés par catégories : touche une tuile pour l'ouvrir. Un plat peut être dans plusieurs catégories : coche-les dans le plat, ou ＋ dans la catégorie. « Protéiné » se remplit seul avec les plats à 20 g de protéines ou plus par part. ⚙️ change le nom et l'emoji d'une catégorie, « Nouvelle catégorie » en crée une. Dans une catégorie, le tri ↕ range la liste. <b>Importer</b> ajoute une recette depuis un lien ou un fichier.",
   fvset: "Repère officiel français : au moins 5 portions de 80 à 100 g par jour. Les portions sont comptées toutes seules à partir de tes repas ; pour tes plats maison, elles viennent des ingrédients.",
   needs: "Objectif calories = métabolisme de base × facteur d'activité − léger déficit, plus une part de l'activité notée dans la journée (si l'option sport est cochée). Les protéines sont calculées par kilo de poids, les lipides en % des calories, les glucides complètent.",
   sport: () => S.settings.sportOn !== false ? `Coché : les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif, et les glucides et lipides permis augmentent avec. Les protéines restent fixes.`
@@ -369,7 +372,7 @@ const HELP = {
   ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Quand ton petit-déj, ton déjeuner et ton dîner sont notés, seuls de petits compléments (laitage, graines, whey neutre ou protéine de pois glissée dans une soupe, une compote, un lait…) sont proposés, pas un repas de plus ; ils s'ajoutent au repas du moment (le dîner le soir). Elles changent chaque jour, et 🔄 en propose d'autres.<br><br><b>✨ Idées de Claude</b> : Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (« Tout réafficher » les fait revenir). <b>＋ Mon idée</b> crée les tiennes.`,
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>. Un jour se coche dès que tu cumules <b>25 minutes de renfo</b> : mini-séances « renfo » (bouton <b>✓ Fait</b> ou minuteur), renforcement, pilates, cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). Les mini-séances du jour s'additionnent ; un chiffre sous le jour montre où tu en es. La marche et le vélo comptent dans tes minutes mais pas ici.`,
   hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, activité, fruits et légumes) sur les jours terminés ; aujourd'hui n'ajoute que les objectifs déjà atteints, jamais de pénalité. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail.",
-  meas: "À noter toutes les 4 à 6 semaines, par exemple avec une balance impédancemètre ou un mètre ruban. Ton poids du jour se note plus haut, dans « Mon évolution ».",
+  meas: "Ton poids se note en un geste sur la ligne ⚖️. <b>＋ Autres mesures</b> : masse grasse, muscle et tour de taille, à noter toutes les 4 à 6 semaines (balance impédancemètre, mètre ruban) ; choisir une date déjà mesurée permet de la corriger. Les boutons Poids, Taille, Gras, Muscle changent la courbe. <b>Historique</b> liste toutes tes mesures (★ = ton bilan de départ).",
   prof: "Tes besoins sont calculés à partir de ton sexe, ton âge, ta taille et ton poids (formule de Mifflin-St Jeor), puis de ton activité au quotidien et de ton objectif. Si tu recopies un bilan InBody, son métabolisme de base est utilisé à la place. Ton sport s'ajoute ensuite jour par jour. Tout se règle à la main dans « Réglages avancés ».",
   inbody: "Recopie ton dernier bilan InBody. Le poids et le métabolisme de base servent à calculer tes besoins.",
   imprec: `<p>1. Sur ton ordinateur, télécharge le <b>modèle</b> et donne-le à Claude (claude.ai) avec des liens de recettes : « ajoute ces recettes à ce fichier en suivant la consigne ».</p>
@@ -1428,13 +1431,35 @@ function renderWeightCard() {
   // for fat and weight going down is the goal; for muscle going up
   const good = WC.k === "mms" ? d > 0 : d < 0;
   const todayW = S.measures["m" + TODAY().replace(/-/g, "")]?.poids;
-  card.innerHTML = `<div class="card-h"><h2>Mon évolution</h2></div>
+  const ms = [...all].reverse(), mv = v => v ? esc(fr(num(v))) : "–";
+  card.innerHTML = `<div class="card-h"><h2>Mon évolution${helpQ("meas")}</h2></div>
     <div class="weigh"><span>⚖️ <b>Mon poids aujourd'hui</b></span><span class="weigh-in"><input type="number" id="qW" step="0.1" min="20" max="300" inputmode="decimal" value="${todayW ? esc(todayW) : ""}" placeholder="${esc(fr(S.settings.weight || 60))}" aria-label="Poids du jour en kg"><span>kg</span><button class="btn primary" data-act="q-weigh">${todayW ? "Modifier" : "Noter"}</button></span></div>
+    <button class="btn soft wc-more" data-act="meas-open"><span aria-hidden="true">＋</span> Autres mesures</button>
     ${all.length ? `<div class="chips" role="group" aria-label="Mesure">${Object.entries(WK).map(([k, [l]]) => `<button class="chip sm" data-act="wc" data-k="${k}" aria-pressed="${k === WC.k}">${l}</button>`).join("")}</div>` : ""}
     ${pts.length ? `${pts.length > 1 ? `<div class="wc-d"><b class="num ${Math.abs(d) < 0.05 ? "" : good ? "good" : "bad"}">${d > 0 ? "+" : d < 0 ? "−" : ""}${fr(Math.abs(d))} ${unit}</b><span class="muted small">depuis le ${esc(fmtDate(first.date))}</span></div>` : ""}
       <div class="chart wc">${lineChart(pts, unit, color)}</div>
 `
-    : all.length ? `<p class="muted small">Pas encore de ${lab.toLowerCase()} noté.</p>` : ""}`;
+    : all.length ? `<p class="muted small">Pas encore de ${lab.toLowerCase()} noté.</p>` : ""}
+    ${ms.length ? `<details class="bd-more wc-hist" data-fold="mhist" ${FOLD.mhist ? "open" : ""}><summary>Historique (${ms.length})</summary>
+      <div class="tablewrap"><table class="mtable"><thead><tr><th>Date</th><th>Poids<br><span>kg</span></th><th>Gras<br><span>%</span></th><th>Muscle<br><span>kg</span></th><th>Taille<br><span>cm</span></th><th></th></tr></thead><tbody>${ms.map(m => `<tr><td class="num">${esc(dateOf(m.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" }))}</td><td class="num">${mv(m.poids)}</td><td class="num">${mv(m.tgc)}</td><td class="num">${mv(m.mms)}</td><td class="num">${mv(m.taille)}</td><td>${m.ref ? `<span class="mref" title="Bilan de départ">★</span>` : `<button class="btn ghost sm" data-act="del-measure" data-id="${esc(m.id)}" aria-label="Supprimer la mesure du ${esc(fmtDate(m.date))}">✕</button>`}</td></tr>`).join("")}</tbody></table></div></details>` : ""}`;
+}
+// fat, muscle and waist: noted now and then, in a sheet (the weight has its own line on the card)
+const MEAS_F = [["tgc", "Masse grasse (%)", 0.1], ["mms", "Muscle MMS (kg)", 0.1], ["taille", "Tour de taille (cm)", 0.5]];
+function openMeas() {
+  const k = TODAY();
+  openModal(sheet("Autres mesures", `<div class="form-grid">
+      <div class="field"><label for="mDate">Date</label><input type="date" id="mDate" value="${k}" max="${k}"></div>
+      ${MEAS_F.map(([f, l, st]) => `<div class="field"><label for="m_${f}">${l}</label><input type="number" id="m_${f}" step="${st}" min="0" inputmode="decimal"></div>`).join("")}
+    </div>`, "", `<button class="btn primary wide" data-act="meas-save">Enregistrer</button>`));
+  // a date already measured shows its values, to correct them
+  const fill = d => { const m = S.measures["m" + d.replace(/-/g, "")] || {}; MEAS_F.forEach(([f]) => { $("#m_" + f).value = m[f] ?? ""; }); };
+  fill(k); $("#mDate").onchange = e => fill(e.target.value || k);
+  setTimeout(() => $("#m_tgc")?.focus(), 60);
+}
+function saveMeas() {
+  const date = $("#mDate").value || TODAY(), vals = Object.fromEntries(MEAS_F.map(([f]) => [f, num($("#m_" + f).value)]));
+  if (!Object.values(vals).some(v => v > 0)) { toast("Note au moins une mesure"); return $("#m_tgc").focus(); }
+  addMeasure(date, vals); save(); closeModal(); renderAll(); toast("Mesures notées");
 }
 
 
@@ -1621,32 +1646,28 @@ function celebrate() {
 /* ---------- render: profile ---------- */
 let editingInbody = false;
 const IB_FIELDS = [["date", "Date du bilan", "date"], ["poids", "Poids (kg)"], ["tgc", "Masse grasse (%)"], ["mg", "Masse grasse (kg)"], ["mms", "Muscle MMS (kg)"], ["visc", "Graisse viscérale (niveau)"], ["bmr", "Métabolisme de base (kcal)"], ["eau", "Eau corporelle (L)"], ["score", "Score InBody"], ["cibleMg", "Objectif gras (kg, ex. -7.8)"], ["cibleMuscle", "Objectif muscle (kg, ex. 7.9)"]];
+// the starting body report (InBody or similar), second tab of "Mon profil"
+function ibHtml() {
+  const ib = S.settings.inbody;
+  if (!ib || editingInbody) return `<span class="label pf-ibh">Bilan InBody ou équivalent${helpQ("inbody")}</span>
+    <div class="form-grid">${IB_FIELDS.map(([k, lab, type]) => `<div class="field"><label for="ib_${k}">${lab}</label><input type="${type || "number"}" id="ib_${k}" ${type ? "" : 'step="0.1" inputmode="decimal"'} value="${esc(ib?.[k] ?? "")}"></div>`).join("")}</div>
+    <div class="row"><button class="btn primary" data-act="ib-save">Enregistrer le bilan</button>${ib ? `<button class="btn ghost" data-act="ib-cancel">Annuler</button>` : ""}</div>`;
+  const stat = (lab, val, st, cls) => `<div class="stat"><span class="label">${lab}</span><b class="num">${val}</b>${st ? `<span class="st ${cls}">${st}</span>` : ""}</div>`;
+  return `<span class="label pf-ibh">Bilan du ${esc(ib.date ? fmtDate(ib.date) : "–")}${ib.score ? ` · score ${esc(ib.score)}/100` : ""}${helpQ("start")}</span>
+    <div class="stats">
+      ${stat("Poids", esc(fr(num(ib.poids))) + " kg")}
+      ${ib.tgc ? stat("Masse grasse", esc(fr(num(ib.tgc))) + " %", ib.tgc > 32 ? "élevée" : ib.tgc > 28 ? "un peu haute" : "dans la norme", ib.tgc > 28 ? "hi" : "ok") : ""}
+      ${ib.mms ? stat("Muscle (MMS)", esc(fr(num(ib.mms))) + " kg") : ""}
+      ${ib.visc ? stat("Graisse viscérale", "niveau " + esc(ib.visc), ib.visc >= 10 ? "limite haute" : "correcte", ib.visc >= 10 ? "hi" : "ok") : ""}
+      ${ib.bmr ? stat("Métabolisme de base", esc(ib.bmr) + " kcal") : ""}
+      ${ib.eau ? stat("Eau corporelle", esc(fr(num(ib.eau))) + " L") : ""}
+    </div>
+    <button class="btn ghost sm" data-act="ib-edit" style="justify-self:start">Modifier le bilan</button>`;
+}
 function renderProfile() {
   renderProf();
-  const ib = S.settings.inbody, tg = targets(day());
-  const card = $("#inbody");
-  if (!ib || editingInbody) {
-    const form = `<div class="form-grid">${IB_FIELDS.map(([k, lab, type]) => `<div class="field"><label for="ib_${k}">${lab}</label><input type="${type || "number"}" id="ib_${k}" ${type ? "" : 'step="0.1" inputmode="decimal"'} value="${esc(ib?.[k] ?? "")}"></div>`).join("")}</div>
-      <button class="btn primary wide" data-act="ib-save">Enregistrer le bilan</button>`;
-    card.innerHTML = ib ? `<div class="card-h"><h2>Mon bilan corporel${helpQ("inbody")}</h2><button class="btn ghost sm" data-act="ib-cancel">Annuler</button></div>${form}`
-      : `<details class="fold" data-fold="ibform" ${FOLD.ibform ? "open" : ""}><summary><span><h2>Mon bilan corporel${helpQ("inbody")}</h2><span class="muted small">Bilan InBody ou équivalent</span></span><span class="chev" aria-hidden="true">▾</span></summary>${form}</details>`;
-  } else {
-    const stat = (lab, val, st, cls) => `<div class="stat"><span class="label">${lab}</span><b class="num">${val}</b>${st ? `<span class="st ${cls}">${st}</span>` : ""}</div>`;
-    card.innerHTML = `<details class="fold" ${FOLD.start ? "open" : ""} data-fold="start"><summary><span><h2>Ton point de départ${helpQ("start")}</h2><span class="muted small">Bilan du ${esc(ib.date ? fmtDate(ib.date) : "–")}${ib.score ? ` · score ${esc(ib.score)}/100` : ""}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
-      <div class="stats">
-        ${stat("Poids", esc(ib.poids) + " kg")}
-        ${ib.tgc ? stat("Masse grasse", esc(ib.tgc) + " %", ib.tgc > 32 ? "élevée" : ib.tgc > 28 ? "un peu haute" : "dans la norme", ib.tgc > 28 ? "hi" : "ok") : ""}
-        ${ib.mms ? stat("Muscle (MMS)", esc(ib.mms) + " kg") : ""}
-        ${ib.visc ? stat("Graisse viscérale", "niveau " + esc(ib.visc), ib.visc >= 10 ? "limite haute" : "correcte", ib.visc >= 10 ? "hi" : "ok") : ""}
-        ${ib.bmr ? stat("Métabolisme de base", esc(ib.bmr) + " kcal") : ""}
-        ${ib.eau ? stat("Eau corporelle", esc(ib.eau) + " L") : ""}
-      </div>
-      <button class="btn ghost sm" data-act="ib-edit" style="justify-self:start">Modifier le bilan</button></details>`;
-  }
-  const ms = [...(ib && ib.date ? [{ id: "ib", date: ib.date, poids: ib.poids, tgc: ib.tgc, mms: ib.mms, ref: true }] : []), ...Object.entries(S.measures).map(([id, m]) => ({ id, ...m }))].sort((a, b) => b.date.localeCompare(a.date));
+  const tg = targets(day());
   renderWeightCard(); renderReminders();
-  const mv = v => v ? esc(fr(num(v))) : "–";
-  $("#measures").innerHTML = ms.length ? `<table class="mtable"><thead><tr><th>Date</th><th>Poids<br><span>kg</span></th><th>Gras<br><span>%</span></th><th>Muscle<br><span>kg</span></th><th>Taille<br><span>cm</span></th><th></th></tr></thead><tbody>${ms.map(m => `<tr><td class="num">${esc(dateOf(m.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" }))}</td><td class="num">${mv(m.poids)}</td><td class="num">${mv(m.tgc)}</td><td class="num">${mv(m.mms)}</td><td class="num">${mv(m.taille)}</td><td>${m.ref ? `<span class="mref" title="Bilan de départ">★</span>` : `<button class="btn ghost sm" data-act="del-measure" data-id="${esc(m.id)}" aria-label="Supprimer">✕</button>`}</td></tr>`).join("")}</tbody></table>` : "";
   $("#keyStatus").textContent = S.settings.apiKey ? "Clé enregistrée sur ce téléphone." : "Pas encore de clé : les fonctions Claude sont désactivées.";
   // localStorage holds about 5 million characters per site in Chrome; photos take most of it
   const used = (() => { try { return (localStorage.getItem(LS_KEY) || "").length; } catch { return 0; } })(), pct = Math.min(100, used / 5e6 * 100);
@@ -1708,7 +1729,7 @@ function renderBanner() {
 /* ---------- my profile: a few plain questions, the needs are computed from them ---------- */
 const PF_GOALS = [["perte", "Perdre du gras", 300], ["recompo", "Affiner, garder le muscle", 100], ["maintien", "Garder mon poids", 0]];
 const PF_ACTS = [["assise", "Assise la plupart du temps", 1.25], ["peu", "Un peu active", 1.4], ["active", "Debout, active", 1.55]];
-let PF = null;
+let PF = null, PTAB = "moi";
 // Mifflin-St Jeor resting metabolism, unless an InBody report gave it
 const pfBmr = p => r0(10 * num(S.settings.weight, 60) + 6.25 * num(p.h, 165) - 5 * num(p.age, 40) + (p.sex === "h" ? 5 : -161));
 function renderProf() {
@@ -1716,14 +1737,20 @@ function renderProf() {
   const s = S.settings; PF ||= { sex: "f", age: "", h: "", goal: "recompo", act: "peu", ...(s.prof || {}) };
   const last = measureSeries().filter(m => num(m.poids) > 0).at(-1), tg = targets(day());
   const seg = (k, opts) => `<div class="seg pf-seg" role="group">${opts.map(([v, l]) => `<button data-act="prof-pick" data-k="${k}" data-v="${v}" aria-pressed="${PF[k] === v}">${esc(l)}</button>`).join("")}</div>`;
-  el.innerHTML = `<div class="card-h"><h2>Mon profil${helpQ("prof")}</h2>${s.prof ? `<span class="muted small num">${tg.base} kcal · ${tg.p} g prot.</span>` : ""}</div>
+  // folded: set once and rarely changed; open until it is filled in
+  const open = FOLD.prof ?? !s.prof;
+  const tab = (t, l) => `<button data-act="prof-tab" data-t="${t}" aria-pressed="${PTAB === t}"><b>${l}</b></button>`;
+  el.innerHTML = `<details class="fold" data-fold="prof" ${open ? "open" : ""}><summary><span><h2>Mon profil${helpQ("prof")}</h2><span class="muted small num">${s.prof ? `${tg.base} kcal · ${tg.p} g de protéines par jour` : "À remplir"}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
+    <div class="seg two pf-tabs" role="group" aria-label="Partie du profil">${tab("moi", "Moi")}${tab("bilan", "Bilan de départ")}</div>
+    ${PTAB === "bilan" ? ibHtml() + "</details>" : `
     ${seg("sex", [["f", "Femme"], ["h", "Homme"]])}
     <div class="form-grid"><div class="field"><label for="pfAge">Âge</label><input type="number" id="pfAge" inputmode="numeric" min="14" max="99" value="${esc(PF.age)}" placeholder="40"></div>
       <div class="field"><label for="pfH">Taille (cm)</label><input type="number" id="pfH" inputmode="numeric" min="120" max="220" value="${esc(PF.h)}" placeholder="165"></div></div>
     <p class="small pf-w">⚖️ Poids : <b class="num">${fr(r1(num(last?.poids || s.weight, 60)))} kg</b> ${last ? `<span class="muted">(${esc(fmtDate(last.date))})</span>` : ""} <button class="linkbtn" data-act="goto-weigh">Mettre à jour</button></p>
     <span class="label">Mon objectif</span>${seg("goal", PF_GOALS)}
     <span class="label">Au quotidien, hors sport</span>${seg("act", PF_ACTS)}
-    <button class="btn primary wide" data-act="prof-save">${s.prof ? "Recalculer mes besoins" : "Calculer mes besoins"}</button>`;
+    <button class="btn primary wide" data-act="prof-save">${s.prof ? "Recalculer mes besoins" : "Calculer mes besoins"}</button></details>`}`;
+  if (PTAB === "bilan") return;
   $("#pfAge").oninput = e => { PF.age = e.target.value; };
   $("#pfH").oninput = e => { PF.h = e.target.value; };
 }
@@ -1820,7 +1847,16 @@ function renderDishes() {
       <span class="drow-r">${foodStar(f.name)}<button class="plus" data-act="dish-to-meal" data-id="${esc(id)}" aria-label="Ajouter ${esc(f.name)} à un repas">+</button></span>
     </div>`).join("")
     : `<p class="muted small">${q ? "Aucun plat ne correspond." : DS.cat === "prot" ? `Aucun plat à ${PROT_MIN} g de protéines ou plus par part.` : "Aucun plat dans cette catégorie."}</p>`);
+  // long press on a dish: a copy to make a variation (not on its ⭐ and ＋ buttons)
+  $$("#dishList .dish-row").forEach(r => {
+    let t = 0;
+    const stop = () => clearTimeout(t);
+    r.onpointerdown = e => { stop(); if (e.target.closest("button")) return; t = setTimeout(() => { DLP = true; setTimeout(() => { DLP = false; }, 700); navigator.vibrate?.(25); dupDish(r.dataset.id); }, 500); };
+    r.onpointerup = r.onpointerleave = r.onpointercancel = stop;
+    r.oncontextmenu = ev => ev.preventDefault();
+  });
 }
+let DLP = false; // a long press just opened a copy: the click that ends it must not open the dish
 // create or change a category: an emoji (phone keyboard) and a name
 function openCatEd(c, food) {
   const ci = c ? (food ? fcatInfo : catInfo)(c) : null;
@@ -1896,7 +1932,7 @@ function renderDishToMeal() {
     ${DM.base ? `<span class="iq-h">${foodAva({ cat: f.cat, name: f.name })}<span class="iq-t"><b class="iq-n">${esc(f.portion)}</b><span class="muted small">${r0(f.kcal)} kcal · ${fr(r1(f.p))} g de protéines</span></span>${foodStar(f.name)}</span>` : ""}
     <div class="mealseg" role="group" aria-label="Repas">${MEALS.map(([m]) => `<button data-act="dm-meal" data-meal="${m}" aria-pressed="${m === DM.meal}"><span aria-hidden="true">${MEAL_ICON[m]}</span>${MEAL_SHORT[m]}</button>`).join("")}</div>
     ${qtyHtml("dm", DM.Q)}
-    <button class="btn primary big" data-act="dm-add">Ajouter au ${esc(mealLabel(DM.meal).toLowerCase())} · <span class="num" id="dmK"></span> kcal</button>
+    <button class="btn primary big" data-act="dm-add">Ajouter au ${esc(mealLabel(DM.meal).toLowerCase())}${esc(dayOf(S.date))} · <span class="num" id="dmK"></span> kcal</button>
     ${DM.base ? `<button class="linkbtn" data-act="base-open-edit" data-id="${esc(DM.id)}">Modifier cet aliment</button>` : ""}`;
   qtyWire("dm", () => { $("#dmK").textContent = r0(qVals(DM.Q).kcal); });
 }
@@ -2933,10 +2969,19 @@ const ingFromClaude = x => ({ name: String(x.name).slice(0, 80), unit: "g", amou
 const ingsForClaude = ings => ings.map(it => `${ingLabel(it)} ${it.name}`).join(", ");
 function dishVals() { return DD.ings.length ? per(ingTotal(DD.ings), Math.max(1, DD.serv)) : DD.manual; }
 
-function openDish(id, presetName) {
+function dishState(id, presetName) {
   const f = id ? S.foods[id] : null;
-  DD = { id, name: f?.name || presetName || "", portion: f?.portion || "", serv: f?.serv || 1, ings: clone(f?.ings || []),
+  return { id, name: f?.name || presetName || "", portion: f?.portion || "", serv: f?.serv || 1, ings: clone(f?.ings || []),
     manual: { kcal: f?.kcal || 0, p: f?.p || 0, g: f?.g || 0, l: f?.l || 0, fv: f?.fv || 0 }, ean: f?.ean || "", recipe: f?.recipe || "", photo: f?.photo || "", note: f?.note || "", url: f?.url || "", types: f ? typesOf(f) : [], tips: clone(f?.tips || []), msg: "", imp: null, aiOpen: !f };
+}
+function openDish(id, presetName) { DD = dishState(id, presetName); showDish(); }
+// a copy to make a variation: everything is kept (photo too), under a new name; nothing is created until "Enregistrer".
+// From the editor it copies what is on screen; from the list (long press), the saved dish.
+function dupDish(id) {
+  const src = DD?.id === id ? DD : S.foods[id] ? dishState(id) : null; if (!src) return;
+  const base = src.name.trim().replace(/\s*\(variante(?: \d+)?\)$/i, ""), names = new Set(Object.values(S.foods).map(f => lc(f.name)));
+  let name = `${base} (variante)`; for (let i = 2; names.has(lc(name)); i++) name = `${base} (variante ${i})`;
+  DD = { ...src, ings: clone(src.ings), tips: clone(src.tips || []), types: [...(src.types || [])], manual: { ...src.manual }, id: null, copyOf: id, name, msg: "", top: false, busy: false, imp: null, aiOpen: false, typeOpen: false };
   showDish();
 }
 // photo → small JPEG (max 480 px) so it fits in the phone's local storage and in backups
@@ -2958,7 +3003,7 @@ function ingAdded() {
   requestAnimationFrame(() => { const rows = $$("#dishEd .ing"), last = rows[rows.length - 1]; (last || $("#dishEd .ing-add"))?.scrollIntoView({ block: "center" }); });
 }
 function showDish() {
-  openModal(sheet(DD.claude ? "Ton plat" : DD.id ? "Modifier le plat" : "Nouveau plat", `<div id="dishEd" class="dished"></div>`));
+  openModal(sheet(DD.claude ? "Ton plat" : DD.id ? "Modifier le plat" : DD.copyOf ? "Variante du plat" : "Nouveau plat", `<div id="dishEd" class="dished"></div>`));
   renderDishEd();
 }
 function renderDishSum() {
@@ -3011,7 +3056,7 @@ function renderDishEd() {
     ${DD.tips?.length && !DD.imp ? tipsHtml(DD.tips, true) : ""}
     ${!isProduct && (hasIngs || legacy) ? `<div class="boost">${DD.imp ? dishImpHtml() : `<div class="boost-h"><span class="boost-i">💪</span><span><b>Booster les protéines</b><br><span class="muted small">Claude garde ta recette et propose 1 à 3 astuces discrètes (graines, skyr, pain complet…).</span></span></div>
       <button class="btn boost-b" data-act="dd-imp">Voir les astuces de Claude</button>`}</div>` : ""}
-    ${DD.id ? `<button class="linkbtn danger dd-del" data-act="dish-del" data-id="${esc(DD.id)}">${TRASH_SVG} Supprimer ce plat</button>` : ""}
+    ${DD.id ? `<div class="dd-links"><button class="linkbtn" data-act="dish-dup" data-id="${esc(DD.id)}">${SVG('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>')} Dupliquer</button><button class="linkbtn danger" data-act="dish-del" data-id="${esc(DD.id)}">${TRASH_SVG} Supprimer</button></div>` : ""}
     ${DD.claude ? `<div class="dfoot dfoot-c"><label class="dd-keep"><input type="checkbox" id="ddKeep" ${DD.claude.save ? "checked" : ""}> Enregistrer dans mes plats</label><button class="btn primary" id="ddCOk" data-act="dd-claude-ok">${DD.claude.multi ? "OK" : `Ajouter au ${esc(mealLabel(DD.claude.meal).toLowerCase())} · ${r0(dishVals().kcal)} kcal`}</button></div>`
       : `<div class="dfoot"><button class="btn primary" data-act="dd-save">Enregistrer</button></div>`}`;
   $("#dName").oninput = e => { DD.name = e.target.value; };
@@ -3555,6 +3600,9 @@ document.addEventListener("click", e => {
     case "goto-profil": S.tab = "profil"; renderHeader(); return window.scrollTo(0, 0);
     case "prof-pick": PF[b.dataset.k] = b.dataset.v; return renderProf();
     case "prof-save": return saveProf();
+    case "prof-tab": PTAB = b.dataset.t; return renderProf();
+    case "meas-open": return openMeas();
+    case "meas-save": return saveMeas();
     case "goto-weigh": { const i = $("#qW"); i?.scrollIntoView({ block: "center" }); return i?.focus(); }
     case "open-add": if (!b.closest("#mealSheet")) openMealId = null; return openAdd(b.dataset.meal);
     case "scan": return openScan(b.dataset.meal);
@@ -3783,7 +3831,8 @@ document.addEventListener("click", e => {
     case "pause": if (T) { if (T.paused) { T.end = Date.now() + T.paused; T.paused = 0; } else T.paused = Math.max(1, T.end - Date.now()); tick(); } return;
     case "skip": if (T) { T.end = Date.now(); T.paused = 0; tick(); } return;
     case "save-sess": { const s = SESSIONS.find(x => x.id === b.dataset.id); closeModal(); return doneSess(s); }
-    case "edit-dish": return openDish(b.dataset.id);
+    case "edit-dish": if (DLP) { DLP = false; return; } return openDish(b.dataset.id);
+    case "dish-dup": return dupDish(b.dataset.id);
     case "dd-to-base": {
       const f = S.foods[DD.id]; if (!f) return;
       const nid = "b" + uid(), gr = num(f.grams) || num((String(f.portion).match(/(\d+(?:[.,]\d+)?)\s*g\b/) || [])[1]?.replace(",", ".")) || 0;
@@ -3876,8 +3925,8 @@ document.addEventListener("click", e => {
     case "q-weigh": { const v = num($("#qW").value); if (!(v >= 20 && v <= 300)) { toast("Indique ton poids en kg."); return $("#qW").focus(); }
       addMeasure(TODAY(), { poids: v }); WC.k = "poids"; save(); fillSettings(); renderAll(); return toast(`${fr(v)} kg noté`); }
     case "del-measure": delete S.measures[b.dataset.id]; save(); return renderAll();
-    case "ib-edit": editingInbody = true; return renderProfile();
-    case "ib-cancel": editingInbody = false; return renderProfile();
+    case "ib-edit": editingInbody = true; return renderProf();
+    case "ib-cancel": editingInbody = false; return renderProf();
     case "ib-save": {
       const ib = {}; IB_FIELDS.forEach(([k, , type]) => { const v = $("#ib_" + k).value; ib[k] = type ? v : (v === "" ? null : num(v)); });
       if (!ib.poids) { $("#ib_poids").focus(); return; }
@@ -3903,13 +3952,7 @@ $("#dishFilter").onclick = e => { const c = e.target.closest("[data-df]"); if (c
 $("#dishSort").onclick = e => { const c = e.target.closest("[data-ds]"); if (c) { DS.sort = c.dataset.ds; renderDishes(); } };
 $("#exportBtn").onclick = exportData;
 $("#importFile").onchange = e => { const f = e.target.files[0]; if (f) importData(f); e.target.value = ""; };
-$("#addMeasure").onclick = () => {
-  const date = $("#mDate").value || TODAY(), poids = num($("#mPoids").value), tgc = num($("#mTgc").value), mms = num($("#mMms").value), taille = num($("#mTaille").value);
-  if (!poids && !tgc && !mms && !taille) { $("#mPoids").focus(); return; }
-  addMeasure(date, { poids, tgc, mms, taille });
-  ["#mPoids", "#mTgc", "#mMms", "#mTaille"].forEach(s => $(s).value = "");
-  save(); fillSettings(); renderAll(); toast("Mesure ajoutée");
-};
+
 $("#wShow").onchange = saveWater;
 $("#fvShow").onchange = saveFv;
 $("#fvGoal").onchange = saveFv;
@@ -3986,7 +4029,7 @@ if (!S.settings.pdjIngs) { // give the usual breakfasts their ingredient list (s
 applyTheme();
 S.tab = "jour"; // always open on Assiette; a banner points to Profil while it is empty
 S.wasToday = true;
-$("#mDate").value = TODAY();
+
 fillSettings();
 S.celeQuiet = true; renderAll(); celebrate();
 // celebrations stay muted only during start-up: even if the photo store never answers, they come back after 3 s
