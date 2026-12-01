@@ -104,20 +104,7 @@
       <div class="card" id="profCard"></div>
       <h3 class="psec">Mon corps</h3>
       <div class="card" id="weightCard"></div>
-      <h3 class="psec">Mes objectifs</h3>
-      <div class="card"><details class="fold" data-fold="needs"><summary><span><h2>Réglages avancés<button class="help-q" data-act="help" data-h="needs" aria-label="Explication">?</button></h2><span class="muted small" id="needsSum"></span></span><span class="chev" aria-hidden="true">▾</span></summary>
-        <div class="form-grid">
-          <div class="field"><label for="sBmr">Métabolisme de base (kcal)</label><input type="number" id="sBmr" step="1" inputmode="numeric"></div>
-          <div class="field"><label for="sFactor">Facteur d'activité</label><input type="number" id="sFactor" step="0.05" inputmode="decimal"></div>
-          <div class="field"><label for="sDeficit">Déficit (kcal)</label><input type="number" id="sDeficit" step="10" inputmode="numeric"></div>
-          <div class="field"><label for="sProt">Protéines (g/kg)</label><input type="number" id="sProt" step="0.1" inputmode="decimal"></div>
-          <div class="field"><label for="sFat">Lipides (% des kcal)</label><input type="number" id="sFat" step="1" inputmode="numeric"></div>
-          <div class="field" id="sActF"><label for="sAct">Activité comptée (%)</label><input type="number" id="sAct" step="5" inputmode="numeric"></div>
-        </div>
-        <div class="row" style="flex-wrap:nowrap;gap:6px"><label class="switch"><input type="checkbox" id="sSport"><span>Mon sport augmente mes calories et macros du jour</span></label><button class="help-q" data-act="help" data-h="sport" aria-label="Explication">?</button></div>
-        <div class="field"><label for="sPrefs">Mes goûts et contraintes (lus par Claude)</label><textarea id="sPrefs" placeholder="Peu de viande, pas de soja, œufs seulement brouillés bien cuits ou en quiche…"></textarea></div>
-        <button class="btn primary wide" id="saveSettings">Enregistrer</button>
-      </details></div>
+      <h3 class="psec">Mon quotidien</h3>
       <div class="card trkc">
         <div class="card-h"><h2>🥦 Fruits et légumes<button class="help-q" data-act="help" data-h="fvset" aria-label="Explication">?</button></h2></div>
         <label class="trk-sw"><span class="trk-l">Afficher sur l'Assiette</span><input type="checkbox" id="fvShow"></label>
@@ -159,6 +146,7 @@
         <div class="card-h"><h2>Claude<button class="help-q" data-act="help" data-h="key" aria-label="Explication">?</button></h2><span class="label">via OpenRouter</span></div>
         <div class="row"><input type="password" id="sKey" placeholder="sk-or-…" autocomplete="off" style="flex:3 1 220px"><button class="btn soft" id="testKey" style="flex:0 0 auto">Enregistrer et tester</button></div>
         <div class="note" id="keyStatus"></div>
+        <div class="field"><label for="sPrefs">Mes goûts et contraintes</label><textarea id="sPrefs" placeholder="Peu de viande, pas de soja, œufs seulement brouillés bien cuits ou en quiche…"></textarea></div>
       </div>
       <div class="card">
         <div class="card-h"><h2>Apparence</h2></div>

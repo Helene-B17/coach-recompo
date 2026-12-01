@@ -1117,8 +1117,10 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .challenge .done-b { background: color-mix(in srgb, var(--accent-ink) 18%, transparent); color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent-ink) 45%, transparent) }
 .done-b.on, .challenge .done-b.on { background: var(--ok); color: #fff; border-color: var(--ok) }
 .sess .actions .btn { min-height: 40px }
-.wd.part .wd-c { background: conic-gradient(color-mix(in srgb, var(--prot) 45%, transparent) var(--rp), var(--sunk) 0) }
-.wd-c small { font-size: .72rem; font-weight: 800; background: var(--surface); border-radius: 99px; padding: 1px 4px }
+/* started day: a progress ring (minutes done out of the renfo day), the minutes inside */
+.wd.part .wd-c { background: radial-gradient(closest-side, var(--surface) 76%, transparent 78%), conic-gradient(var(--prot) var(--rp), color-mix(in srgb, var(--prot) 16%, var(--sunk)) 0) }
+.wd.part.today .wd-c { border-color: transparent }
+.wd-c small { font-size: .78rem; font-weight: 800; color: var(--prot) }
 
 .qx-f input::-webkit-inner-spin-button, .qx-f input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0 }
 
@@ -1460,3 +1462,16 @@ a.linkbtn { text-decoration: none }
 .pf-ibh { display: inline-flex; align-items: center; gap: 6px }
 .wc-more { justify-self: start }
 .wc-hist { margin-top: 0 }
+.pf-body { display: grid; gap: 16px; padding-top: 4px }
+.pf-body > .form-grid, .pf-fine .form-grid { margin: 0 }
+.pf-grp { display: grid; gap: 8px }
+.pf-grp > .label { display: inline-flex; align-items: center; gap: 6px }
+.pf-res { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft) }
+.pf-res > span { color: var(--muted); font-size: .85rem }
+.pf-fine { margin-top: 0 }
+.pf-fine[open] { display: grid; gap: 12px }
+.pf-sport { flex-wrap: nowrap; gap: 6px }
+/* add to a meal → Catégories: Aliments or Plats first, as two big tiles */
+.ctiles.ckinds { grid-template-columns: 1fr 1fr }
+.ckinds .ctile { min-height: 150px; font-size: 1.1rem }
+.ckinds .ctile .ce { font-size: 3rem }

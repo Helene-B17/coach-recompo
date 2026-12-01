@@ -336,8 +336,9 @@ const HELP = {
   hfv: () => `Tes portions de fruits et légumes par jour noté${detAgg()}. La bande commence à ton objectif de ${S.settings.fvGoal || 5} portions.`,
   hwater: () => `Tes verres d'eau par jour où tu en as noté${detAgg()}. La bande commence à ton objectif de ${S.settings.waterGoal || 8} verres (${S.settings.waterMl || 250} ml chacun).`,
   pnai: "Écris ta liste en vrac (« 3 boîtes de pois chiches, du riz, cumin, paprika, 6 œufs… ») et/ou joins des photos de ton frigo ou de ton placard, puis touche « Créer la liste » : Claude reconnaît les produits et range chacun au bon endroit (frigo, placard, épices…). Tu vérifies avant d'ajouter.",
-  start: () => { const ib = S.settings.inbody || {}, tg = targets(day());
-    return `Ton bilan InBody de départ : il sert de référence pour suivre ton évolution, et son poids et son métabolisme servent à calculer tes besoins.${ib.cibleMg || ib.cibleMuscle ? `<br><br>L'objectif n'est pas de maigrir mais de <b>changer la composition</b> : <b>${esc(ib.cibleMg)} kg de gras et +${esc(ib.cibleMuscle)} kg de muscle</b>. Trois leviers : <b>des protéines tous les jours (${tg.p} g)</b>, <b>du renforcement 3 fois par semaine</b> même court, et un déficit calorique léger seulement.` : ""}`; },
+  start: "Ton bilan InBody de départ : il sert de référence pour suivre ton évolution (★ dans l'historique de « Mon évolution »), et son métabolisme de base sert à calculer tes besoins. Ton poids actuel se note dans « Mon évolution ».",
+  cible: () => { const c = cible(), tg = targets(day());
+    return `Ce que tu vises, d'après ton bilan : par exemple 7,8 kg de gras en moins et 7,9 kg de muscle en plus.${c.mg || c.muscle ? `<br><br>L'objectif n'est pas de maigrir mais de <b>changer la composition</b> : <b>−${esc(fr(num(c.mg)))} kg de gras et +${esc(fr(num(c.muscle)))} kg de muscle</b>. Trois leviers : <b>des protéines tous les jours (${tg.p} g)</b>, <b>du renforcement 3 fois par semaine</b> même court, et un déficit calorique léger seulement.` : ""}`; },
   meal: "Écris (ou dicte avec le micro du clavier) comme tu parlerais : « une grosse assiette de pâtes au pesto avec du parmesan et une pomme ». Tu peux aussi joindre une photo de l'assiette : Claude se sert des deux quand tu touches « Estimer ». Un plat cuisiné arrive avec ses ingrédients : touche-le pour en ajouter, changer une quantité ou en retirer, et coche « Enregistrer dans mes plats » pour le retrouver plus tard. Les aliments simples (une pomme, un yaourt) restent à part.",
   sess: "Touche une séance pour voir chaque exercice expliqué. ▶ démarre le minuteur : la consigne s'affiche pendant l'effort, le prochain exercice pendant la pause, et un bip marque chaque changement. <b>✓ Fait</b> note une séance faite sans minuteur, et ＋ la note une fois de plus si tu la refais : ses calories s'ajoutent à ta journée, et ses minutes de renfo comptent pour ta semaine (25 min dans la journée = un jour de renfo).",
   mweek: () => `${MWEEK_TXT ? MWEEK_TXT + "<br><br>" : ""}Chaque barre : tes minutes d'activité de la journée (marche, vélo, renfo, ménage…). La ligne pointillée marque ton objectif de ${S.settings.moveGoal || 30} min par jour ; une barre qui l'atteint passe en bleu foncé. En haut, le total de la semaine sur le repère de 150 min de l'OMS.`,
@@ -349,7 +350,8 @@ const HELP = {
   base: "Les aliments simples qu'on retrouve en ajoutant un repas, rangés par catégorie. <b>＋ Ajouter</b> ouvre la même fenêtre que pour un repas : cherche un produit (Open Food Facts), scanne son code-barres, photographie son étiquette ou décris-le à Claude ; le + le range ici avec sa portion habituelle. Tu peux aussi le saisir à la main. Touche un aliment pour corriger ses valeurs, sa portion ou la taille de son paquet, ou pour le masquer.",
   dishes: "Tes recettes : des assemblages d'aliments de base. Touche un plat pour le modifier, ou ＋ pour l'ajouter à un repas. Pour une variation, <b>Dupliquer</b> (en bas d'un plat) ou un appui long sur un plat de la liste en ouvre une copie à modifier, photo comprise. Tes plats sont rangés par catégories : touche une tuile pour l'ouvrir. Un plat peut être dans plusieurs catégories : coche-les dans le plat, ou ＋ dans la catégorie. « Protéiné » se remplit seul avec les plats à 20 g de protéines ou plus par part. ⚙️ change le nom et l'emoji d'une catégorie, « Nouvelle catégorie » en crée une. Dans une catégorie, le tri ↕ range la liste. <b>Importer</b> ajoute une recette depuis un lien ou un fichier.",
   fvset: "Repère officiel français : au moins 5 portions de 80 à 100 g par jour. Les portions sont comptées toutes seules à partir de tes repas ; pour tes plats maison, elles viennent des ingrédients.",
-  needs: "Objectif calories = métabolisme de base × facteur d'activité − léger déficit, plus une part de l'activité notée dans la journée (si l'option sport est cochée). Les protéines sont calculées par kilo de poids, les lipides en % des calories, les glucides complètent.",
+  needs: () => { const s = S.settings, tg = targets(day());
+    return `Calories = métabolisme de base (${r0(s.bmr)} kcal${s.inbody?.bmr ? ", de ton bilan" : ", calculé avec ton sexe, ton âge, ta taille et ton poids"}) × ${fr(s.factor)} pour ton quotidien − ${r0(s.deficit)} kcal pour ton objectif = <b>${tg.base} kcal</b>${s.sportOn !== false ? `, plus ${s.actShare} % des calories de ton sport du jour` : ""}.<br><br>Protéines = ${fr(s.protPerKg)} g × ${fr(s.weight)} kg (ton dernier poids) = <b>${tg.p} g</b>. Lipides : ${s.fatPct} % des calories ; les glucides complètent. Protéines, lipides et sport se changent dans « Réglages fins ».`; },
   sport: () => S.settings.sportOn !== false ? `Coché : les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif, et les glucides et lipides permis augmentent avec. Les protéines restent fixes.`
     : "Décoché : ton objectif reste le même que tu bouges ou non. Le sport creuse ton déficit au lieu de t'autoriser à manger plus.",
   key: "Sert à « Décrire » (repas, aliments, garde-manger), à la lecture d'étiquettes, aux recettes importées, aux astuces et aux idées de repas. Crée une clé sur openrouter.ai (menu Keys, après avoir ajouté quelques dollars de crédit) et colle-la ici. Elle commence par sk-or-. Elle reste sur ce téléphone et n'est jamais incluse dans les sauvegardes.",
@@ -373,7 +375,7 @@ const HELP = {
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>. Un jour se coche dès que tu cumules <b>25 minutes de renfo</b> : mini-séances « renfo » (bouton <b>✓ Fait</b> ou minuteur), renforcement, pilates, cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). Les mini-séances du jour s'additionnent ; un chiffre sous le jour montre où tu en es. La marche et le vélo comptent dans tes minutes mais pas ici.`,
   hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, activité, fruits et légumes) sur les jours terminés ; aujourd'hui n'ajoute que les objectifs déjà atteints, jamais de pénalité. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail.",
   meas: "Ton poids se note en un geste sur la ligne ⚖️. <b>＋ Autres mesures</b> : masse grasse, muscle et tour de taille, à noter toutes les 4 à 6 semaines (balance impédancemètre, mètre ruban) ; choisir une date déjà mesurée permet de la corriger. Les boutons Poids, Taille, Gras, Muscle changent la courbe. <b>Historique</b> liste toutes tes mesures (★ = ton bilan de départ).",
-  prof: "Tes besoins sont calculés à partir de ton sexe, ton âge, ta taille et ton poids (formule de Mifflin-St Jeor), puis de ton activité au quotidien et de ton objectif. Si tu recopies un bilan InBody, son métabolisme de base est utilisé à la place. Ton sport s'ajoute ensuite jour par jour. Tout se règle à la main dans « Réglages avancés ».",
+  prof: "<b>Moi</b> : sexe, âge, taille. <b>Bilan de départ</b> : ton bilan InBody, ton point de départ. <b>Objectifs</b> : ce que tu vises et ton activité au quotidien ; tes besoins se recalculent dès que tu changes un choix. Ton poids se note dans « Mon évolution » : il sert aussi au calcul.",
   inbody: "Recopie ton dernier bilan InBody. Le poids et le métabolisme de base servent à calculer tes besoins.",
   imprec: `<p>1. Sur ton ordinateur, télécharge le <b>modèle</b> et donne-le à Claude (claude.ai) avec des liens de recettes : « ajoute ces recettes à ce fichier en suivant la consigne ».</p>
     <p>2. Tu peux relire et corriger le fichier dans n'importe quel éditeur de texte : chaque recette a ses infos, ses astuces et un tableau d'ingrédients (valeurs pour 100 g).</p>
@@ -1645,7 +1647,7 @@ function celebrate() {
 }
 /* ---------- render: profile ---------- */
 let editingInbody = false;
-const IB_FIELDS = [["date", "Date du bilan", "date"], ["poids", "Poids (kg)"], ["tgc", "Masse grasse (%)"], ["mg", "Masse grasse (kg)"], ["mms", "Muscle MMS (kg)"], ["visc", "Graisse viscérale (niveau)"], ["bmr", "Métabolisme de base (kcal)"], ["eau", "Eau corporelle (L)"], ["score", "Score InBody"], ["cibleMg", "Objectif gras (kg, ex. -7.8)"], ["cibleMuscle", "Objectif muscle (kg, ex. 7.9)"]];
+const IB_FIELDS = [["date", "Date du bilan", "date"], ["poids", "Poids (kg)"], ["tgc", "Masse grasse (%)"], ["mg", "Masse grasse (kg)"], ["mms", "Muscle MMS (kg)"], ["visc", "Graisse viscérale (niveau)"], ["bmr", "Métabolisme de base (kcal)"], ["eau", "Eau corporelle (L)"], ["score", "Score InBody"]];
 // the starting body report (InBody or similar), second tab of "Mon profil"
 function ibHtml() {
   const ib = S.settings.inbody;
@@ -1673,7 +1675,7 @@ function renderProfile() {
   const used = (() => { try { return (localStorage.getItem(LS_KEY) || "").length; } catch { return 0; } })(), pct = Math.min(100, used / 5e6 * 100);
   const nPh = Object.values(S.foods).filter(f => f.photo).length;
   $("#backupSum").textContent = S.lastBackup ? "Dernière : " + fmtDate(S.lastBackup) : "Aucune sauvegarde pour l'instant";
-  $("#needsSum").textContent = `${tg.kcal} kcal · ${tg.p} g de protéines aujourd'hui`;
+
   $("#backupStatus").innerHTML = `${esc(S.lastBackup ? "Dernière sauvegarde : " + fmtDate(S.lastBackup) : "Aucune sauvegarde pour l'instant.")}
     <div class="store"><div class="bar mini"><i style="width:${pct.toFixed(1)}%;background:${pct > 80 ? "var(--danger)" : pct > 60 ? "var(--warn)" : "var(--ok)"}"></i></div>
     <span class="small">Espace utilisé : <b class="num">${pct < 1 ? "moins de 1" : Math.round(pct)} %</b>${nPh ? ` · ${nPh} photo${nPh > 1 ? "s" : ""} de plats, rangées à part` : ""}${pct > 60 ? " · pense à exporter tes données" : ""}</span></div>`;
@@ -1689,8 +1691,7 @@ function applyTheme() {
 darkQuery.addEventListener("change", applyTheme);
 function fillSettings() {
   const s = S.settings, set = (id, v) => { const el = $(id); if (el && document.activeElement !== el) el.value = v ?? ""; };
-  set("#sBmr", s.bmr); set("#sFactor", s.factor); set("#sDeficit", s.deficit);
-  set("#sProt", s.protPerKg); set("#sFat", s.fatPct); set("#sAct", s.actShare); $("#sSport").checked = s.sportOn !== false; renderSportSetting(); set("#wGoal", s.waterGoal); set("#wMl", s.waterMl); $("#wShow").checked = s.waterShow !== false; renderWaterSettings(); renderFvSettings(); set("#sPrefs", s.prefs);
+  set("#wGoal", s.waterGoal); set("#wMl", s.waterMl); $("#wShow").checked = s.waterShow !== false; renderWaterSettings(); renderFvSettings(); set("#sPrefs", s.prefs);
   set("#sKey", s.apiKey);
 }
 function renderWaterSettings() {
@@ -1735,30 +1736,61 @@ const pfBmr = p => r0(10 * num(S.settings.weight, 60) + 6.25 * num(p.h, 165) - 5
 function renderProf() {
   const el = $("#profCard"); if (!el) return;
   const s = S.settings; PF ||= { sex: "f", age: "", h: "", goal: "recompo", act: "peu", ...(s.prof || {}) };
-  const last = measureSeries().filter(m => num(m.poids) > 0).at(-1), tg = targets(day());
+  const tg = targets(day());
   const seg = (k, opts) => `<div class="seg pf-seg" role="group">${opts.map(([v, l]) => `<button data-act="prof-pick" data-k="${k}" data-v="${v}" aria-pressed="${PF[k] === v}">${esc(l)}</button>`).join("")}</div>`;
-  // folded: set once and rarely changed; open until it is filled in
-  const open = FOLD.prof ?? !s.prof;
+  const open = !!FOLD.prof; // folded by default: set once, rarely changed
   const tab = (t, l) => `<button data-act="prof-tab" data-t="${t}" aria-pressed="${PTAB === t}"><b>${l}</b></button>`;
+  const fld = (id, lab, v, st, min, max) => `<div class="field"><label for="${id}">${lab}</label><input type="number" id="${id}" step="${st}" min="${min}" max="${max}" inputmode="decimal" value="${esc(v ?? "")}"></div>`;
+  const c = cible();
+  const body = PTAB === "bilan" ? ibHtml()
+    : PTAB === "obj" ? `<div class="pf-grp"><span class="label">Mon objectif</span>${seg("goal", PF_GOALS)}</div>
+      <div class="pf-grp"><span class="label">Au quotidien, hors sport</span>${seg("act", PF_ACTS)}</div>
+      ${s.prof ? `<div class="pf-res"><span>Mes besoins</span><b class="num">${tg.base} kcal · ${tg.p} g de protéines</b>${helpQ("needs")}</div>`
+        : `<button class="btn primary wide" data-act="prof-save">Calculer mes besoins</button>`}
+      <div class="pf-grp"><span class="label">Ma recomposition${helpQ("cible")}</span>
+        <div class="form-grid">${fld("pcMg", "Gras à perdre (kg)", c.mg, 0.1, 0, 60)}${fld("pcMu", "Muscle à gagner (kg)", c.muscle, 0.1, 0, 30)}</div></div>
+      <details class="bd-more pf-fine" data-fold="pfine" ${FOLD.pfine ? "open" : ""}><summary>Réglages fins</summary>
+        <div class="form-grid">${fld("sProt", "Protéines (g par kg)", s.protPerKg, 0.1, 0.8, 3)}${fld("sFat", "Lipides (% des kcal)", s.fatPct, 1, 15, 50)}</div>
+        <div class="row pf-sport"><label class="switch"><input type="checkbox" id="sSport" ${s.sportOn !== false ? "checked" : ""}><span>Mon sport augmente mes calories du jour</span></label>${helpQ("sport")}</div>
+        ${s.sportOn !== false ? `<div class="form-grid">${fld("sAct", "Part du sport comptée (%)", s.actShare, 5, 0, 100)}</div>` : ""}
+      </details>`
+    : `${seg("sex", [["f", "Femme"], ["h", "Homme"]])}
+      <div class="form-grid"><div class="field"><label for="pfAge">Âge</label><input type="number" id="pfAge" inputmode="numeric" min="14" max="99" value="${esc(PF.age)}" placeholder="40"></div>
+        <div class="field"><label for="pfH">Taille (cm)</label><input type="number" id="pfH" inputmode="numeric" min="120" max="220" value="${esc(PF.h)}" placeholder="165"></div></div>
+      <button class="btn primary wide" data-act="prof-save">${s.prof ? "Enregistrer" : "Calculer mes besoins"}</button>`;
   el.innerHTML = `<details class="fold" data-fold="prof" ${open ? "open" : ""}><summary><span><h2>Mon profil${helpQ("prof")}</h2><span class="muted small num">${s.prof ? `${tg.base} kcal · ${tg.p} g de protéines par jour` : "À remplir"}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
-    <div class="seg two pf-tabs" role="group" aria-label="Partie du profil">${tab("moi", "Moi")}${tab("bilan", "Bilan de départ")}</div>
-    ${PTAB === "bilan" ? ibHtml() + "</details>" : `
-    ${seg("sex", [["f", "Femme"], ["h", "Homme"]])}
-    <div class="form-grid"><div class="field"><label for="pfAge">Âge</label><input type="number" id="pfAge" inputmode="numeric" min="14" max="99" value="${esc(PF.age)}" placeholder="40"></div>
-      <div class="field"><label for="pfH">Taille (cm)</label><input type="number" id="pfH" inputmode="numeric" min="120" max="220" value="${esc(PF.h)}" placeholder="165"></div></div>
-    <p class="small pf-w">⚖️ Poids : <b class="num">${fr(r1(num(last?.poids || s.weight, 60)))} kg</b> ${last ? `<span class="muted">(${esc(fmtDate(last.date))})</span>` : ""} <button class="linkbtn" data-act="goto-weigh">Mettre à jour</button></p>
-    <span class="label">Mon objectif</span>${seg("goal", PF_GOALS)}
-    <span class="label">Au quotidien, hors sport</span>${seg("act", PF_ACTS)}
-    <button class="btn primary wide" data-act="prof-save">${s.prof ? "Recalculer mes besoins" : "Calculer mes besoins"}</button></details>`}`;
-  if (PTAB === "bilan") return;
-  $("#pfAge").oninput = e => { PF.age = e.target.value; };
-  $("#pfH").oninput = e => { PF.h = e.target.value; };
+    <div class="seg two three pf-tabs" role="group" aria-label="Partie du profil">${tab("moi", "Moi")}${tab("bilan", "Bilan")}${tab("obj", "Objectifs")}</div>
+    <div class="pf-body">${body}</div></details>`;
+  if (PTAB === "moi") {
+    $("#pfAge").oninput = e => { PF.age = e.target.value; };
+    $("#pfH").oninput = e => { PF.h = e.target.value; };
+  }
+  if (PTAB === "obj") {
+    const setC = () => { S.settings.cible = { mg: r1(num($("#pcMg").value)), muscle: r1(num($("#pcMu").value)) }; save(); };
+    $("#pcMg").onchange = $("#pcMu").onchange = setC;
+    const fine = (id, k, lo, hi) => { $(id).onchange = e => { const v = num(e.target.value, NaN); if (!(v >= lo && v <= hi)) { e.target.value = s[k]; return toast("Valeur hors limites"); } s[k] = v; save(); renderAll(); }; };
+    fine("#sProt", "protPerKg", 0.8, 3); fine("#sFat", "fatPct", 15, 50); if ($("#sAct")) fine("#sAct", "actShare", 0, 100);
+    $("#sSport").onchange = e => { s.sportOn = e.target.checked; save(); renderAll(); };
+  }
+}
+// fat to lose and muscle to gain (kg, both positive); older saves kept them in the InBody report
+const cible = () => { const s = S.settings, ib = s.inbody || {}; return s.cible || { mg: ib.cibleMg ? Math.abs(num(ib.cibleMg)) : "", muscle: ib.cibleMuscle ? Math.abs(num(ib.cibleMuscle)) : "" }; };
+// goal and activity apply at once once the profile is filled in
+function profPick(k, v) {
+  PF[k] = v; const s = S.settings;
+  if (s.prof && (k === "goal" || k === "act")) {
+    s.prof = { ...s.prof, [k]: v };
+    if (k === "act") s.factor = PF_ACTS.find(x => x[0] === v)[2]; else s.deficit = PF_GOALS.find(x => x[0] === v)[2];
+    save(); return renderAll();
+  }
+  renderProf();
 }
 function saveProf() {
   const s = S.settings, age = r0(num(PF.age)), h = r0(num(PF.h)), lastW = measureSeries().filter(m => num(m.poids) > 0).at(-1);
   if (lastW) s.weight = num(lastW.poids);
-  if (!(age >= 14 && age <= 99)) { toast("Indique ton âge."); return $("#pfAge").focus(); }
-  if (!(h >= 120 && h <= 220)) { toast("Indique ta taille en cm."); return $("#pfH").focus(); }
+  const miss = (msg, id) => { toast(msg); PTAB = "moi"; FOLD.prof = true; renderProf(); $(id)?.focus(); };
+  if (!(age >= 14 && age <= 99)) return miss("Indique ton âge.", "#pfAge");
+  if (!(h >= 120 && h <= 220)) return miss("Indique ta taille en cm.", "#pfH");
   s.prof = { sex: PF.sex, age, h, goal: PF.goal, act: PF.act };
   s.bmr = s.inbody?.bmr ? num(s.inbody.bmr) : pfBmr(s.prof);
   s.factor = PF_ACTS.find(x => x[0] === PF.act)[2]; s.deficit = PF_GOALS.find(x => x[0] === PF.goal)[2];
@@ -2336,7 +2368,9 @@ const BASE_CATS = CATS.filter(([c]) => c !== "recent" && c !== "mes");
 /* categories of foods, like the dishes': the base ones (name and emoji can be changed), then yours. A food can be in several. */
 function foodCats() {
   const e = S.settings.fcatEdit || {};
-  return [...BASE_CATS.map(([c, l]) => [c, e[c]?.name || l, e[c]?.emoji || CAT_ICON[c] || "🍽️"]), ...(S.settings.fcats || []).map(c => [c.id, c.name, c.emoji])];
+  // "Plats" (ready-made dishes) has no shipped food any more: shown only if you put one of yours in it
+  const plat = Object.values(S.base).some(f => f.custom && f.cat === "plat") || Object.values(S.settings.ftags || {}).some(t => t.includes("plat"));
+  return [...BASE_CATS.filter(([c]) => c !== "plat" || plat).map(([c, l]) => [c, e[c]?.name || l, e[c]?.emoji || CAT_ICON[c] || "🍽️"]), ...(S.settings.fcats || []).map(c => [c.id, c.name, c.emoji])];
 }
 const isMyFCat = c => (S.settings.fcats || []).some(x => x.id === c);
 // a food's own category (f.cat, chosen when it is created or edited) plus the extra ones it was ticked into (S.settings.ftags)
@@ -2719,16 +2753,33 @@ function renderFoodList() {
     : !q ? `<p class="muted small">${A.cat === "mes" ? "Pas encore de plat enregistré." : A.cat === "pour" ? "Cherche un aliment : il apparaîtra ici la prochaine fois." : "Rien ici."}</p>` : "")
     + offHtml + more;
 }
-// "Catégories": big tiles, then the dishes of the one you touch
+// "Catégories": first Aliments or Plats (two big tiles), then that side's category tiles, then the foods or dishes of the one you touch
+const CKIND = { food: ["food", "Aliments", "🥕"], dish: ["dish", "Plats", "🍽️"] };
+const kindHead = k => `<div class="dcat-h"><button class="icobtn" data-act="add-ckind" data-c="" aria-label="Aliments ou plats" title="Aliments ou plats">${BACK_SVG}</button><span class="dcat-t"><span aria-hidden="true">${CKIND[k][2]}</span> ${CKIND[k][1]}</span></div>`;
 function renderAddCats() {
-  const A = addState, el = $("#foodList"), all = Object.entries(S.foods);
+  const A = addState, el = $("#foodList"), all = Object.entries(S.foods), foods = baseFoods().filter(f => !S.foods[f.id]);
+  if (!A.ckind) {
+    el.innerHTML = `<div class="ctiles ckinds">${ctile(CKIND.food, foods.length, "add-ckind", "aliment")}${ctile(CKIND.dish, all.length, "add-ckind")}</div>`;
+    return;
+  }
+  if (A.ckind === "food") {
+    const K = kindMaps();
+    if (A.fcat && fcatInfo(A.fcat)) {
+      const list = foods.filter(f => inFCat(f, A.fcat)).sort((a, b) => isFavF(b.name) - isFavF(a.name) || a.name.localeCompare(b.name));
+      el.innerHTML = catHead(A.fcat, "add-fcat", "", fcatInfo) + (list.length ? list.slice(0, 200).map(f => foodRow(f, K)).join("") : `<p class="muted small">Aucun aliment dans cette catégorie.</p>`);
+      return;
+    }
+    const tiles = [...(foods.some(f => isFavF(f.name)) ? [fcatInfo("fav")] : []), ...foodCats(), fcatInfo("all")].map(c => [c, foods.filter(f => inFCat(f, c[0])).length]).filter(([, n]) => n);
+    el.innerHTML = kindHead("food") + `<div class="ctiles">${tiles.map(([c, n]) => ctile(c, n, "add-fcat", "aliment")).join("")}</div>`;
+    return;
+  }
   if (A.ccat && catInfo(A.ccat)) {
     const K = kindMaps(), list = sortDishesFor(all.filter(([, f]) => inCat(f, A.ccat)), A.meal).map(([id, f]) => ({ ...f, id: "mes:" + id, cat: "mes" }));
     el.innerHTML = catHead(A.ccat, "add-ccat") + (list.length ? list.map(f => foodRow(f, K)).join("") : `<p class="muted small">Aucun plat dans cette catégorie.</p>`);
     return;
   }
   const tiles = [...catTiles(), catInfo("all")].map(c => [c, all.filter(([, f]) => inCat(f, c[0])).length]).filter(([, n]) => n);
-  el.innerHTML = tiles.length ? `<div class="ctiles">${tiles.map(([c, n]) => ctile(c, n, "add-ccat")).join("")}</div>` : `<p class="muted small">Pas encore de plat enregistré.</p>`;
+  el.innerHTML = kindHead("dish") + (tiles.length ? `<div class="ctiles">${tiles.map(([c, n]) => ctile(c, n, "add-ccat")).join("")}</div>` : `<p class="muted small">Pas encore de plat enregistré.</p>`);
 }
 // "Photo" / "Étiquette" and "Décrire": Claude reads the photo or the text, you check, then it goes in
 function renderAddAi() {
@@ -3598,7 +3649,7 @@ document.addEventListener("click", e => {
     case "overlay": if (e.target === b && !T) closeModal(); return;
     case "close": return closeModal();
     case "goto-profil": S.tab = "profil"; renderHeader(); return window.scrollTo(0, 0);
-    case "prof-pick": PF[b.dataset.k] = b.dataset.v; return renderProf();
+    case "prof-pick": return profPick(b.dataset.k, b.dataset.v);
     case "prof-save": return saveProf();
     case "prof-tab": PTAB = b.dataset.t; return renderProf();
     case "meas-open": return openMeas();
@@ -3635,6 +3686,8 @@ document.addEventListener("click", e => {
     case "ex-pick": LIBS.pick = LIBS.pick === b.dataset.k ? null : b.dataset.k; LIBS.open = b.dataset.k; return renderExLib();
     case "ex-log": LIBS.pick = null; LIBS.open = b.dataset.k; return logEx(b.dataset.k, num(b.dataset.min));
     case "add-ccat": addState.ccat = b.dataset.c || null; addState.sel = null; $("#foodList").scrollTop = 0; return renderFoodList();
+    case "add-fcat": addState.fcat = b.dataset.c || null; addState.sel = null; $("#foodList").scrollTop = 0; return renderFoodList();
+    case "add-ckind": Object.assign(addState, { ckind: b.dataset.c || null, ccat: null, fcat: null, sel: null }); $("#foodList").scrollTop = 0; return renderFoodList();
     case "fcat-open": BS.cat = b.dataset.c; BS.q = ""; $("#baseSearch").value = ""; renderBase(); return window.scrollTo(0, 0);
     case "fcat-back": BS.cat = null; return renderBase();
     case "fcat-new": return openCatEd(null, true);
@@ -3674,7 +3727,7 @@ document.addEventListener("click", e => {
     case "add-mode": {
       const m = b.dataset.m, to = addState.to;
       if (m === "scan") return openScan(to === "meal" ? addState.meal : to);
-      addState.mode = m; addState.sel = null; if (m === "cats") addState.ccat = null; renderFoodList();
+      addState.mode = m; addState.sel = null; if (m === "cats") Object.assign(addState, { ckind: null, ccat: null, fcat: null }); renderFoodList();
       if (m === "photo" && to === "pn") { if (!addState.ai?.files?.length) $("#aiPhoto")?.click(); }
       else if (m === "photo") to === "meal" ? (!addState.ai?.file && $("#aiPhoto")?.click()) : (openScan(to), openLabelPhoto(to));
       else if (m === "ai") $("#aiText")?.focus(); else if (m === "search") $("#foodSearch")?.focus();
@@ -3928,7 +3981,7 @@ document.addEventListener("click", e => {
     case "ib-edit": editingInbody = true; return renderProf();
     case "ib-cancel": editingInbody = false; return renderProf();
     case "ib-save": {
-      const ib = {}; IB_FIELDS.forEach(([k, , type]) => { const v = $("#ib_" + k).value; ib[k] = type ? v : (v === "" ? null : num(v)); });
+      const ib = { ...(S.settings.inbody || {}) }; IB_FIELDS.forEach(([k, , type]) => { const v = $("#ib_" + k).value; ib[k] = type ? v : (v === "" ? null : num(v)); });
       if (!ib.poids) { $("#ib_poids").focus(); return; }
       S.settings.inbody = ib; S.settings.weight = ib.poids; if (ib.bmr) S.settings.bmr = ib.bmr;
       editingInbody = false; save(); fillSettings(); renderAll(); return toast("Bilan enregistré");
@@ -3966,20 +4019,7 @@ document.addEventListener("click", e => {
   inp.dispatchEvent(new Event("change", { bubbles: true }));
 });
 $("#wMlChips").onclick = e => { const c = e.target.closest("[data-ml]"); if (!c) return; $("#wMl").value = c.dataset.ml; saveWater(); };
-function renderSportSetting() {
-  const on = S.settings.sportOn !== false;
-  $("#sActF").hidden = !on;
-  const _sh = on ? `Les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif, et les glucides et lipides permis augmentent avec. Les protéines restent fixes.`
-    : "Ton objectif reste le même que tu bouges ou non : le sport creuse ton déficit au lieu de t'autoriser à manger plus.";
-}
-$("#sSport").onchange = () => { S.settings.sportOn = $("#sSport").checked; save(); renderSportSetting(); renderAll(); };
-$("#saveSettings").onclick = () => {
-  const s = S.settings;
-  s.bmr = num($("#sBmr").value, s.bmr); s.factor = num($("#sFactor").value, s.factor);
-  s.deficit = num($("#sDeficit").value, s.deficit); s.protPerKg = num($("#sProt").value, s.protPerKg); s.fatPct = num($("#sFat").value, s.fatPct);
-  s.actShare = num($("#sAct").value, s.actShare); s.prefs = $("#sPrefs").value.slice(0, 1500);
-  save(); renderAll(); toast("Réglages enregistrés");
-};
+$("#sPrefs").onchange = e => { S.settings.prefs = e.target.value.slice(0, 1500); save(); toast("Goûts enregistrés"); };
 $("#testKey").onclick = async () => {
   const k = $("#sKey").value.trim(), st = $("#keyStatus"), btn = $("#testKey");
   S.settings.apiKey = k; save();
