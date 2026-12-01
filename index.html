@@ -36,6 +36,7 @@
       <div class="card banner" id="backupBanner" hidden></div>
       <div class="card recap" id="weekRecap" hidden></div>
       <div class="card pn-alert" id="pnAlert" hidden></div>
+      <div class="card pn-use" id="pnUse" hidden></div>
       <div class="card nudge" id="mealNudge" hidden></div>
       <div class="card" id="sum"></div>
       <div class="card meals" id="meals"></div>
@@ -74,7 +75,7 @@
         <div class="card-h"><h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.5c-2-1.5-6.5-1.2-7.3 3-.8 4.2 1.6 10 4.6 10 1.1 0 1.7-.6 2.7-.6s1.6.6 2.7.6c3 0 5.4-5.8 4.6-10-.8-4.2-5.3-4.5-7.3-3z"/><path d="M12 7.5c0-2.2 1-3.7 3-4.5"/></svg>Aliments de base<button class="help-q" data-act="help" data-h="base" aria-label="Explication">?</button></h2></div>
         <div class="pl-act"><button class="btn primary pl-main" data-act="base-new"><span aria-hidden="true">＋</span> Ajouter</button></div>
         <label class="asearch"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input type="search" id="baseSearch" placeholder="Chercher un aliment…" autocomplete="off" aria-label="Chercher un aliment"></label>
-        <div class="cats" id="baseCat" role="group" aria-label="Catégorie"></div>
+        <div id="baseCat"></div>
         <div id="baseList" class="dlist"></div>
       </div>
       <div class="card" id="mineCard">

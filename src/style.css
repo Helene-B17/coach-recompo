@@ -1440,3 +1440,16 @@ a.linkbtn { text-decoration: none }
 .hcard.hc-mac .hc-big { margin: 12px 0 14px }
 .hcard.hc-mac .mrow { margin-top: 12px }
 .hcard.hc-mac + .hcard { margin-top: 22px }
+/* weekly dish list (Plats → Menu) */
+.wlist { display: grid; gap: 2px; padding: 6px 0 8px }
+.wrow { display: grid; grid-template-columns: 42px 1fr auto 28px; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line) }
+.wrow:first-child { border-top: 0 }
+.wrow-t { display: grid; min-width: 0 }
+.wrow-t b { overflow-wrap: anywhere }
+.wrow.done .wrow-t b { text-decoration: line-through; opacity: .6 }
+.wq { display: flex; gap: 6px }
+.wq .icobtn { width: 32px; height: 32px; font-size: 1rem; font-weight: 700 }
+#planCat { margin-top: 8px }
+.chg-sel { grid-template-columns: auto auto 1fr; cursor: pointer }
+.chg-sel input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--accent) }
+.chg-t.marque { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--ink) }

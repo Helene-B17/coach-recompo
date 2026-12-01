@@ -170,7 +170,7 @@ export async function importRecipe(apiKey, { url, page, types, prefs, signal }) 
 Rends :
 ok : false si la page ne peut pas être lue ou ne contient pas de recette (alors laisse le reste vide) ;
 name : le nom de la recette en français, court ; servings : le nombre de portions indiqué par la recette ; portion : description d'une portion (ex. "1 part (1/4 du plat)") ;
-${ING_RULE}. Reprends exactement les ingrédients et quantités de la recette (convertis cuillères, pièces et sachets en grammes ou ml) ; ignore le sel, le poivre et les ingrédients "facultatifs" sans quantité ;
+${ING_RULE}. Reprends exactement les ingrédients et quantités de la recette (convertis cuillères, tasses (cups), onces, pièces et sachets en grammes ou ml ; si la page est dans une autre langue, traduis tout en français) ; ignore le sel, le poivre et les ingrédients "facultatifs" sans quantité ;
 image : l'adresse https complète de la photo principale de la recette (balise og:image), ou "" ;
 types : 1 ou 2 types parmi ${types.join(", ")} (repas = plat principal) ;
 comment : une phrase courte en français sur les protéines du plat, avec une astuce simple pour en ajouter si utile.
@@ -218,9 +218,9 @@ const ImproveDishSchema = z.object({ name: z.string(), portion: z.string(), serv
 const ING_RULE = `ingredients : la liste des ingrédients de la recette ENTIÈRE ; pour chacun : name (nom court en français), grams (quantité en grammes ou ml dans la recette entière, ex. 3 œufs = 150), kcal100, p100, g100, l100 (valeurs pour 100 g, tables Ciqual ou étiquette d'une marque connue), fv100 (portions de fruits et légumes pour 100 g au sens du PNNS : environ 1,1 pour un fruit ou un légume, 3,3 pour des graines (courge, chia, lin, tournesol, sésame…), 0 pour le reste, et 0 pour les pommes de terre et les légumes secs)`;
 const IMPROVE_RULES = `Améliore-le SANS LE TRANSFORMER : ce doit rester exactement le même repas, avec les mêmes aliments et le même plaisir. On doit le reconnaître au premier coup d'œil.
 - Garde TOUS les aliments d'origine. Ne supprime rien, ne remplace jamais un aliment par un aliment différent.
-- 1 à 3 petits changements, de deux sortes seulement :
-  • ajout : un petit complément qui va bien avec (graines de courge ou de chanvre saupoudrées, un skyr ou un yaourt à côté, quelques amandes, des fruits rouges, une poignée de légumes…) ;
-  • variante : le MÊME aliment dans une version plus riche en protéines ou plus complète, qui garde son nom, sa forme et son goût (chocolat chaud à l'eau → chocolat chaud au lait + 1 cuillère de whey chocolat ; pâtes → pâtes complètes ou aux lentilles ; pain blanc → pain complet ; sauce à la crème → même sauce avec moitié skyr ; lait → lait enrichi en protéines).
+- 1 à 3 petits changements, de deux sortes seulement, LES VARIANTES D'ABORD :
+  • variante (à privilégier) : le MÊME aliment dans une version plus complète ou plus riche en protéines, qui garde son nom, sa forme et son goût, et qu'on trouve en supermarché français (brioche → brioche complète ou brioche aux céréales ; pain blanc → pain complet ou pain protéiné ; céréales → même type de céréales version complète ou protéinée ; chocolat chaud à l'eau → chocolat chaud au lait + 1 cuillère de whey chocolat ; pâtes → pâtes complètes ou aux lentilles ; sauce à la crème → même sauce avec moitié skyr ; lait → lait enrichi en protéines ; yaourt → skyr ou yaourt grec de même parfum ; confiture → confiture allégée en sucre). Passe en revue CHAQUE aliment du repas et propose une variante pour chacun de ceux qui en ont une crédible, en commençant par ceux qui comptent le plus dans le repas ;
+  • ajout : un petit complément qui va bien avec (graines de courge ou de chanvre saupoudrées, quelques amandes, des fruits rouges, une poignée de légumes…). Seulement s'il reste de la place après les variantes, ou si aucun aliment n'a de variante crédible ; au plus un ajout.
 - INTERDIT de changer la nature d'un aliment ou du repas. Exemples interdits : chocolat chaud → café au lait ; brioche au Nutella → tartine de confiture ; pâtes carbonara → salade composée ; pizza → galette de légumes.
 - Priorité aux protéines "invisibles", puis fibres et fruits/légumes. Produits de supermarché français.
 - Respecte les goûts et contraintes indiqués. Les calories peuvent rester proches ou baisser un peu, mais n'explosent pas.`;
@@ -231,7 +231,7 @@ ${items.map((x, i) => `${i + 1}. ${x.name} (${x.portion || "1 portion"}) : ${x.k
 ${IMPROVE_RULES}
 Rends :
 titre : le nom du repas, à peine modifié (ex. "Chocolat chaud et brioche au Nutella +protéines") ;
-changes : 1 à 3 changements ; pour chacun : type ("ajout" ou "variante"), index (pour une variante, le numéro de l'aliment d'origine qu'elle remplace ; 0 pour un ajout ; au plus une variante par aliment), avant (le nom de l'aliment d'origine, ou "" pour un ajout), apres (l'aliment ajouté ou la variante, avec sa quantité), pourquoi (une phrase courte), gainP (protéines gagnées en g, arrondi), item (l'aliment ajouté ou la variante complète, avec name, portion, kcal, p, g, l, fv : portions de fruits et légumes au sens du PNNS, 0 si aucun ; pour une variante, garde le nom d'origine en le complétant, ex. "Chocolat chaud au lait + whey").
+changes : 1 à 3 changements, les variantes en premier ; pour chacun : type ("ajout" ou "variante"), index (pour une variante, le numéro de l'aliment d'origine qu'elle remplace ; 0 pour un ajout ; au plus une variante par aliment), avant (le nom de l'aliment d'origine, ou "" pour un ajout), apres (l'aliment ajouté ou la variante, avec sa quantité), pourquoi (une phrase courte), gainP (protéines gagnées en g, arrondi), item (l'aliment ajouté ou la variante complète, avec name, portion, kcal, p, g, l, fv : portions de fruits et légumes au sens du PNNS, 0 si aucun ; pour une variante, garde le nom d'origine en le complétant, ex. "Chocolat chaud au lait + whey").
 Les aliments que tu ne cites pas restent tels quels.
 comment : une phrase encourageante en français.
 ${profileLine(prefs)}`;
@@ -242,24 +242,33 @@ ${profileLine(prefs)}`;
 // Meaningful words of a food name, without accents or plurals ("Brioches au Nutella" → brioc, nutel)
 const words = s => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe").split(/[^a-z]+/)
   .filter(w => w.length >= 4 && !/^(avec|sans|pour|dans|plus|moins|demi|version|maison|nature)$/.test(w)).map(w => w.slice(0, 5));
-const sameFood = (a, b) => { const wb = new Set(words(b)); return words(a).some(w => wb.has(w)); };
-// Applies Claude's tweaks to the original meal: every original food stays; a variant must still be the same food, otherwise it is dropped.
+export const sameFood = (a, b) => { const wb = new Set(words(b)); return words(a).some(w => wb.has(w)); };
+// Checks Claude's tweaks against the original meal: every original food stays; a variant must still be the same food, otherwise it is dropped.
+// Each change keeps the food it replaces (i, -1 for an addition) and its item, so that they can be chosen one by one.
 export function buildImprovedMeal(orig, r) {
-  const items = orig.map(x => ({ ...x })), used = new Set(), changes = [];
-  for (const c of r.changes) {
+  const used = new Set(), changes = [];
+  const sorted = [...r.changes].sort((a, b) => (a.type === "variante" ? 0 : 1) - (b.type === "variante" ? 0 : 1));
+  let adds = 0;
+  for (const c of sorted) {
     if (changes.length >= 3) break;
     const i = Math.round(c.index) - 1;
     if (c.type === "variante") {
       if (!(i >= 0 && i < orig.length) || used.has(i) || !sameFood(orig[i].name, c.item.name)) continue;
-      used.add(i); items[i] = { ...c.item };
-      changes.push({ type: "remplacement", avant: c.avant || orig[i].name, apres: c.apres, pourquoi: c.pourquoi, gainP: c.gainP });
+      used.add(i);
+      changes.push({ type: "remplacement", i, item: { ...c.item }, avant: c.avant || orig[i].name, apres: c.apres, pourquoi: c.pourquoi, gainP: c.gainP });
     } else {
-      items.push({ ...c.item });
-      changes.push({ type: "ajout", avant: "", apres: c.apres, pourquoi: c.pourquoi, gainP: c.gainP });
+      if (adds++ >= 1) continue;
+      changes.push({ type: "ajout", i: -1, item: { ...c.item }, avant: "", apres: c.apres, pourquoi: c.pourquoi, gainP: c.gainP });
     }
   }
   if (!changes.length) throw new AiError("parse");
-  return { titre: r.titre, changes, items, comment: r.comment };
+  return { titre: r.titre, changes, orig, items: mealWith(orig, changes), comment: r.comment };
+}
+// the meal with only the chosen changes (all of them when no choice is given)
+export function mealWith(orig, changes, sel) {
+  const items = orig.map(x => ({ ...x }));
+  changes.forEach((c, k) => { if (sel && !sel.has(k)) return; if (c.i >= 0) items[c.i] = { ...c.item }; else items.push({ ...c.item }); });
+  return items;
 }
 
 export async function improveDish(apiKey, { dish, prefs, signal }) {
