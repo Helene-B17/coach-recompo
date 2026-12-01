@@ -1119,6 +1119,7 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .sess .actions .btn { min-height: 40px }
 /* started day: a progress ring (minutes done out of the renfo day), the minutes inside */
 .wd.part .wd-c { background: radial-gradient(closest-side, var(--surface) 76%, transparent 78%), conic-gradient(var(--prot) var(--rp), color-mix(in srgb, var(--prot) 16%, var(--sunk)) 0) }
+.wd.part .wd-c { background-origin: border-box; background-repeat: no-repeat } /* the gradients cover the border too, instead of repeating into it */
 .wd.part.today .wd-c { border-color: transparent }
 .wd-c small { font-size: .78rem; font-weight: 800; color: var(--prot) }
 

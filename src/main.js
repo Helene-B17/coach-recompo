@@ -1636,7 +1636,7 @@ function celebrate() {
   const ck = S.date <= TODAY() && S.date >= addDays(TODAY(), -2) ? S.date : TODAY();
   const st = dayStats(ck), d = S.days[ck], msgs = [];
   if (d && st.logged) {
-    const done = d.cele || {}, goals = [["p", st.t.p >= st.tg.p, "Objectif protéines atteint 🥚"], ["m", st.mOk, "30 minutes de mouvement 👟"], ["fv", S.settings.fvShow !== false && st.fvOk, "5 fruits et légumes 🥦"], ["perfect", perfect(st), "Journée parfaite ★"]];
+    const done = d.cele || {}, goals = [["p", st.t.p >= st.tg.p, "Objectif protéines atteint 🥚"], ["fv", S.settings.fvShow !== false && st.fvOk, "5 fruits et légumes 🥦"], ["perfect", perfect(st), "Journée parfaite ★"]];
     for (const [k, ok, m] of goals) if (ok && !done[k]) { done[k] = 1; msgs.push(m); }
     if (msgs.length) d.cele = done;
   }
