@@ -22,7 +22,7 @@ function restoreDishDraft() {
 }
 const aiMessage = async e => { try { return (await AI()).aiMessage(e); } catch (x) { return "Pas de connexion internet. Réessaie quand tu es en ligne."; } };
 import { canScanLive, startScanner, lookupBarcode, searchProducts } from "./barcode.js";
-import { libraSupported, weighLibra } from "./libra.js";
+import { libraSupported, weighLibra, LIBRA_STEPS } from "./libra.js";
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -386,7 +386,7 @@ const HELP = {
   ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Quand ton petit-déj, ton déjeuner et ton dîner sont notés, seuls de petits compléments (laitage, graines, whey neutre ou protéine de pois glissée dans une soupe, une compote, un lait…) sont proposés, pas un repas de plus ; ils s'ajoutent au repas du moment (le dîner le soir). Elles changent chaque jour, et 🔄 en propose d'autres.<br><br><b>✨ Idées de Claude</b> : Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (« Tout réafficher » les fait revenir). <b>＋ Mon idée</b> crée les tiennes.`,
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>. Un jour se coche dès que tu cumules <b>25 minutes de renfo</b> : mini-séances « renfo » (bouton <b>✓ Fait</b> ou minuteur), renforcement, pilates, cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). Les mini-séances du jour s'additionnent ; un chiffre sous le jour montre où tu en es. La marche et le vélo comptent dans tes minutes mais pas ici.`,
   hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, activité, fruits et légumes) sur les jours terminés ; aujourd'hui n'ajoute que les objectifs déjà atteints, jamais de pénalité. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail.",
-  meas: "Ton poids se note en un geste sur la ligne ⚖️. <b>Bouton Bluetooth</b> (Chrome sur Android) : pèse-toi avec ta balance Runtastic Libra. Tapote la balance pour l'allumer, touche le bouton, choisis-la dans la liste, puis monte dessus pieds nus : poids, gras, eau, muscle (%) et os sont notés tout seuls pour aujourd'hui. La première fois, Nabooru crée son profil « NAB » dans la balance avec ton sexe, ton âge et ta taille. <b>＋ Autres mesures</b> : masse grasse, muscle et tour de taille, à noter toutes les 4 à 6 semaines (balance impédancemètre, mètre ruban) ; choisir une date déjà mesurée permet de la corriger. Les boutons sous la ligne (Poids, Gras, Muscle…) changent la courbe : ils apparaissent dès qu'une mesure existe. « Muscle » vient de ton bilan InBody (kg), « Muscle % » de la balance. <b>Historique</b> liste toutes tes mesures (★ = ton bilan de départ).",
+  meas: "Ton poids se note en un geste sur la ligne ⚖️. <b>Bouton Bluetooth</b> (Chrome sur Android) : pèse-toi avec ta balance Runtastic Libra. Tapote la balance pour l'allumer, touche le bouton et choisis-la vite dans la liste (elle s'éteint au bout de quelques secondes), puis monte dessus pieds nus. Si ça coupe : ferme l'appli Runtastic Libra et openScale (elles peuvent prendre la balance avant Nabooru), puis touche Réessayer : poids, gras, eau, muscle (%) et os sont notés tout seuls pour aujourd'hui. La première fois, Nabooru crée son profil « NAB » dans la balance avec ton sexe, ton âge et ta taille. <b>＋ Autres mesures</b> : masse grasse, muscle et tour de taille, à noter toutes les 4 à 6 semaines (balance impédancemètre, mètre ruban) ; choisir une date déjà mesurée permet de la corriger. Les boutons sous la ligne (Poids, Gras, Muscle…) changent la courbe : ils apparaissent dès qu'une mesure existe. « Muscle » vient de ton bilan InBody (kg), « Muscle % » de la balance. <b>Historique</b> liste toutes tes mesures (★ = ton bilan de départ).",
   prof: "<b>Moi</b> : sexe, âge, taille. <b>Bilan de départ</b> : ton bilan InBody, ton point de départ. <b>Objectifs</b> : ce que tu vises et ton activité au quotidien ; tes besoins se recalculent dès que tu changes un choix. Ton poids se note dans « Mon évolution » : il sert aussi au calcul.",
   inbody: "Recopie ton dernier bilan InBody. Le poids et le métabolisme de base servent à calculer tes besoins.",
   imprec: `<p>1. Sur ton ordinateur, télécharge le <b>modèle</b> et donne-le à Claude (claude.ai) avec des liens de recettes : « ajoute ces recettes à ce fichier en suivant la consigne ».</p>
@@ -1501,12 +1501,13 @@ let LB = null;
 function lbShow(state, info = {}) {
   const el = $("#lbBody"); if (!el) return;
   const [icon, big, small] = {
-    pick: ["🔎", "Choisis ta balance", ""],
+    pick: ["👣", "Tapote la balance", "puis choisis-la dans la liste"],
     connect: ["🔗", "Connexion…", ""],
     step: ["👣", "Monte sur la balance", "pieds nus"],
     live: ["⚖️", `${fr(info.kg)} kg`, info.stable ? "Analyse…" : "Ne bouge pas"],
+    error: ["⚠️", info.msg, info.step ? `étape ${info.step}/${LIBRA_STEPS}` : ""],
   }[state];
-  el.innerHTML = `<span class="lb-i" aria-hidden="true">${icon}</span><b class="lb-big num">${esc(big)}</b><span class="muted small">${esc(small)}</span>`;
+  el.innerHTML = `<span class="lb-i" aria-hidden="true">${icon}</span><b class="${state === "error" ? "lb-err" : "lb-big num"}">${esc(big)}</b><span class="muted small">${esc(small)}</span>${state === "error" ? `<button class="btn primary lb-retry" data-act="libra">Réessayer</button>` : ""}`;
 }
 async function libraWeigh() {
   const p = S.settings.prof || {};
@@ -1526,9 +1527,10 @@ async function libraWeigh() {
       save(); fillSettings(); renderAll(); toast("Pesée annulée");
     }]);
   } catch (e) {
-    if (LB === ctl && e.code !== "abort") closeModal();
-    const msg = { cancel: "", abort: "", connect: "La balance ne répond pas : tapote-la pour l'allumer, puis réessaie.", timeout: "La balance ne répond plus. Réessaie.", lost: "Connexion perdue. Réessaie.", full: "La balance n'a plus de place pour un nouveau profil.", measure: "La balance n'a pas pu lancer la pesée. Réessaie." }[e.code] ?? "Bluetooth indisponible. Vérifie qu'il est activé.";
-    if (msg) toast(msg);
+    if (LB !== ctl || e.code === "abort") return;
+    if (e.code === "cancel") { closeModal(); return; }
+    const msg = { connect: "La balance ne répond pas", timeout: "La balance ne répond plus", lost: "Connexion perdue", full: "Plus de place pour un profil dans la balance", measure: "La balance n'a pas lancé la pesée" }[e.code] ?? "Bluetooth indisponible";
+    lbShow("error", { msg, step: e.step });
   } finally { if (LB === ctl) LB = null; }
 }
 

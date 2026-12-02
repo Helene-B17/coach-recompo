@@ -1502,3 +1502,5 @@ a.linkbtn { text-decoration: none }
 .lb-big { font-size: 1.8rem; font-family: var(--display); color: var(--ink) }
 .toast.has-act { display: flex; align-items: center; gap: 14px }
 .toast-act { background: none; border: 0; color: inherit; font: inherit; font-weight: 800; text-decoration: underline; padding: 6px 2px; min-height: 36px; cursor: pointer }
+.lb-err { font-size: 1.15rem; color: var(--ink) }
+.lb-retry { margin-top: 12px; min-width: 160px }

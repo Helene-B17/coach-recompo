@@ -4,7 +4,8 @@ const SVC = 0xffe0, CHR = 0xffe1, S7 = 0xf7;
 
 export const libraSupported = () => typeof navigator !== "undefined" && !!navigator.bluetooth;
 
-export class LibraError extends Error { constructor(code) { super(code); this.code = code; } }
+export class LibraError extends Error { constructor(code, step = 0) { super(code); this.code = code; this.step = step; } }
+export const LIBRA_STEPS = 6; // 1 connexion, 2 init, 3 statut, 4 profil, 5 lancement, 6 pesée
 
 const hex = (d, o) => [...d.slice(o, o + 8)].map(b => b.toString(16).padStart(2, "0")).join("");
 const uidBytes = h => h.match(/../g).map(x => parseInt(x, 16));
@@ -22,8 +23,8 @@ export async function weighLibra({ uid, user, onState = () => {}, signal }) {
   } catch (e) { throw new LibraError(e.name === "NotFoundError" ? "cancel" : "bt"); }
   if (signal?.aborted) throw new LibraError("abort");
   onState("connect");
-  let gatt;
-  try { gatt = await dev.gatt.connect(); } catch { throw new LibraError("connect"); }
+  let gatt, step = 1;
+  try { gatt = await dev.gatt.connect(); } catch { throw new LibraError("connect", 1); }
   try {
     const ch = await (await gatt.getPrimaryService(SVC)).getCharacteristic(CHR);
     const q = []; let wake = null;
@@ -46,7 +47,9 @@ export async function weighLibra({ uid, user, onState = () => {}, signal }) {
     const ack = d => write([S7, 0xf1, d[1], d[2], d[3]]);
 
     // init, clock, status, unit = kg
+    step = 2;
     await write([0xf6, 0x01]); await until(d => d[0] === 0xf6);
+    step = 3;
     const t = Math.floor(Date.now() / 1000);
     await write([0xf9, (t >>> 24) & 255, (t >>> 16) & 255, (t >>> 8) & 255, t & 255]);
     await write([S7, 0x4f, 0, 0, 0, 0, 0, 0, 0, 0]);
@@ -54,6 +57,7 @@ export async function weighLibra({ uid, user, onState = () => {}, signal }) {
     if (st[7] !== 1) { await write([S7, 0x4d, 1]); await until(isAck(0x4d)); }
 
     // profiles stored on the scale
+    step = 4;
     await write([S7, 0x33]);
     const users = []; let count = -1;
     await until(async d => {
@@ -73,10 +77,11 @@ export async function weighLibra({ uid, user, onState = () => {}, signal }) {
       if (a[3] !== 0) throw new LibraError("full");
     }
     await write([S7, 0x36, ...uidBytes(id)]); await until(isAck(0x36));
+    step = 5;
     await write([S7, 0x40, ...uidBytes(id)]);
     const m = await until(isAck(0x40));
     if (m[3] !== 0) throw new LibraError("measure");
-    onState("step");
+    onState("step"); step = 6;
 
     // live weight (0x58), then the full record (0x59, in parts: part 1 = user id, the next ones = data)
     let kg = 0, stableAt = 0, buf = [];
@@ -106,7 +111,8 @@ export async function weighLibra({ uid, user, onState = () => {}, signal }) {
       }
     }
   } catch (e) {
-    throw e instanceof LibraError ? e : new LibraError(gatt.connected ? "bt" : "lost");
+    const err = e instanceof LibraError ? e : new LibraError(gatt.connected ? "bt" : "lost");
+    err.step ||= step; throw err;
   } finally {
     try { gatt.disconnect(); } catch { /* already gone */ }
   }
