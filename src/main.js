@@ -22,7 +22,7 @@ function restoreDishDraft() {
 }
 const aiMessage = async e => { try { return (await AI()).aiMessage(e); } catch (x) { return "Pas de connexion internet. Réessaie quand tu es en ligne."; } };
 import { canScanLive, startScanner, lookupBarcode, searchProducts } from "./barcode.js";
-import { libraSupported, weighLibra, LIBRA_STEPS } from "./libra.js";
+import { libraSupported, weighLibra, openLibra, LIBRA_STEPS, NAB } from "./libra.js";
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -386,6 +386,7 @@ const HELP = {
   ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Quand ton petit-déj, ton déjeuner et ton dîner sont notés, seuls de petits compléments (laitage, graines, whey neutre ou protéine de pois glissée dans une soupe, une compote, un lait…) sont proposés, pas un repas de plus ; ils s'ajoutent au repas du moment (le dîner le soir). Elles changent chaque jour, et 🔄 en propose d'autres.<br><br><b>✨ Idées de Claude</b> : Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (« Tout réafficher » les fait revenir). <b>＋ Mon idée</b> crée les tiennes.`,
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>. Un jour se coche dès que tu cumules <b>25 minutes de renfo</b> : mini-séances « renfo » (bouton <b>✓ Fait</b> ou minuteur), renforcement, pilates, cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). Les mini-séances du jour s'additionnent ; un chiffre sous le jour montre où tu en es. La marche et le vélo comptent dans tes minutes mais pas ici.`,
   hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, activité, fruits et légumes) sur les jours terminés ; aujourd'hui n'ajoute que les objectifs déjà atteints, jamais de pénalité. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail.",
+  lbprof: "Les profils enregistrés dans ta balance, avec leur année de naissance. « Nabooru » est celui que Nabooru utilise pour tes pesées (nom NAB). « sur 8 » : le nombre de profils que la balance accepte au maximum.<br><br>✕ supprime un profil de la balance, avec les pesées qu'elle gardait pour lui. Tes mesures dans Nabooru ne changent pas. Si tu supprimes celui de Nabooru, il est recréé à la prochaine pesée.",
   meas: "Ton poids se note en un geste sur la ligne ⚖️. <b>Bouton Bluetooth</b> (Chrome sur Android) : pèse-toi avec ta balance Runtastic Libra. Tapote la balance pour l'allumer, touche le bouton et choisis-la vite dans la liste (elle s'éteint au bout de quelques secondes), puis monte dessus pieds nus. Si ça coupe : ferme l'appli Runtastic Libra et openScale (elles peuvent prendre la balance avant Nabooru), puis touche Réessayer : poids, gras, eau, muscle (%) et os sont notés tout seuls pour aujourd'hui. La première fois, Nabooru crée son profil « NAB » dans la balance avec ton sexe, ton âge et ta taille. <b>＋ Autres mesures</b> : masse grasse, muscle et tour de taille, à noter toutes les 4 à 6 semaines (balance impédancemètre, mètre ruban) ; choisir une date déjà mesurée permet de la corriger. Les boutons sous la ligne (Poids, Gras, Muscle…) changent la courbe : ils apparaissent dès qu'une mesure existe. « Muscle » vient de ton bilan InBody (kg), « Muscle % » de la balance. <b>Historique</b> liste toutes tes mesures (★ = ton bilan de départ).",
   prof: "<b>Moi</b> : sexe, âge, taille. <b>Bilan de départ</b> : ton bilan InBody, ton point de départ. <b>Objectifs</b> : ce que tu vises et ton activité au quotidien ; tes besoins se recalculent dès que tu changes un choix. Ton poids se note dans « Mon évolution » : il sert aussi au calcul.",
   inbody: "Recopie ton dernier bilan InBody. Le poids et le métabolisme de base servent à calculer tes besoins.",
@@ -1497,27 +1498,33 @@ function saveMeas() {
 /* ---------- Bluetooth scale (Runtastic Libra): today's weight and body composition, saved at once ---------- */
 const BT_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>`;
 const LB_ACT = { assise: 1, peu: 2, active: 3 };
-let LB = null;
+const LB_ERR = { connect: "La balance ne répond pas", timeout: "La balance ne répond plus", lost: "Connexion perdue", full: "La balance est pleine", name: "Un profil « NAB » existe déjà", add: "La balance a refusé le profil", delete: "La balance n'a pas supprimé le profil", measure: "La balance n'a pas lancé la pesée" };
+let LB = null, LP = null; // LB: running Bluetooth job; LP: open profiles sheet { ses, users, max, ask }
 function lbShow(state, info = {}) {
   const el = $("#lbBody"); if (!el) return;
-  const [icon, big, small] = {
+  const v = {
     pick: ["👣", "Tapote la balance", "puis choisis-la dans la liste"],
     connect: ["🔗", "Connexion…", ""],
     step: ["👣", "Monte sur la balance", "pieds nus"],
     live: ["⚖️", `${fr(info.kg)} kg`, info.stable ? "Analyse…" : "Ne bouge pas"],
     error: ["⚠️", info.msg, info.step ? `étape ${info.step}/${LIBRA_STEPS}` : ""],
   }[state];
-  el.innerHTML = `<span class="lb-i" aria-hidden="true">${icon}</span><b class="${state === "error" ? "lb-err" : "lb-big num"}">${esc(big)}</b><span class="muted small">${esc(small)}</span>${state === "error" ? `<button class="btn primary lb-retry" data-act="libra">Réessayer</button>` : ""}`;
+  if (!v) return;
+  const [icon, big, small] = v, err = state === "error", prof = err && (info.code === "full" || info.code === "name" || info.code === "add");
+  el.hidden = false;
+  el.innerHTML = `<span class="lb-i" aria-hidden="true">${icon}</span><b class="${err ? "lb-err" : "lb-big num"}">${esc(big)}</b><span class="muted small">${esc(small)}</span>
+    ${err ? `<div class="lb-btns">${prof ? `<button class="btn primary" data-act="libra-prof">Profils de la balance</button>` : ""}<button class="btn ${prof ? "soft" : "primary"}" data-act="${info.retry || "libra"}">Réessayer</button></div>` : ""}`;
 }
+const lbFail = (e, retry) => e.code === "cancel" ? closeModal() : lbShow("error", { msg: LB_ERR[e.code] ?? "Bluetooth indisponible", step: e.step, code: e.code, retry });
 async function libraWeigh() {
   const p = S.settings.prof || {};
   if (!(num(p.age) > 0 && num(p.h) > 0 && p.sex)) { toast("Remplis d'abord « Moi » dans ton profil"); return; }
   const ctl = new AbortController(); LB = ctl;
-  openModal(sheet("Pesée Bluetooth", `<div class="lb" id="lbBody" role="status" aria-live="polite"></div>`), () => ctl.abort());
+  openModal(sheet("Pesée Bluetooth", `<div class="lb" id="lbBody" role="status" aria-live="polite"></div><button class="linkbtn lb-prof" data-act="libra-prof">⚙️ Profils de la balance</button>`), () => ctl.abort());
   lbShow("pick");
   try {
-    const r = await weighLibra({ uid: S.settings.libra?.uid, user: { sex: p.sex, age: r0(num(p.age)), h: r0(num(p.h)), act: LB_ACT[p.act] || 2 }, onState: lbShow, signal: ctl.signal });
-    S.settings.libra = { uid: r.uid };
+    const r = await weighLibra({ uid: S.settings.libra?.uid, user: { sex: p.sex, age: r0(num(p.age)), h: r0(num(p.h)), act: LB_ACT[p.act] || 2 }, signal: ctl.signal,
+      onState: (st, info) => { if (st === "uid") { S.settings.libra = { uid: info }; save(); } else lbShow(st, info); } });
     const id = "m" + TODAY().replace(/-/g, ""), before = S.measures[id] ? { ...S.measures[id] } : null;
     addMeasure(TODAY(), { poids: r.kg, tgc: r.fat, hyd: r.water, mus: r.muscle, os: r.bone });
     WC.k = "poids"; save(); if (LB === ctl) closeModal(); fillSettings(); renderAll();
@@ -1527,11 +1534,46 @@ async function libraWeigh() {
       save(); fillSettings(); renderAll(); toast("Pesée annulée");
     }]);
   } catch (e) {
-    if (LB !== ctl || e.code === "abort") return;
-    if (e.code === "cancel") { closeModal(); return; }
-    const msg = { connect: "La balance ne répond pas", timeout: "La balance ne répond plus", lost: "Connexion perdue", full: "Plus de place pour un profil dans la balance", measure: "La balance n'a pas lancé la pesée" }[e.code] ?? "Bluetooth indisponible";
-    lbShow("error", { msg, step: e.step });
+    if (LB === ctl && e.code !== "abort") lbFail(e, "libra");
   } finally { if (LB === ctl) LB = null; }
+}
+// profiles stored on the scale: see them, delete one (the connection stays open while the sheet is)
+async function libraProfiles() {
+  const ctl = new AbortController(); LB = ctl;
+  openModal(sheet("Profils de la balance", `<div class="lb" id="lbBody" role="status" aria-live="polite"></div><div id="lpList"></div>`), () => { ctl.abort(); LP?.ses.close(); LP = null; });
+  lbShow("pick");
+  try {
+    const ses = await openLibra({ onState: lbShow, signal: ctl.signal });
+    const { users, max } = await ses.list();
+    if (LB !== ctl) { ses.close(); return; }
+    LP = { ses, users, max, ask: null }; renderLP();
+  } catch (e) {
+    if (LB === ctl && e.code !== "abort") lbFail(e, "libra-prof");
+  } finally { if (LB === ctl) LB = null; }
+}
+function renderLP() {
+  const el = $("#lpList"); if (!el || !LP) return;
+  $("#lbBody").hidden = true;
+  const mine = u => u.uid === S.settings.libra?.uid || u.name.toUpperCase() === NAB, n = LP.users.length;
+  el.innerHTML = `<div class="lp-h"><b class="num">${n} profil${n > 1 ? "s" : ""}${LP.max ? ` sur ${LP.max}` : ""}</b>${helpQ("lbprof")}</div>
+    ${n ? `<ul class="lp">${LP.users.map(u => LP.ask === u.uid
+      ? `<li class="lp-r ask"><span>Supprimer <b>${esc(u.name || "?")}</b> (${u.year}) ?</span><span class="lp-b"><button class="btn danger sm" data-act="lp-del" data-uid="${esc(u.uid)}">Supprimer</button><button class="btn ghost sm" data-act="lp-ask" data-uid="">Annuler</button></span></li>`
+      : `<li class="lp-r"><span><b>${esc(u.name || "?")}</b> <span class="muted small num">${u.year}${mine(u) ? " · Nabooru" : ""}</span></span><button class="btn ghost sm" data-act="lp-ask" data-uid="${esc(u.uid)}" aria-label="Supprimer le profil ${esc(u.name || "")}">✕</button></li>`).join("")}</ul>`
+    : `<p class="muted small">Aucun profil</p>`}
+    <button class="btn primary wide" data-act="libra">Me peser</button>`;
+}
+async function lpDelete(uid) {
+  if (!LP || LP.busy) return;
+  LP.busy = true; $$("#lpList button").forEach(b => { b.disabled = true; });
+  try {
+    await LP.ses.remove(uid);
+    LP.users = LP.users.filter(u => u.uid !== uid); LP.ask = null;
+    if (S.settings.libra?.uid === uid) { delete S.settings.libra; save(); }
+    renderLP(); toast("Profil supprimé");
+  } catch (e) {
+    LP = null; $("#lpList").innerHTML = "";
+    if (e.code !== "abort") lbFail(e, "libra-prof");
+  } finally { if (LP) LP.busy = false; }
 }
 
 
@@ -4093,6 +4135,9 @@ document.addEventListener("click", e => {
     case "badge": { const x = badgeList().find(y => y.id === b.dataset.id); if (x) toast(`${x.icon} ${x.name} : ${x.desc}${x.got ? " ✓" : ` (${x.cur}/${x.goal})`}`); return; }
     case "wc": WC.k = b.dataset.k; return renderWeightCard();
     case "libra": return libraWeigh();
+    case "libra-prof": return libraProfiles();
+    case "lp-ask": if (LP) { LP.ask = b.dataset.uid || null; renderLP(); } return;
+    case "lp-del": return lpDelete(b.dataset.uid);
     case "toast-act": { const f = toastFn; toastFn = null; $("#toastRoot").innerHTML = ""; clearTimeout(toastT); return f?.(); }
     case "q-weigh": { const v = num($("#qW").value); if (!(v >= 20 && v <= 300)) { toast("Indique ton poids en kg."); return $("#qW").focus(); }
       addMeasure(TODAY(), { poids: v }); WC.k = "poids"; save(); fillSettings(); renderAll(); return toast(`${fr(v)} kg noté`); }

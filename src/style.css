@@ -1504,3 +1504,12 @@ a.linkbtn { text-decoration: none }
 .toast-act { background: none; border: 0; color: inherit; font: inherit; font-weight: 800; text-decoration: underline; padding: 6px 2px; min-height: 36px; cursor: pointer }
 .lb-err { font-size: 1.15rem; color: var(--ink) }
 .lb-retry { margin-top: 12px; min-width: 160px }
+.lb-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px }
+.lb-btns .btn { min-width: 140px }
+.lb-prof { display: block; margin: 0 auto 8px; justify-self: center; text-align: center; padding: 10px 8px; min-height: 44px }
+.lp-h { display: flex; align-items: center; gap: 6px; margin: 4px 0 10px }
+.lp { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px }
+.lp-r { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 12px; background: var(--sunk); min-height: 52px }
+.lp-r .btn.sm { min-width: 40px; min-height: 40px }
+.lp-r.ask { flex-wrap: wrap }
+.lp-b { display: flex; gap: 6px; margin-left: auto }
