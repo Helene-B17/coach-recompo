@@ -60,15 +60,15 @@ export const FOODS = [
   F("huile", "Huile d'olive", "1 c. à soupe", 90, 0, 0, 10, "gras"),
   F("beurre", "Beurre", "10 g", 75, 0, 0, 8.2, "gras"),
   F("creme", "Crème fraîche", "2 c. à soupe (30 g)", 90, 0.7, 1, 9, "gras"),
-  F("banane", "Banane", "1 banane (120 g)", 105, 1.3, 27, 0.4, "snack", 1),
-  F("pomme", "Pomme", "1 pomme (150 g)", 80, 0.4, 19, 0.3, "snack", 1),
-  F("compote", "Compote sans sucre ajouté", "100 g", 55, 0.3, 12, 0.1, "snack", 1),
-  F("clementines", "Clémentines", "1 clémentine (60 g)", 35, 0.6, 8, 0.15, "snack", 0.5),
-  F("orange", "Orange", "1 orange (150 g)", 70, 1.3, 15, 0.2, "snack", 1),
-  F("fruitsrouges", "Fruits rouges (frais ou surgelés)", "100 g", 45, 1, 8, 0.4, "snack", 1),
-  F("kiwi", "Kiwis", "1 kiwi (75 g)", 45, 0.85, 10, 0.4, "snack", 1),
-  F("abricotsecs", "Abricots secs", "30 g (4 fruits)", 80, 1, 17, 0.2, "snack", 1),
-  F("amandes", "Amandes", "20 g (une poignée)", 120, 4.2, 1.8, 10.5, "snack"),
+  F("banane", "Banane", "1 banane (120 g)", 105, 1.3, 27, 0.4, "fruit", 1),
+  F("pomme", "Pomme", "1 pomme (150 g)", 80, 0.4, 19, 0.3, "fruit", 1),
+  F("compote", "Compote sans sucre ajouté", "100 g", 55, 0.3, 12, 0.1, "fruit", 1),
+  F("clementines", "Clémentines", "1 clémentine (60 g)", 35, 0.6, 8, 0.15, "fruit", 0.5),
+  F("orange", "Orange", "1 orange (150 g)", 70, 1.3, 15, 0.2, "fruit", 1),
+  F("fruitsrouges", "Fruits rouges (frais ou surgelés)", "100 g", 45, 1, 8, 0.4, "fruit", 1),
+  F("kiwi", "Kiwis", "1 kiwi (75 g)", 45, 0.85, 10, 0.4, "fruit", 1),
+  F("abricotsecs", "Abricots secs", "30 g (4 fruits)", 80, 1, 17, 0.2, "fruit", 1),
+  F("amandes", "Amandes", "20 g (une poignée)", 120, 4.2, 1.8, 10.5, "fruit", 1),
   F("cacahuete", "Beurre de cacahuète", "1 c. à soupe (15 g)", 92, 3.8, 2.4, 7.5, "snack"),
   F("chocnoir", "Chocolat noir", "2 carrés (10 g)", 55, 0.8, 3.5, 4.2, "snack"),
   F("biscuits", "Petits-beurre", "2 biscuits", 70, 1.2, 12, 2, "snack"),
@@ -85,7 +85,8 @@ const G = (id, name, portion, grams, kcal, p, g, l, cat, fv100 = 0) => {
   const k = grams / 100, r = x => Math.round(x * 10) / 10;
   return { id, name, portion, grams, kcal: Math.round(kcal * k), p: r(p * k), g: r(g * k), l: r(l * k), cat, fv: r(fv100 * k) };
 };
-const V = 1.1, DRY = 3.3, SEED = 3.3; // seeds: a handful (30 g) = 1 portion // fruit/veg portions per 100 g (fresh ≈ 90 g a portion, dried 30 g)
+const V = 1.1, DRY = 3.3, SEED = 3.3, NUT = 5; // nuts: a 20 g handful = 1 portion
+// seeds: a handful (30 g) = 1 portion // fruit/veg portions per 100 g (fresh ≈ 90 g a portion, dried 30 g)
 FOODS.push(
   // légumes
   G("brocoli", "Brocoli", "150 g", 150, 34, 2.8, 4, 0.4, "veg", V),
@@ -125,23 +126,23 @@ FOODS.push(
   G("olives", "Olives", "30 g", 30, 145, 1, 0.5, 15, "gras"),
   G("herbes", "Herbes fraîches (persil, basilic…)", "5 g", 5, 40, 3, 5, 0.5, "epi"),
   // fruits
-  G("fraises", "Fraises", "150 g", 150, 33, 0.7, 6, 0.3, "snack", V),
-  G("poire", "Poire", "1 (150 g)", 150, 55, 0.4, 12, 0.2, "snack", V),
-  G("raisin", "Raisin", "100 g", 100, 70, 0.7, 16, 0.2, "snack", V),
-  G("mangue", "Mangue", "150 g", 150, 65, 0.8, 14, 0.3, "snack", V),
-  G("ananas", "Ananas", "150 g", 150, 52, 0.5, 11, 0.1, "snack", V),
-  G("peche", "Pêche / nectarine", "1 (150 g)", 150, 42, 0.8, 9, 0.2, "snack", V),
-  G("melon", "Melon", "¼ (200 g)", 200, 35, 0.8, 7, 0.2, "snack", V),
-  G("pasteque", "Pastèque", "250 g", 250, 32, 0.6, 7, 0.2, "snack", V),
-  G("cerises", "Cerises", "100 g", 100, 60, 1, 13, 0.3, "snack", V),
-  G("myrtilles", "Myrtilles", "100 g", 100, 57, 0.7, 12, 0.3, "snack", V),
-  G("framboises", "Framboises", "100 g", 100, 50, 1.2, 6, 0.7, "snack", V),
+  G("fraises", "Fraises", "150 g", 150, 33, 0.7, 6, 0.3, "fruit", V),
+  G("poire", "Poire", "1 (150 g)", 150, 55, 0.4, 12, 0.2, "fruit", V),
+  G("raisin", "Raisin", "100 g", 100, 70, 0.7, 16, 0.2, "fruit", V),
+  G("mangue", "Mangue", "150 g", 150, 65, 0.8, 14, 0.3, "fruit", V),
+  G("ananas", "Ananas", "150 g", 150, 52, 0.5, 11, 0.1, "fruit", V),
+  G("peche", "Pêche / nectarine", "1 (150 g)", 150, 42, 0.8, 9, 0.2, "fruit", V),
+  G("melon", "Melon", "¼ (200 g)", 200, 35, 0.8, 7, 0.2, "fruit", V),
+  G("pasteque", "Pastèque", "250 g", 250, 32, 0.6, 7, 0.2, "fruit", V),
+  G("cerises", "Cerises", "100 g", 100, 60, 1, 13, 0.3, "fruit", V),
+  G("myrtilles", "Myrtilles", "100 g", 100, 57, 0.7, 12, 0.3, "fruit", V),
+  G("framboises", "Framboises", "100 g", 100, 50, 1.2, 6, 0.7, "fruit", V),
   G("citron", "Citron (jus)", "½ citron (25 g)", 25, 30, 0.4, 3, 0.2, "epi"),
-  G("pruneaux", "Pruneaux", "30 g", 30, 240, 2.5, 55, 0.5, "snack", DRY),
-  G("dattes", "Dattes", "30 g (3 dattes)", 30, 285, 2.5, 66, 0.4, "snack", DRY),
-  G("raisinsecs", "Raisins secs", "30 g", 30, 300, 3, 70, 0.5, "snack", DRY),
-  G("pommecrue", "Pomme (pour recette)", "1 (150 g)", 150, 54, 0.3, 12, 0.2, "snack", V),
-  G("bananecrue", "Banane (pour recette)", "1 (120 g)", 120, 90, 1.1, 20, 0.3, "snack", V),
+  G("pruneaux", "Pruneaux", "30 g", 30, 240, 2.5, 55, 0.5, "fruit", DRY),
+  G("dattes", "Dattes", "30 g (3 dattes)", 30, 285, 2.5, 66, 0.4, "fruit", DRY),
+  G("raisinsecs", "Raisins secs", "30 g", 30, 300, 3, 70, 0.5, "fruit", DRY),
+  G("pommecrue", "Pomme (pour recette)", "1 (150 g)", 150, 54, 0.3, 12, 0.2, "fruit", V),
+  G("bananecrue", "Banane (pour recette)", "1 (120 g)", 120, 90, 1.1, 20, 0.3, "fruit", V),
   // protéines
   G("steak5", "Steak haché 5 %", "1 steak (100 g)", 100, 125, 20, 0, 5, "prot"),
   G("steak15", "Steak haché 15 %", "1 steak (100 g)", 100, 210, 18, 0, 15, "prot"),
@@ -221,9 +222,10 @@ FOODS.push(
   G("gchia", "Graines de chia", "1 c. à soupe (15 g)", 15, 490, 17, 8, 31, "snack", SEED),
   G("glin", "Graines de lin", "1 c. à soupe (10 g)", 10, 530, 18, 2, 42, "snack", SEED),
   G("gtournesol", "Graines de tournesol", "1 c. à soupe (15 g)", 15, 600, 21, 11, 51, "snack", SEED),
-  G("noix", "Noix", "20 g", 20, 700, 15, 7, 65, "snack"),
-  G("noisettes", "Noisettes", "20 g", 20, 650, 15, 7, 62, "snack"),
-  G("cajou", "Noix de cajou", "20 g", 20, 580, 18, 27, 46, "snack"),
+  G("noix", "Noix", "20 g", 20, 700, 15, 7, 65, "fruit", NUT),
+  G("noisettes", "Noisettes", "20 g", 20, 650, 15, 7, 62, "fruit", NUT),
+  G("pistaches", "Pistaches", "20 g", 20, 590, 20, 18, 45, "fruit", NUT),
+  G("cajou", "Noix de cajou", "20 g", 20, 580, 18, 27, 46, "fruit", NUT),
   G("amandepoudre", "Poudre d'amande", "30 g", 30, 620, 21, 6, 53, "epi"),
   G("cocorape", "Noix de coco râpée", "10 g", 10, 650, 6, 7, 63, "epi"),
   G("tahini", "Purée de sésame (tahini)", "1 c. à soupe (15 g)", 15, 640, 20, 10, 55, "gras"),
@@ -246,7 +248,7 @@ const PORTION_G = { lait: 250, poulain: 8, vanh: 7, chocep: 10, brioche: 28, pat
   compote: 100, fruitsrouges: 100, abricotsecs: 30, amandes: 20, cacahuete: 15, chocnoir: 10, chips: 30, barreprot: 45, soupe: 300, huile: 10 };
 for (const f of FOODS) if (PORTION_G[f.id]) f.grams = PORTION_G[f.id];
 
-export const CATS = [["recent", "Récents"], ["mes", "Mes plats"], ["prot", "Protéines"], ["lait", "Laitiers"], ["leg", "Légumineuses"], ["fec", "Féculents"], ["veg", "Légumes"], ["plat", "Plats"], ["pdj", "Petit-déj"], ["snack", "En-cas"], ["gras", "Gras"], ["epi", "Épicerie"], ["boisson", "Boissons"]];
+export const CATS = [["recent", "Récents"], ["mes", "Mes plats"], ["prot", "Protéines"], ["lait", "Laitiers"], ["leg", "Légumineuses"], ["fec", "Féculents"], ["veg", "Légumes"], ["fruit", "Fruits"], ["plat", "Plats"], ["pdj", "Petit-déj"], ["snack", "En-cas"], ["gras", "Gras"], ["epi", "Épicerie"], ["boisson", "Boissons"]];
 export const MEALS = [["pdj", "Petit-déjeuner"], ["dej", "Déjeuner"], ["gouter", "Goûter"], ["diner", "Dîner"]];
 
 // Protein ideas. I(id, name, portion, kcal, P, G, L, moments, tip, fv)
@@ -279,7 +281,7 @@ export const IDEAS = [
   I("i-skyr-miel", "Skyr nature et miel", "150 g + 1 c. à café", 120, 15, 13.5, 0.3, "g", "Le plus simple des goûters protéinés."),
   I("i-barre", "Barre protéinée", "1 barre (45 g)", 180, 15, 15, 6, "g", "Pratique dans le sac de piscine."),
   I("i-comte-pomme", "Comté et pomme", "30 g + 1 pomme", 205, 8.8, 18, 10.3, "g", "Le classique sucré-salé.", 1),
-  I("i-amandes", "Poignée d'amandes", "20 g", 120, 4, 1.5, 10.5, "g", "Pas plus d'une poignée : c'est riche."),
+  I("i-amandes", "Poignée d'amandes", "20 g", 120, 4, 1.5, 10.5, "g", "Pas plus d'une poignée : c'est riche. Compte pour 1 fruit.", 1),
   I("i-graines30", "Graines de courge grillées", "30 g", 170, 9, 1.8, 13.8, "gr", "À grignoter, ou sur une salade ou une soupe.", 1),
   I("i-pchgrilles", "Pois chiches grillés au four", "40 g", 150, 8, 20, 3, "g", "Paprika fumé, 25 min à 200 °C."),
   I("i-houmous", "Houmous et bâtonnets de crudités", "60 g + carottes, concombre", 220, 6.5, 14.4, 13.5, "gr", "Carottes, concombre, radis, poivron.", 1.5),

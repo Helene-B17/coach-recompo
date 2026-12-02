@@ -117,7 +117,7 @@ const NewDishSchema = z.object({ name: z.string(), portion: z.string(), servings
 const ActSchema = z.object({ kcal: z.number(), comment: z.string() });
 const IdeasSchema = z.object({ ideas: z.array(z.object({ titre: z.string(), description: z.string(), kcal: z.number(), p: z.number() })) });
 
-const FV_RULE = `fv : nombre de portions de fruits et légumes au sens du PNNS, au demi près (1 portion = 80 à 100 g de fruits ou légumes frais, surgelés, en conserve, en soupe ou en compote sans sucre ajouté ; un verre de jus compte 1 au maximum ; les graines (courge, chia, lin, tournesol, sésame…) comptent : 30 g = 1 portion ; les pommes de terre et les légumes secs comme les lentilles ne comptent pas ; 0 si aucun)`;
+const FV_RULE = `fv : nombre de portions de fruits et légumes au sens du PNNS, au demi près (1 portion = 80 à 100 g de fruits ou légumes frais, surgelés, en conserve, en soupe ou en compote sans sucre ajouté ; un verre de jus compte 1 au maximum ; les graines (courge, chia, lin, tournesol, sésame…) comptent : 30 g = 1 portion ; les fruits à coque (amandes, noix, noisettes, pistaches, cajou…) comptent : 20 g = 1 portion ; les pommes de terre et les légumes secs comme les lentilles ne comptent pas ; 0 si aucun)`;
 const profileLine = prefs => `Profil de l'utilisatrice : ${prefs || "femme adulte, objectif recomposition corporelle (moins de gras, plus de muscle), priorité aux protéines."} Elle mange végétarien (œufs, laitiers et soja bienvenus ; mais jamais d'œufs durs, pochés, mollets ou à la coque : brouillés, en omelette, au plat ou dans une préparation, oui) ; comme poisson seulement thon, saumon, maquereau (à la moutarde) ; pas de viande. Les idées et astuces proposées doivent respecter ça.`;
 
 /* ---------- features ---------- */
@@ -215,7 +215,7 @@ const Change = z.object({ type: z.enum(["ajout", "remplacement"]), avant: z.stri
 const MealTweak = z.object({ type: z.enum(["ajout", "variante"]), index: z.number(), avant: z.string(), apres: z.string(), pourquoi: z.string(), gainP: z.number(), item: Item });
 const ImproveMealSchema = z.object({ titre: z.string(), changes: z.array(MealTweak), comment: z.string() });
 const ImproveDishSchema = z.object({ name: z.string(), portion: z.string(), servings: z.number(), ingredients: z.array(Ing), changes: z.array(Change), comment: z.string() });
-const ING_RULE = `ingredients : la liste des ingrédients de la recette ENTIÈRE ; pour chacun : name (nom court en français), grams (quantité en grammes ou ml dans la recette entière, ex. 3 œufs = 150), kcal100, p100, g100, l100 (valeurs pour 100 g, tables Ciqual ou étiquette d'une marque connue), fv100 (portions de fruits et légumes pour 100 g au sens du PNNS : environ 1,1 pour un fruit ou un légume, 3,3 pour des graines (courge, chia, lin, tournesol, sésame…), 0 pour le reste, et 0 pour les pommes de terre et les légumes secs)`;
+const ING_RULE = `ingredients : la liste des ingrédients de la recette ENTIÈRE ; pour chacun : name (nom court en français), grams (quantité en grammes ou ml dans la recette entière, ex. 3 œufs = 150), kcal100, p100, g100, l100 (valeurs pour 100 g, tables Ciqual ou étiquette d'une marque connue), fv100 (portions de fruits et légumes pour 100 g au sens du PNNS : environ 1,1 pour un fruit ou un légume, 3,3 pour des graines (courge, chia, lin, tournesol, sésame…), 5 pour des fruits à coque entiers (amandes, noix, noisettes, pistaches, cajou), 0 pour le reste, et 0 pour les pommes de terre et les légumes secs)`;
 const IMPROVE_RULES = `Améliore-le SANS LE TRANSFORMER : ce doit rester exactement le même repas, avec les mêmes aliments et le même plaisir. On doit le reconnaître au premier coup d'œil.
 - Garde TOUS les aliments d'origine. Ne supprime rien, ne remplace jamais un aliment par un aliment différent.
 - 1 à 3 petits changements, de deux sortes seulement, LES VARIANTES D'ABORD :
@@ -283,7 +283,7 @@ ${profileLine(prefs)}`;
 
 export async function estimateIngredient(apiKey, { text, signal }) {
   const prompt = `Tu es diététicien. Donne cet ingrédient de recette : """${text}"""
-Rends name (nom court en français), grams (la quantité indiquée en grammes ou ml ; 100 si rien n'est précisé), kcal100, p100, g100, l100 (valeurs pour 100 g, tables Ciqual ou étiquette d'une marque connue), fv100 (portions de fruits et légumes pour 100 g au sens du PNNS : environ 1,1 pour un fruit ou un légume, 3,3 pour des graines, sinon 0).`;
+Rends name (nom court en français), grams (la quantité indiquée en grammes ou ml ; 100 si rien n'est précisé), kcal100, p100, g100, l100 (valeurs pour 100 g, tables Ciqual ou étiquette d'une marque connue), fv100 (portions de fruits et légumes pour 100 g au sens du PNNS : environ 1,1 pour un fruit ou un légume, 3,3 pour des graines, 5 pour des fruits à coque entiers (amandes, noix, noisettes…), sinon 0).`;
   return ask(apiKey, prompt, Ing, { signal });
 }
 

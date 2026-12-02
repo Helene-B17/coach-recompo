@@ -134,12 +134,27 @@ function servingUnit(txt, sq) {
 // Text search in Open Food Facts: the search engine gives the most scanned products (fast, no strict rate limit),
 // then each product's values come from the product API (kept in the same cache as scans).
 const SEARCH_CACHE = new Map();
-export async function searchProducts(q, signal) {
-  const key = q.trim().toLowerCase(); if (key.length < 3) return [];
-  if (SEARCH_CACHE.has(key)) return SEARCH_CACHE.get(key);
-  const res = await fetch(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(key)}&page_size=10&sort_by=-unique_scans_n&langs=fr&fields=code,product_name`, { headers: { Accept: "application/json" }, signal });
+// "Pâte à tarte sablée" → "pate tarte sablee": no accents, no case, no little words (the engine finds nothing with "à")
+const STOP = new Set(["a", "au", "aux", "de", "des", "du", "d", "l", "la", "le", "les", "en", "et", "avec", "pour", "un", "une", "sans"]);
+const offWords = q => q.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe").split(/[^a-z0-9]+/).filter(w => w && !STOP.has(w));
+async function offHits(q, signal) {
+  const res = await fetch(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=12&sort_by=-unique_scans_n&langs=fr&fields=code,product_name`, { headers: { Accept: "application/json" }, signal });
   if (!res.ok) throw new Error("off_" + res.status);
-  const codes = ((await res.json()).hits || []).map(h => String(h.code || "").replace(/\D/g, "")).filter(c => c.length >= 8).slice(0, 8);
+  return ((await res.json()).hits || []).map(h => String(h.code || "").replace(/\D/g, "")).filter(c => c.length >= 8);
+}
+export async function searchProducts(q, signal) {
+  const words = offWords(q), key = words.join(" "); if (key.length < 3) return [];
+  if (SEARCH_CACHE.has(key)) return SEARCH_CACHE.get(key);
+  let codes = await offHits(key, signal);
+  // few results with several words: also try each word left out (a typo or an extra word no longer blocks everything)
+  if (codes.length < 4 && words.length > 1) {
+    const subs = words.length <= 4 ? words.map((_, i) => words.filter((__, j) => j !== i).join(" ")) : [];
+    const more = await Promise.all(subs.filter(x => x.length >= 3).map(x => offHits(x, signal).catch(() => [])));
+    // a product found by several of these searches first
+    const cnt = new Map(); for (const list of more) for (const c of list.slice(0, 8)) cnt.set(c, (cnt.get(c) || 0) + 1);
+    codes = [...codes, ...[...cnt.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0])];
+  }
+  codes = [...new Set(codes)].slice(0, 10);
   const found = await Promise.all(codes.map(c => lookupBarcode(c).catch(() => null)));
   if (signal?.aborted) throw new DOMException("aborted", "AbortError");
   const out = found.filter(r => r && !r.empty && r.kcal > 0);

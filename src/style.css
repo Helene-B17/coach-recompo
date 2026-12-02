@@ -3,7 +3,7 @@
 :root {
   --bg: #EEF4F2; --surface: #FFFFFF; --sunk: #E3ECE9; --ink: #13302D; --muted: #56706B; --line: #D3E0DC;
   --accent: #0E7A70; --accent-ink: #FFFFFF; --accent-soft: #D4EEEA;
-  --prot: #C2507A; --carb: #7B3F9E; --move: #2F7FD1; --fat: #C27D0C; --danger: #C2507A; --ok: #2C8C55; --warn: #C46A12;
+  --prot: #C2507A; --carb: #7B3F9E; --move: #2F7FD1; --fat: #C4900A; --danger: #C2507A; --ok: #2C8C55; --warn: #C46A12;
   --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --body: "Figtree", "Segoe UI", system-ui, sans-serif;
   --r: 14px; --nav-h: 64px;
@@ -13,7 +13,7 @@
 :root[data-theme="dark"] {
   --bg: #0D1615; --surface: #15211F; --sunk: #1B2A27; --ink: #E2EEEB; --muted: #91A9A4; --line: #263C38;
   --accent: #3FC0B3; --accent-ink: #062320; --accent-soft: #173A36;
-  --prot: #F08DAE; --carb: #C590E6; --move: #6AB0F5; --fat: #F0B44A; --danger: #F08DAE; --ok: #5CC98A; --warn: #F0A050; color-scheme: dark }
+  --prot: #F08DAE; --carb: #C590E6; --move: #6AB0F5; --fat: #F2CB4E; --danger: #F08DAE; --ok: #5CC98A; --warn: #F0A050; color-scheme: dark }
 
 * { box-sizing: border-box }
 html, body { margin: 0 }
@@ -1158,8 +1158,9 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .dhead { display: flex; align-items: center; gap: 12px }
 .dhead .dname { flex: 1 1 auto; min-width: 0 }
 .dphoto-t { position: relative; flex: 0 0 64px; width: 64px; height: 64px }
+.dphoto-i { border: 0; padding: 0; background: none; display: block; border-radius: 14px }
 .dphoto-t img { width: 64px; height: 64px; object-fit: cover; border-radius: 14px; display: block; cursor: pointer }
-.dphoto-e { width: 64px; height: 64px; border: 1.5px dashed var(--line); border-radius: 14px; display: grid; place-items: center; align-content: center; gap: 2px; color: var(--accent); font-size: .72rem; font-weight: 700; cursor: pointer }
+.dphoto-e { width: 64px; height: 64px; background: none; padding: 0; border: 1.5px dashed var(--line); border-radius: 14px; display: grid; place-items: center; align-content: center; gap: 2px; color: var(--accent); font-size: .72rem; font-weight: 700; cursor: pointer }
 .dphoto-e .ico { width: 22px; height: 22px }
 .dphoto-x { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: .7rem; display: grid; place-items: center }
 #dishEd .ing.ing2 { display: flex; align-items: center; gap: 4px; padding: 0; grid-template-areas: none }
@@ -1476,3 +1477,20 @@ a.linkbtn { text-decoration: none }
 .ctiles.ckinds { grid-template-columns: 1fr 1fr }
 .ckinds .ctile { min-height: 150px; font-size: 1.1rem }
 .ckinds .ctile .ce { font-size: 3rem }
+
+/* défi du moment: target + gear, exercises that unfold */
+.ch-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .92rem }
+.ch-ex { list-style: none; margin: 4px 0 2px; padding: 0; display: grid; gap: 2px }
+.ch-exb { width: 100%; min-height: 40px; display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 10px; border: 0; background: none; color: inherit; padding: 4px 0; font: inherit; font-size: .92rem; text-align: left; cursor: pointer }
+.ch-n { width: 24px; height: 24px; border-radius: 99px; display: grid; place-items: center; font-size: .78rem; font-weight: 700; background: color-mix(in srgb, var(--accent-ink) 20%, transparent) }
+.challenge .ch-exb .chev { color: inherit; opacity: .85 }
+.ch-how { margin: 0 0 8px 34px; font-size: .85rem; line-height: 1.45; color: color-mix(in srgb, var(--accent-ink) 85%, transparent) }
+/* session programme: rounds + vertical list */
+.prog-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px }
+.prog-tours { font-weight: 800; color: var(--accent); font-size: .95rem }
+.prog { list-style: none; margin: 0; padding: 0 0 0 4px; display: grid; gap: 2px; border-left: 2px solid var(--line); margin-left: 13px }
+.prog-x { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 10px; margin-left: -19px; padding: 3px 0 }
+.prog-x b { font-size: .9rem }
+.prog-r { margin-left: 20px; font-size: .78rem; color: var(--muted); padding: 1px 0 }
+/* garde-manger used after a meal: long product names wrap instead of widening the page */
+.pn-list .chip { white-space: normal; max-width: 100%; overflow-wrap: anywhere; text-align: left }
