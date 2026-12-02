@@ -22,6 +22,7 @@ function restoreDishDraft() {
 }
 const aiMessage = async e => { try { return (await AI()).aiMessage(e); } catch (x) { return "Pas de connexion internet. Réessaie quand tu es en ligne."; } };
 import { canScanLive, startScanner, lookupBarcode, searchProducts } from "./barcode.js";
+import { libraSupported, weighLibra } from "./libra.js";
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -385,7 +386,7 @@ const HELP = {
   ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Quand ton petit-déj, ton déjeuner et ton dîner sont notés, seuls de petits compléments (laitage, graines, whey neutre ou protéine de pois glissée dans une soupe, une compote, un lait…) sont proposés, pas un repas de plus ; ils s'ajoutent au repas du moment (le dîner le soir). Elles changent chaque jour, et 🔄 en propose d'autres.<br><br><b>✨ Idées de Claude</b> : Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (« Tout réafficher » les fait revenir). <b>＋ Mon idée</b> crée les tiennes.`,
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>. Un jour se coche dès que tu cumules <b>25 minutes de renfo</b> : mini-séances « renfo » (bouton <b>✓ Fait</b> ou minuteur), renforcement, pilates, cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). Les mini-séances du jour s'additionnent ; un chiffre sous le jour montre où tu en es. La marche et le vélo comptent dans tes minutes mais pas ici.`,
   hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, activité, fruits et légumes) sur les jours terminés ; aujourd'hui n'ajoute que les objectifs déjà atteints, jamais de pénalité. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail.",
-  meas: "Ton poids se note en un geste sur la ligne ⚖️. <b>＋ Autres mesures</b> : masse grasse, muscle et tour de taille, à noter toutes les 4 à 6 semaines (balance impédancemètre, mètre ruban) ; choisir une date déjà mesurée permet de la corriger. Les boutons Poids, Taille, Gras, Muscle changent la courbe. <b>Historique</b> liste toutes tes mesures (★ = ton bilan de départ).",
+  meas: "Ton poids se note en un geste sur la ligne ⚖️. <b>Bouton Bluetooth</b> (Chrome sur Android) : pèse-toi avec ta balance Runtastic Libra. Tapote la balance pour l'allumer, touche le bouton, choisis-la dans la liste, puis monte dessus pieds nus : poids, gras, eau, muscle (%) et os sont notés tout seuls pour aujourd'hui. La première fois, Nabooru crée son profil « NAB » dans la balance avec ton sexe, ton âge et ta taille. <b>＋ Autres mesures</b> : masse grasse, muscle et tour de taille, à noter toutes les 4 à 6 semaines (balance impédancemètre, mètre ruban) ; choisir une date déjà mesurée permet de la corriger. Les boutons sous la ligne (Poids, Gras, Muscle…) changent la courbe : ils apparaissent dès qu'une mesure existe. « Muscle » vient de ton bilan InBody (kg), « Muscle % » de la balance. <b>Historique</b> liste toutes tes mesures (★ = ton bilan de départ).",
   prof: "<b>Moi</b> : sexe, âge, taille. <b>Bilan de départ</b> : ton bilan InBody, ton point de départ. <b>Objectifs</b> : ce que tu vises et ton activité au quotidien ; tes besoins se recalculent dès que tu changes un choix. Ton poids se note dans « Mon évolution » : il sert aussi au calcul.",
   inbody: "Recopie ton dernier bilan InBody. Le poids et le métabolisme de base servent à calculer tes besoins.",
   imprec: `<p>1. Sur ton ordinateur, télécharge le <b>modèle</b> et donne-le à Claude (claude.ai) avec des liens de recettes : « ajoute ces recettes à ce fichier en suivant la consigne ».</p>
@@ -1415,7 +1416,9 @@ function openHistDay(k) {
 
 // Body measures over time: inBody reference + "Suivi des mesures".
 const WC = { k: "poids" };
-const WK = { poids: ["Poids", "kg", "var(--accent)"], taille: ["Taille", "cm", "var(--carb)"], tgc: ["Gras", "%", "var(--fat)"], mms: ["Muscle", "kg", "var(--prot)"] };
+const WK = { poids: ["Poids", "kg", "var(--accent)"], taille: ["Taille", "cm", "var(--carb)"], tgc: ["Gras", "%", "var(--fat)"], mms: ["Muscle", "kg", "var(--prot)"],
+  mus: ["Muscle %", "%", "var(--prot)"], hyd: ["Eau", "%", "var(--move)"], os: ["Os", "kg", "var(--muted)"] };
+const WK_UP = ["mms", "mus", "hyd", "os"]; // going up is the goal for these (down for weight, fat, waist)
 // one measure per date: a new value fills in that date without erasing the others
 function addMeasure(date, vals) {
   const id = "m" + date.replace(/-/g, ""), cur = S.measures[id] || { date };
@@ -1457,19 +1460,20 @@ function renderWeightCard() {
   const pts = all.filter(m => num(m[WC.k]) > 0).map(m => ({ date: m.date, v: num(m[WC.k]) }));
   const first = pts[0], last = pts.at(-1), d = pts.length > 1 ? last.v - first.v : 0;
   // for fat and weight going down is the goal; for muscle going up
-  const good = WC.k === "mms" ? d > 0 : d < 0;
+  const good = WK_UP.includes(WC.k) ? d > 0 : d < 0;
   const todayW = S.measures["m" + TODAY().replace(/-/g, "")]?.poids;
   const ms = [...all].reverse(), mv = v => v ? esc(fr(num(v))) : "–";
+  const has = Object.keys(WK).filter(k => k === "poids" || all.some(m => num(m[k]) > 0)); // chips and columns only for what was ever measured
   card.innerHTML = `<div class="card-h"><h2>Mon évolution${helpQ("meas")}</h2></div>
-    <div class="weigh"><span>⚖️ <b>Mon poids aujourd'hui</b></span><span class="weigh-in"><input type="number" id="qW" step="0.1" min="20" max="300" inputmode="decimal" value="${todayW ? esc(todayW) : ""}" placeholder="${esc(fr(S.settings.weight || 60))}" aria-label="Poids du jour en kg"><span>kg</span><button class="btn primary" data-act="q-weigh">${todayW ? "Modifier" : "Noter"}</button></span></div>
+    <div class="weigh"><span>⚖️ <b>Mon poids aujourd'hui</b></span><span class="weigh-in"><input type="number" id="qW" step="0.1" min="20" max="300" inputmode="decimal" value="${todayW ? esc(todayW) : ""}" placeholder="${esc(fr(S.settings.weight || 60))}" aria-label="Poids du jour en kg"><span>kg</span><button class="btn primary" data-act="q-weigh">${todayW ? "Modifier" : "Noter"}</button>${libraSupported() ? `<button class="btn soft bt-w" data-act="libra" aria-label="Me peser avec la balance Bluetooth">${BT_ICON}</button>` : ""}</span></div>
     <button class="btn soft wc-more" data-act="meas-open"><span aria-hidden="true">＋</span> Autres mesures</button>
-    ${all.length ? `<div class="chips" role="group" aria-label="Mesure">${Object.entries(WK).map(([k, [l]]) => `<button class="chip sm" data-act="wc" data-k="${k}" aria-pressed="${k === WC.k}">${l}</button>`).join("")}</div>` : ""}
+    ${all.length ? `<div class="chips" role="group" aria-label="Mesure">${has.map(k => [k, WK[k]]).map(([k, [l]]) => `<button class="chip sm" data-act="wc" data-k="${k}" aria-pressed="${k === WC.k}">${l}</button>`).join("")}</div>` : ""}
     ${pts.length ? `${pts.length > 1 ? `<div class="wc-d"><b class="num ${Math.abs(d) < 0.05 ? "" : good ? "good" : "bad"}">${d > 0 ? "+" : d < 0 ? "−" : ""}${fr(Math.abs(d))} ${unit}</b><span class="muted small">depuis le ${esc(fmtDate(first.date))}</span></div>` : ""}
       <div class="chart wc">${lineChart(pts, unit, color)}</div>
 `
     : all.length ? `<p class="muted small">Pas encore de ${lab.toLowerCase()} noté.</p>` : ""}
     ${ms.length ? `<details class="bd-more wc-hist" data-fold="mhist" ${FOLD.mhist ? "open" : ""}><summary>Historique (${ms.length})</summary>
-      <div class="tablewrap"><table class="mtable"><thead><tr><th>Date</th><th>Poids<br><span>kg</span></th><th>Gras<br><span>%</span></th><th>Muscle<br><span>kg</span></th><th>Taille<br><span>cm</span></th><th></th></tr></thead><tbody>${ms.map(m => `<tr><td class="num">${esc(dateOf(m.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" }))}</td><td class="num">${mv(m.poids)}</td><td class="num">${mv(m.tgc)}</td><td class="num">${mv(m.mms)}</td><td class="num">${mv(m.taille)}</td><td>${m.ref ? `<span class="mref" title="Bilan de départ">★</span>` : `<button class="btn ghost sm" data-act="del-measure" data-id="${esc(m.id)}" aria-label="Supprimer la mesure du ${esc(fmtDate(m.date))}">✕</button>`}</td></tr>`).join("")}</tbody></table></div></details>` : ""}`;
+      <div class="tablewrap"><table class="mtable"><thead><tr><th>Date</th>${has.map(k => `<th>${WK[k][0].replace(" %", "")}<br><span>${WK[k][1]}</span></th>`).join("")}<th></th></tr></thead><tbody>${ms.map(m => `<tr><td class="num">${esc(dateOf(m.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" }))}</td>${has.map(k => `<td class="num">${mv(m[k])}</td>`).join("")}<td>${m.ref ? `<span class="mref" title="Bilan de départ">★</span>` : `<button class="btn ghost sm" data-act="del-measure" data-id="${esc(m.id)}" aria-label="Supprimer la mesure du ${esc(fmtDate(m.date))}">✕</button>`}</td></tr>`).join("")}</tbody></table></div></details>` : ""}`;
 }
 // fat, muscle and waist: noted now and then, in a sheet (the weight has its own line on the card)
 const MEAS_F = [["tgc", "Masse grasse (%)", 0.1], ["mms", "Muscle MMS (kg)", 0.1], ["taille", "Tour de taille (cm)", 0.5]];
@@ -1488,6 +1492,44 @@ function saveMeas() {
   const date = $("#mDate").value || TODAY(), vals = Object.fromEntries(MEAS_F.map(([f]) => [f, num($("#m_" + f).value)]));
   if (!Object.values(vals).some(v => v > 0)) { toast("Note au moins une mesure"); return $("#m_tgc").focus(); }
   addMeasure(date, vals); save(); closeModal(); renderAll(); toast("Mesures notées");
+}
+
+/* ---------- Bluetooth scale (Runtastic Libra): today's weight and body composition, saved at once ---------- */
+const BT_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>`;
+const LB_ACT = { assise: 1, peu: 2, active: 3 };
+let LB = null;
+function lbShow(state, info = {}) {
+  const el = $("#lbBody"); if (!el) return;
+  const [icon, big, small] = {
+    pick: ["🔎", "Choisis ta balance", ""],
+    connect: ["🔗", "Connexion…", ""],
+    step: ["👣", "Monte sur la balance", "pieds nus"],
+    live: ["⚖️", `${fr(info.kg)} kg`, info.stable ? "Analyse…" : "Ne bouge pas"],
+  }[state];
+  el.innerHTML = `<span class="lb-i" aria-hidden="true">${icon}</span><b class="lb-big num">${esc(big)}</b><span class="muted small">${esc(small)}</span>`;
+}
+async function libraWeigh() {
+  const p = S.settings.prof || {};
+  if (!(num(p.age) > 0 && num(p.h) > 0 && p.sex)) { toast("Remplis d'abord « Moi » dans ton profil"); return; }
+  const ctl = new AbortController(); LB = ctl;
+  openModal(sheet("Pesée Bluetooth", `<div class="lb" id="lbBody" role="status" aria-live="polite"></div>`), () => ctl.abort());
+  lbShow("pick");
+  try {
+    const r = await weighLibra({ uid: S.settings.libra?.uid, user: { sex: p.sex, age: r0(num(p.age)), h: r0(num(p.h)), act: LB_ACT[p.act] || 2 }, onState: lbShow, signal: ctl.signal });
+    S.settings.libra = { uid: r.uid };
+    const id = "m" + TODAY().replace(/-/g, ""), before = S.measures[id] ? { ...S.measures[id] } : null;
+    addMeasure(TODAY(), { poids: r.kg, tgc: r.fat, hyd: r.water, mus: r.muscle, os: r.bone });
+    WC.k = "poids"; save(); if (LB === ctl) closeModal(); fillSettings(); renderAll();
+    toast(`${fr(r.kg)} kg noté${r.fat ? ` · ${fr(r.fat)} % de gras` : ""}`, ["Annuler", () => {
+      if (before) S.measures[id] = before; else delete S.measures[id];
+      const latest = measureSeries().filter(m => num(m.poids) > 0).at(-1); if (latest) S.settings.weight = num(latest.poids);
+      save(); fillSettings(); renderAll(); toast("Pesée annulée");
+    }]);
+  } catch (e) {
+    if (LB === ctl && e.code !== "abort") closeModal();
+    const msg = { cancel: "", abort: "", connect: "La balance ne répond pas : tapote-la pour l'allumer, puis réessaie.", timeout: "La balance ne répond plus. Réessaie.", lost: "Connexion perdue. Réessaie.", full: "La balance n'a plus de place pour un nouveau profil.", measure: "La balance n'a pas pu lancer la pesée. Réessaie." }[e.code] ?? "Bluetooth indisponible. Vérifie qu'il est activé.";
+    if (msg) toast(msg);
+  } finally { if (LB === ctl) LB = null; }
 }
 
 
@@ -2492,7 +2534,13 @@ function closeModal(fromPop) {
 }
 window.addEventListener("popstate", () => closeModal(true)); // Android back button closes sheets
 let toastT;
-function toast(msg) { const r = $("#toastRoot"); r.innerHTML = `<div class="toast" role="status">${esc(msg)}</div>`; clearTimeout(toastT); toastT = setTimeout(() => r.innerHTML = "", 2400); }
+let toastFn = null;
+// act = [label, fn]: a button in the toast (e.g. Annuler), kept on screen a bit longer
+function toast(msg, act) {
+  const r = $("#toastRoot"); toastFn = act ? act[1] : null;
+  r.innerHTML = `<div class="toast${act ? " has-act" : ""}" role="status">${esc(msg)}${act ? `<button class="toast-act" data-act="toast-act">${esc(act[0])}</button>` : ""}</div>`;
+  clearTimeout(toastT); toastT = setTimeout(() => { r.innerHTML = ""; toastFn = null; }, act ? 6000 : 2400);
+}
 const sheet = (title, body, extraHead = "", foot = "") => `<div class="sheet${foot ? " has-f" : ""}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sheet-h"><div class="x"><h2>${esc(title)}</h2><button class="close" data-act="close" aria-label="Fermer">✕</button></div>${extraHead}</div><div class="sheet-b">${body}</div>${foot ? `<div class="sheet-f">${foot}</div>` : ""}</div>`;
 
 /* ---------- food icons: a dish (several foods together) looks different from a single food ---------- */
@@ -4042,6 +4090,8 @@ document.addEventListener("click", e => {
     case "rem-add": window.open(remLink(b.dataset.id), "_blank", "noopener"); return;
     case "badge": { const x = badgeList().find(y => y.id === b.dataset.id); if (x) toast(`${x.icon} ${x.name} : ${x.desc}${x.got ? " ✓" : ` (${x.cur}/${x.goal})`}`); return; }
     case "wc": WC.k = b.dataset.k; return renderWeightCard();
+    case "libra": return libraWeigh();
+    case "toast-act": { const f = toastFn; toastFn = null; $("#toastRoot").innerHTML = ""; clearTimeout(toastT); return f?.(); }
     case "q-weigh": { const v = num($("#qW").value); if (!(v >= 20 && v <= 300)) { toast("Indique ton poids en kg."); return $("#qW").focus(); }
       addMeasure(TODAY(), { poids: v }); WC.k = "poids"; save(); fillSettings(); renderAll(); return toast(`${fr(v)} kg noté`); }
     case "del-measure": delete S.measures[b.dataset.id]; save(); return renderAll();

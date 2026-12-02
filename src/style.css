@@ -1494,3 +1494,11 @@ a.linkbtn { text-decoration: none }
 .prog-r { margin-left: 20px; font-size: .78rem; color: var(--muted); padding: 1px 0 }
 /* garde-manger used after a meal: long product names wrap instead of widening the page */
 .pn-list .chip { white-space: normal; max-width: 100%; overflow-wrap: anywhere; text-align: left }
+
+/* Bluetooth scale */
+.bt-w { padding: 8px 10px; min-width: 44px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center }
+.lb { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 12px 36px; text-align: center }
+.lb-i { font-size: 2.6rem; line-height: 1 }
+.lb-big { font-size: 1.8rem; font-family: var(--display); color: var(--ink) }
+.toast.has-act { display: flex; align-items: center; gap: 14px }
+.toast-act { background: none; border: 0; color: inherit; font: inherit; font-weight: 800; text-decoration: underline; padding: 6px 2px; min-height: 36px; cursor: pointer }
