@@ -141,6 +141,9 @@ FOODS.push(
   G("pruneaux", "Pruneaux", "30 g", 30, 240, 2.5, 55, 0.5, "fruit", DRY),
   G("dattes", "Dattes", "30 g (3 dattes)", 30, 285, 2.5, 66, 0.4, "fruit", DRY),
   G("raisinsecs", "Raisins secs", "30 g", 30, 300, 3, 70, 0.5, "fruit", DRY),
+  G("abricot", "Abricots", "2 (80 g)", 80, 45, 0.9, 9, 0.2, "fruit", V),
+  G("prune", "Prunes", "2 (80 g)", 80, 50, 0.7, 11, 0.2, "fruit", V),
+  G("figue", "Figue fraîche", "1 (50 g)", 50, 70, 0.8, 16, 0.3, "fruit", V),
   G("pommecrue", "Pomme (pour recette)", "1 (150 g)", 150, 54, 0.3, 12, 0.2, "fruit", V),
   G("bananecrue", "Banane (pour recette)", "1 (120 g)", 120, 90, 1.1, 20, 0.3, "fruit", V),
   // protéines
@@ -166,6 +169,12 @@ FOODS.push(
   G("chorizo", "Chorizo", "30 g", 30, 450, 24, 2, 39, "prot"),
   G("saucisse", "Saucisse (Toulouse, Strasbourg…)", "1 (100 g)", 100, 280, 15, 1, 24, "prot"),
   G("thonhuile", "Thon à l'huile", "boîte égouttée 100 g", 100, 190, 25, 0, 10, "prot"),
+  G("omelette", "Omelette nature", "2 œufs (120 g)", 120, 155, 11, 0.5, 12, "prot"),
+  G("oeufplat", "Œuf au plat", "1 œuf (50 g)", 50, 180, 13, 0.5, 14, "prot"),
+  G("tofu", "Tofu nature", "100 g", 100, 130, 13, 1.5, 8, "prot"),
+  G("tofufume", "Tofu fumé", "100 g", 100, 160, 16, 1.5, 10, "prot"),
+  G("tempeh", "Tempeh", "100 g", 100, 190, 19, 9, 11, "prot"),
+  G("galvege", "Galette / steak végétal", "1 (100 g)", 100, 200, 12, 15, 10, "prot"),
   // laitiers
   G("laitentier", "Lait entier", "100 ml", 100, 65, 3.3, 4.8, 3.6, "lait"),
   G("laitecreme", "Lait écrémé", "100 ml", 100, 35, 3.4, 5, 0.1, "lait"),
@@ -181,6 +190,16 @@ FOODS.push(
   G("raclette", "Fromage à raclette", "60 g", 60, 340, 23, 0.5, 27, "lait"),
   G("yaourtgrec", "Yaourt à la grecque", "150 g", 150, 115, 4, 4, 9, "lait"),
   G("laitavoine", "Boisson à l'avoine", "200 ml", 200, 45, 0.8, 6.5, 1.5, "lait"),
+  G("laitsoja", "Boisson au soja", "200 ml", 200, 40, 3.5, 1.5, 2, "lait"),
+  G("yaourtsoja", "Yaourt au soja nature", "pot 100 g", 100, 50, 4, 2, 2.4, "lait"),
+  G("petitsuisse", "Petit-suisse nature", "2 pots (120 g)", 120, 135, 9.5, 3.5, 9.5, "lait"),
+  // petit-déjeuner
+  G("muesli", "Muesli", "40 g", 40, 370, 9.5, 62, 7, "pdj"),
+  G("granola", "Granola", "40 g", 40, 450, 9, 62, 17, "pdj"),
+  G("cereales", "Céréales (corn flakes…)", "30 g", 30, 380, 7, 84, 1, "pdj"),
+  G("croissant", "Croissant", "1 (45 g)", 45, 420, 8, 45, 22, "pdj"),
+  G("painchoc", "Pain au chocolat", "1 (65 g)", 65, 420, 7.5, 48, 21, "pdj"),
+  G("painlait", "Pain au lait", "1 (35 g)", 35, 350, 9, 55, 10, "pdj"),
   // légumineuses
   G("lentvertes", "Lentilles vertes (sèches)", "60 g", 60, 330, 24, 48, 1.5, "leg"),
   G("lentcorail", "Lentilles corail (sèches)", "60 g", 60, 340, 24, 50, 1.5, "leg"),
@@ -189,6 +208,7 @@ FOODS.push(
   G("flageolets", "Flageolets cuits", "150 g", 150, 100, 7, 14, 0.6, "leg"),
   G("poiscasses", "Pois cassés cuits", "150 g", 150, 120, 8, 19, 0.5, "leg"),
   G("feves", "Fèves", "150 g", 150, 70, 6, 8, 0.5, "leg"),
+  G("edamame", "Edamame (fèves de soja)", "100 g", 100, 120, 11, 7, 5, "leg"),
   // féculents et pâtes
   G("patescrues", "Pâtes (crues)", "80 g", 80, 355, 12.5, 71, 1.8, "fec"),
   G("rizcru", "Riz (cru)", "60 g", 60, 350, 7, 78, 0.6, "fec"),
@@ -204,6 +224,16 @@ FOODS.push(
   G("paindemie", "Pain de mie", "1 tranche (25 g)", 25, 270, 8.5, 48, 4.5, "fec"),
   G("paindemiec", "Pain de mie complet", "1 tranche (25 g)", 25, 255, 10, 42, 4.5, "fec"),
   G("paincer", "Pain aux céréales", "1 tranche (35 g)", 35, 270, 10, 45, 5, "fec"),
+  G("painblanc", "Pain blanc", "1 tranche (40 g)", 40, 270, 9, 55, 1.3, "fec"),
+  G("paincamp", "Pain de campagne", "1 tranche (40 g)", 40, 255, 8.5, 50, 1.3, "fec"),
+  G("painseigle", "Pain de seigle", "1 tranche (40 g)", 40, 230, 7, 45, 1.3, "fec"),
+  G("biscottes", "Biscottes", "2 biscottes (20 g)", 20, 400, 11.5, 73, 6, "fec"),
+  G("painsuedois", "Pain suédois / craquant", "2 tranches (20 g)", 20, 340, 10, 65, 2, "fec"),
+  G("pescompl", "Pâtes complètes", "200 g cuites", 200, 150, 5.5, 28, 1, "fec"),
+  G("rizcompl", "Riz complet", "150 g cuit", 150, 145, 3, 30, 1, "fec"),
+  G("semcuite", "Semoule / couscous (cuite)", "150 g", 150, 115, 4, 23, 0.6, "fec"),
+  G("puree", "Purée de pommes de terre", "200 g", 200, 90, 2, 13, 3.5, "fec"),
+  G("frites", "Frites", "portion 150 g", 150, 260, 3.4, 34, 13, "fec"),
   G("wrap", "Wrap / tortilla de blé", "1 (60 g)", 60, 300, 8.5, 50, 7, "fec"),
   G("pbrisee", "Pâte brisée", "1 rouleau (230 g)", 230, 410, 6, 45, 23, "fec"),
   G("pfeuilletee", "Pâte feuilletée", "1 rouleau (230 g)", 230, 400, 5.5, 38, 25, "fec"),
@@ -239,7 +269,14 @@ FOODS.push(
   G("bouillon", "Bouillon cube", "1 cube (10 g)", 10, 250, 10, 20, 14, "epi"),
   G("cornichons", "Cornichons", "30 g", 30, 15, 0.6, 2, 0.2, "epi"),
   G("vinaigre", "Vinaigre", "1 c. à soupe (15 g)", 15, 20, 0, 0.5, 0, "epi"),
+  G("saucesoja", "Sauce soja", "1 c. à soupe (15 g)", 15, 60, 8, 6, 0, "epi"),
 );
+// other words a food is searched by ("pain" finds the baguette, "soja" the tofu)
+const KW = { baguette: "pain blanc", painsuedois: "crackers wasa", biscottes: "pain grillé", brioche: "pain viennoiserie", croissant: "viennoiserie", painchoc: "chocolatine viennoiserie",
+  painlait: "viennoiserie", wrap: "pain", tofu: "soja", tofufume: "soja", tempeh: "soja", laitsoja: "lait végétal", laitavoine: "lait végétal", yaourtsoja: "végétal",
+  galvege: "soja burger", pdt: "patates", pdtcrue: "patates", puree: "patates", frites: "patates", pates: "spaghetti macaroni coquillettes", cereales: "petit-déjeuner",
+  oeufsb: "omelette", whey: "protéine", seitan: "végétal", houmous: "pois chiches" };
+for (const f of FOODS) if (KW[f.id]) f.kw = KW[f.id];
 
 // weight of the listed portion, so these foods go into recipes in grams
 const PORTION_G = { lait: 250, poulain: 8, vanh: 7, chocep: 10, brioche: 28, patetart: 15, avoine: 40, whey: 15, saumon: 125, maquereau: 100, thon: 100, sardines: 100, crevettes: 100, jambon: 80, poulet: 120, seitan: 100,

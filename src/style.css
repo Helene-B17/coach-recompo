@@ -1121,6 +1121,9 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .wd.part .wd-c { background: radial-gradient(closest-side, var(--surface) 76%, transparent 78%), conic-gradient(var(--prot) var(--rp), color-mix(in srgb, var(--prot) 16%, var(--sunk)) 0) }
 .wd.part .wd-c { background-origin: border-box; background-repeat: no-repeat } /* the gradients cover the border too, instead of repeating into it */
 .wd.part.today .wd-c { border-color: transparent }
+/* done day: the same ring, full, as thick as a started day's */
+.wd.on .wd-c { background: radial-gradient(closest-side, color-mix(in srgb, var(--prot) 22%, var(--surface)) 76%, transparent 78%), var(--prot); background-origin: border-box; background-repeat: no-repeat }
+.wd.on.today .wd-c { border-color: transparent }
 .wd-c small { font-size: .78rem; font-weight: 800; color: var(--prot) }
 
 .qx-f input::-webkit-inner-spin-button, .qx-f input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0 }
@@ -1513,3 +1516,8 @@ a.linkbtn { text-decoration: none }
 .lp-r .btn.sm { min-width: 40px; min-height: 40px }
 .lp-r.ask { flex-wrap: wrap }
 .lp-b { display: flex; gap: 6px; margin-left: auto }
+
+/* dish ingredient in a meal, after a long press: a trash to take it out of this meal only */
+.ms-ingr { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; border-bottom: 1px solid var(--line) }
+.ms-ingr .ms-ing { border-bottom: 0 }
+.ms-ingr:last-of-type { border-bottom: 0 }

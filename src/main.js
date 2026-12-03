@@ -12,7 +12,7 @@ const AI = () => {
   return aiMod;
 };
 // a dish being written survives a reload of the app (it is reopened on start)
-function keepDishDraft() { try { if (DD && $("#dishEd")) localStorage.setItem("dishDraft", JSON.stringify({ at: Date.now(), dd: { ...DD, claude: undefined, imp: null, busy: false, top: false, msg: "" } })); } catch { /* storage full */ } }
+function keepDishDraft() { try { if (DD && $("#dishEd")) localStorage.setItem("dishDraft", JSON.stringify({ at: Date.now(), dd: { ...DD, claude: undefined, imp: null, busy: false, top: false, msg: "", aiFile: null, aiBusy: false } })); } catch { /* storage full */ } }
 function restoreDishDraft() {
   try {
     const raw = localStorage.getItem("dishDraft"); if (!raw) return; localStorage.removeItem("dishDraft");
@@ -341,7 +341,7 @@ const FOLD = {};
 let MWEEK_TXT = ""; // where the week stands on "Bouger", shown in its ? bubble
 const HELP = {
   label: "Produit introuvable ou sans valeurs : prends en photo son tableau nutritionnel (et son nom si tu veux), Claude le lit et remplit les valeurs. Tu vérifies avant d'ajouter.",
-  hkcal: () => `La courbe : tes calories mangées chaque jour où tu as noté un repas (les autres jours sont sautés)${detAgg()}. La bande pâle : la zone visée, de 85 à 108 % de ton objectif du jour. Point plein : dans la zone ; orange : au-dessus. La tendance compare à la période d'avant : verte si tu t'es rapprochée de ta cible. Touche un jour pour l'ouvrir.`,
+  hkcal: () => `La courbe : tes calories mangées chaque jour où tu as noté un repas (les autres jours sont sautés)${detAgg()}. La bande pâle : la zone visée, jusqu'à 108 % de ton objectif du jour (en dessous, c'est réussi aussi). Point plein : dans la zone ; orange : au-dessus. La tendance compare à la période d'avant : verte si tu t'es rapprochée de ta cible. Touche un jour pour l'ouvrir.`,
   hprot: () => `Tes protéines par jour noté${detAgg()}. La bande commence à 80 % de ton objectif : un point plein l'a atteinte. Touche un jour pour l'ouvrir.`,
   hmac: () => { const s = S.settings, t = targets(day()); return `La part de tes calories qui vient des protéines, des glucides et des lipides, sur les jours notés de la période (1 g de protéines ou de glucides = 4 kcal, 1 g de lipides = 9 kcal).<br><br>« Cible » vient de tes réglages du Profil : <b>protéines</b> = ${fr(s.protPerKg)} g par kg × ${fr(s.weight)} kg = ${t.p} g, soit ${t.p * 4} kcal ; <b>lipides</b> = ${s.fatPct} % de tes calories (${t.l} g) ; <b>glucides</b> = le reste des calories (${t.g} g). Les pourcentages sont calculés sur tes objectifs des jours de la période.`; },
   hmove: () => `Tes minutes d'activité par jour${detAgg()}, et en rose la part de renfo. La bande commence à ton objectif (${S.settings.moveGoal || 30} min par jour). Touche un jour pour l'ouvrir.`,
@@ -400,6 +400,8 @@ const HELP = {
   remcal: "Crée un événement qui se répète dans Google Agenda, à l'heure choisie ici : ton téléphone sonne même app fermée. Attention, Agenda sonne à chaque fois, même si tu as déjà noté ton repas ou fait ta séance. Pour l'arrêter, supprime l'événement dans Agenda.",
   water: "Compte tes verres d'un toucher sur l'Assiette. Règle combien tu en vises par jour et la taille de ton verre habituel ; les raccourcis (petit verre, verre…) règlent sa contenance d'un toucher.",
   rec: "Ouvre un site, choisis une recette, puis <b>Partager → Nabooru</b> (ou copie son lien ici). L'app lit la page, Claude prépare le plat avec ses ingrédients : tu vérifies, puis tu enregistres.<br><br>Nabooru n'apparaît pas dans Partager ? Il faut l'app <b>installée</b> depuis Chrome (menu ⋮ → <b>Installer l'application</b>, pas « Ajouter un raccourci »). Si elle était déjà installée, désinstalle-la puis réinstalle-la : Android ne découvre le partage qu'à l'installation. Tes données restent dans Chrome, mais fais une sauvegarde avant, par sécurité.",
+  ddai: "Écris la recette en vrac (ingrédients, quantités, nombre de parts) ou joins une photo : une recette, une page de livre ou l'assiette. Claude fait la liste des ingrédients quand tu touches « Créer la liste ». Vérifie les quantités, puis enregistre.",
+  ddai2: "Écris ce qui change (« j'ajoute 100 g de feta », « 3 œufs au lieu de 4 ») ou joins une photo : Claude ajuste la liste des ingrédients quand tu touches « Appliquer ».",
   baseai: "Écris l'aliment et la portion (« 1 pot de skyr Siggi's 140 g », « 100 g de pois chiches cuits »), Claude donne les valeurs.",
   pnuse: "Ce que tu viens de noter contient des produits de ton garde-manger. Touche un produit pour le garder ou non (les épices sont décochées d'office), puis <b>Retirer</b> : chacun perd une unité (×2 → ×1). Le dernier disparaît du garde-manger et va dans la liste de courses.",
   imp: "Claude garde tous les aliments de ton repas et propose 1 à 3 petites astuces, d'abord des versions plus complètes ou plus protéinées des mêmes aliments (brioche complète, pain complet, chocolat chaud au lait plutôt qu'à l'eau…), et au plus un petit complément à ajouter. En même temps, l'app cherche dans <b>Open Food Facts</b> le même produit d'une autre marque, nettement plus protéiné pour autant de calories (🏷️ Marque, pour les aliments notés en grammes). Deux astuces sur le même aliment ne peuvent pas être cochées ensemble. Décoche celles que tu ne veux pas : le bilan avant → après suit ton choix. <b>Appliquer</b> modifie ton repas avec les astuces cochées.",
@@ -588,7 +590,7 @@ function openMeal(m) {
   openMealId = m;
   renderMealSheet();
 }
-const MS = { open: null, ing: null, sel: null, lp: false };
+const MS = { open: null, ing: null, sel: null, lp: false, ingDel: null, ilp: false };
 const macPie = (p, g, l) => { const v = [[p * 4, "--prot"], [g * 4, "--carb"], [l * 9, "--fat"]], tot = v.reduce((a, x) => a + x[0], 0); if (!tot) return "";
   const C = 2 * Math.PI * 8; let off = 0;
   return `<svg class="ms-pie" viewBox="0 0 22 22" aria-hidden="true">${v.map(([k, c]) => { const len = k / tot * C, o = off; off += len; return len ? `<circle cx="11" cy="11" r="8" fill="none" stroke="var(${c})" stroke-width="5" stroke-dasharray="${len} ${C}" stroke-dashoffset="${-o}" transform="rotate(-90 11 11)"/>` : ""; }).join("")}</svg>`; };
@@ -614,10 +616,11 @@ function entryIngs(e) {
   const f = dishOfEntry(e); if (!f) return "";
   const k = num(e.qty, 1) / Math.max(1, num(f.serv, 1));
   return `<div class="ms-ings">${f.ings.map((it, i) => {
-    const sc = { ...it, amount: num(it.amount) * k }, v = ingVals(sc), open = MS.ing === e.id + ":" + i;
-    return `<button class="ms-ing" data-act="ms-ing" data-k="${e.id}:${i}" aria-expanded="${open}">
+    const sc = { ...it, amount: num(it.amount) * k }, v = ingVals(sc), key = e.id + ":" + i, open = MS.ing === key, del = MS.ingDel === key && f.ings.length > 1;
+    const row = `<button class="ms-ing" data-act="ms-ing" data-k="${key}" aria-expanded="${open}">
       <span class="ms-ing-n">${esc(it.name)}${ingDots(f.ings, i)}</span><span class="muted small num">${esc(ingLabel(sc))}</span>
       ${open ? `<span class="ms-ing-d"><b class="num">${r0(v.kcal)} kcal</b>${macLine(v.p, v.g, v.l)}</span>` : ""}</button>`;
+    return del ? `<div class="ms-ingr">${row}<button class="icobtn danger sm" data-act="ms-ing-del" data-k="${key}" aria-label="Retirer ${esc(it.name)} de ce repas" title="Retirer de ce repas">${TRASH_SVG}</button></div>` : row;
   }).join("")}${f.note ? noteHtml(f.note, false) : ""}${f.tips?.length ? tipsHtml(f.tips, false) : ""}</div>`;
 }
 const fmtSize = (v, ml) => v >= 1000 ? fr(r1(v / 1000)) + (ml ? " L" : " kg") : r0(v) + (ml ? " ml" : " g");
@@ -643,7 +646,7 @@ function renderMealSheet() {
       return `<div class="msel"><div class="msel-h"><b class="num">${sel.size ? `${sel.size} sélectionné${sel.size > 1 ? "s" : ""}` : "Touche pour sélectionner"}</b><button class="linkbtn" data-act="ms-sel-off">Annuler</button></div>
       <div class="msel-b">${one ? `<button class="btn${isDef(one) ? " soft" : ""}" data-act="ms-def" data-id="${one.id}" aria-pressed="${isDef(one)}">📌 ${isDef(one) ? "Noté chaque jour" : `Chaque jour au ${esc(mealLabel(m).toLowerCase())}`}</button>`
         : sel.size > 1 ? `<button class="btn primary" data-act="ms-to-dish">${ic("pot")} Créer un plat</button>` : ""}
-        ${sel.size ? `<button class="btn danger" data-act="ms-sel-del">🗑 Retirer${sel.size > 1 ? ` (${sel.size})` : ""}</button>` : ""}</div></div>`; })() : ""}
+        ${sel.size ? `<button class="btn danger" data-act="ms-sel-del">${TRASH_SVG} Retirer${sel.size > 1 ? ` (${sel.size})` : ""}</button>` : ""}</div></div>`; })() : ""}
     <div class="ms-list">${es.length ? es.map(e => {
       const a = entryAmount(e), dsh = dishOfEntry(e), on = !!sel?.has(e.id);
       const amt = a ? fmtSize(a.g0 * e.qty, a.ml) : xTxt(e.qty, e), serv = dsh ? Math.max(1, num(dsh.serv, 1)) : 1;
@@ -668,6 +671,22 @@ function renderMealSheet() {
     r.onpointerup = r.onpointerleave = r.onpointercancel = stop;
     r.oncontextmenu = ev => ev.preventDefault();
   });
+  // long press on an ingredient of a dish: a trash to take it out of this meal only (the recipe stays as it is)
+  $$("#mealSheet .ms-ing").forEach(r => {
+    let t = 0;
+    const stop = () => clearTimeout(t);
+    r.onpointerdown = () => { stop(); t = setTimeout(() => { MS.ilp = true; MS.ingDel = r.dataset.k; navigator.vibrate?.(25); renderMealSheet(); }, 450); };
+    r.onpointerup = r.onpointerleave = r.onpointercancel = stop;
+    r.oncontextmenu = ev => ev.preventDefault();
+  });
+}
+// an ingredient taken out of a dish in one meal: the entry keeps its own copy of the recipe, its values follow
+function entryIngDel(key) {
+  const [id, i] = key.split(":"), dd = ensureDay(), e = dd.entries.find(x => x.id === id), f = e && dishOfEntry(e); if (!f || f.ings.length < 2) return;
+  const before = ingTotal(f.ings), ings = clone(f.ings), gone = ings.splice(num(i), 1)[0], after = ingTotal(ings);
+  e.dish = { ings, serv: f.serv || 1, ...(f.tips?.length ? { tips: clone(f.tips) } : {}), ...(f.photo ? { photo: f.photo } : {}) };
+  for (const m of ["kcal", "p", "g", "l", "fv"]) if (before[m] > 0) e[m] = m === "kcal" ? r0(num(e[m]) * after[m] / before[m]) : r1(num(e[m]) * after[m] / before[m]);
+  MS.ingDel = MS.ing = null; saveDay(); renderMealSheet(); renderAll(); toast(gone.name + " retiré de ce repas");
 }
 // selected entries of a meal → a new dish, its ingredients in the amounts eaten (a dish among them gives its own ingredients)
 function dishFromEntries(ids) {
@@ -1100,7 +1119,7 @@ function dayStats(k) {
   const kr = tg.kcal ? t.kcal / tg.kcal : 0;
   return {
     k, d, t, tg, mins, goal, logged, renfo: renfoOk(d),
-    kOk: logged && kr >= 0.85 && kr <= 1.08, over: logged && kr > 1.08,
+    kOk: logged && kr <= 1.08, over: logged && kr > 1.08,
     pOk: logged && t.p >= tg.p * 0.8, mOk: mins >= goal, fv: t.fv, fvGoal: S.settings.fvGoal || 5, fvOk: t.fv >= (S.settings.fvGoal || 5),
     kr, pr: tg.p ? Math.min(1, t.p / tg.p) : 0, mr: Math.min(1, mins / goal),
   };
@@ -1225,7 +1244,7 @@ function renderWeek() {
     : `<p class="muted small">Pas de jour noté sur cette période.</p>`}
     ${tiles.length ? `<div class="hstats3 n${tiles.length}">${tiles.join("")}</div>` : ""}
     <h2>Objectifs ${isWeek ? "de la semaine" : isQ ? "des 3 mois" : "du mois"}</h2>
-    ${goal("🍽️", "Calories dans la cible", past.filter(s => s.kOk).length, past.length, "var(--accent)", `entre 85 et 108 % · ${past.filter(s => s.over).length} jour${past.filter(s => s.over).length > 1 ? "s" : ""} au-dessus`, s => s.kOk)}
+    ${goal("🍽️", "Calories dans la cible", past.filter(s => s.kOk).length, past.length, "var(--accent)", `jusqu'à 108 % · ${past.filter(s => s.over).length} jour${past.filter(s => s.over).length > 1 ? "s" : ""} au-dessus`, s => s.kOk)}
     ${goal("🥚", "Protéines", past.filter(s => s.pOk).length, past.length, "var(--prot)", "au moins 80 % de l'objectif", s => s.pOk)}
     ${fvOn ? goal("🥦", `${S.settings.fvGoal || 5} fruits et légumes`, past.filter(s => s.fvOk).length, past.length, "var(--ok)", `en moyenne ${String(r1(logged.reduce((a, s) => a + s.fv, 0) / nl)).replace(".", ",")} portions par jour noté`, s => s.fvOk) : ""}
     ${goal("👟", `Bouger ${S.settings.moveGoal || 30} min`, past.filter(s => s.mOk).length, past.length, "var(--move)", "toutes activités confondues", s => s.mOk)}
@@ -1340,7 +1359,7 @@ function renderHistCharts() {
   {
     const a = avg(Lg, s => s.t.kcal), pa = avg(PLg, s => s.t.kcal), tg = avg(Lg, s => s.tg.kcal), ptg = avg(PLg, s => s.tg.kcal);
     const ok = Lg.filter(s => s.kOk).length, over = Lg.filter(s => s.over).length;
-    const chart = curveChart("kcal", pts((g, lg) => { const v = avg(lg, s => s.t.kcal), t = avg(lg.length ? lg : g, s => s.tg.kcal); return { v, band: [t * 0.85, t * 1.08], ok: v != null && v >= t * 0.85 && v <= t * 1.08, over: v != null && v > t * 1.08 }; }), { color: "var(--accent)", min: 1500, label: "Calories" });
+    const chart = curveChart("kcal", pts((g, lg) => { const v = avg(lg, s => s.t.kcal), t = avg(lg.length ? lg : g, s => s.tg.kcal); return { v, band: [0, t * 1.08], ok: v != null && v <= t * 1.08, over: v != null && v > t * 1.08 }; }), { color: "var(--accent)", min: 1500, label: "Calories" });
     html += card("hkcal", "Calories", a != null ? nf(a) : null, "kcal / jour", a != null && pa != null ? trend(a, pa, "", d => Math.abs(a - tg) <= Math.abs(pa - ptg)) : "",
       Lg.length ? `Dans la cible : ${hit(ok, Lg.length)}${over ? ` · au-dessus : ${over}` : ""}` : anyFood ? wait : "", anyFood ? chart : none,
       anyFood ? `<span>${LN("var(--accent)")}mangé</span><span>${BD("var(--accent)")}zone visée</span><span>${DOT("var(--warn)")}au-dessus</span>` : "");
@@ -2043,7 +2062,7 @@ function openFCatFill(c) {
 }
 function renderFCatFill() {
   const el = $("#ffList"); if (!el || !FF.c) return;
-  const q = norm(FF.q.trim()), all = baseFoods(), list = all.filter(f => !q || norm(f.name).includes(q)).sort((a, b) => (inFCat(b, FF.c) - inFCat(a, FF.c)) || a.name.localeCompare(b.name)).slice(0, 150);
+  const q = norm(FF.q.trim()), all = baseFoods(), list = all.filter(f => !q || norm(f.name + " " + (f.kw || "")).includes(q)).sort((a, b) => (inFCat(b, FF.c) - inFCat(a, FF.c)) || a.name.localeCompare(b.name)).slice(0, 150);
   el.innerHTML = list.length ? list.map(f => `<label class="cf-o"><input type="checkbox" data-ff="${esc(f.id)}" ${inFCat(f, FF.c) ? "checked" : ""}>${foodAva({ cat: f.cat, name: f.name })}<span>${esc(f.name)}</span></label>`).join("") : `<p class="muted small">Aucun aliment ne correspond.</p>`;
   $$("#ffList [data-ff]").forEach(cb => cb.onchange = () => {
     const f = all.find(x => x.id === cb.dataset.ff); if (!f) return;
@@ -2506,7 +2525,7 @@ function renderBase() {
   }
   const real = BS.cat && BS.cat !== "all" && BS.cat !== "fav";
   $("#baseCat").innerHTML = BS.cat ? catHead(BS.cat, "fcat-back", real ? `<button class="icobtn" data-act="fcat-fill" data-c="${esc(BS.cat)}" aria-label="Ranger des aliments ici" title="Ranger des aliments ici">${PLUS_SVG}</button><button class="icobtn" data-act="fcat-edit" data-c="${esc(BS.cat)}" aria-label="Modifier la catégorie" title="Modifier la catégorie">${GEAR_SVG}</button>` : "", fcatInfo) : "";
-  let list = all.filter(f => !f.hidden && (!BS.cat || inFCat(f, BS.cat)) && (!q || norm(f.name).includes(q)));
+  let list = all.filter(f => !f.hidden && (!BS.cat || inFCat(f, BS.cat)) && (!q || norm(f.name + " " + (f.kw || "")).includes(q)));
   list.sort((a, b) => a.name.localeCompare(b.name));
   const hidden = all.filter(f => f.hidden);
   const row = f => `<div class="drow brow" data-act="base-edit" data-id="${esc(f.id)}" role="button" tabindex="0">${foodAva({ cat: f.cat, name: f.name })}
@@ -2754,7 +2773,9 @@ function searchScore(name, words, q) {
 // filter + rank a list of foods by name for the search text
 function searchFoods(list, raw) {
   const q = norm(raw.trim()), words = qWords(raw), seen = new Set();
-  return list.map(f => ({ f, s: searchScore(f.name, words, q) })).filter(x => { const n = norm(x.f.name); if (!x.s || seen.has(n)) return false; seen.add(n); return true; })
+  // a match through the food's other words (kw) ranks after a match on its name
+  const score = f => { const s = searchScore(f.name, words, q); if (s || !f.kw) return s; const k = searchScore(f.name + " " + f.kw, words, "\u0000"); return k ? Math.max(0.5, k - 1) : 0; };
+  return list.map(f => ({ f, s: score(f) })).filter(x => { const n = norm(x.f.name); if (!x.s || seen.has(n)) return false; seen.add(n); return true; })
     .sort((a, b) => b.s - a.s || a.f.name.length - b.f.name.length).map(x => x.f);
 }
 const SVG = (d, cls = "ico") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -3099,7 +3120,7 @@ function renderEntryEdit() {
   el.innerHTML = `<div class="iq">
     <span class="iq-h">${foodAva(dsh ? { dish: dsh } : k)}<span class="iq-t"><b class="iq-n">${esc(e.name)}${dsh ? PLAT_TAG : ""}</b><span class="muted small">${Q.x ? (Q.u.cnt ? `${r0(Q.per.kcal * Q.u.g)} kcal / ${esc(Q.u.n)}` : esc(e.portion)) : Q.dishServ > 1 ? `Recette en ${Q.dishServ} parts` : `${r0(Q.per.kcal * 100)} kcal / 100 ${Q.ml ? "ml" : "g"}`}</span></span>${foodStar(e.name)}</span>
     ${qtyHtml("ee", Q)}
-    <div class="iq-foot"><button class="btn ghost danger" data-act="ee-del">Supprimer</button><button class="btn primary big" data-act="ee-save">Enregistrer · <span class="num" id="eeK"></span> kcal</button></div></div>`;
+    <div class="iq-foot"><button class="btn ghost danger" data-act="ee-del">${TRASH_SVG} Retirer</button><button class="btn primary big" data-act="ee-save">Enregistrer · <span class="num" id="eeK"></span> kcal</button></div></div>`;
   qtyWire("ee", () => { $("#eeK").textContent = r0(qVals(Q).kcal); });
 }
 function saveEntryEdit() {
@@ -3225,9 +3246,12 @@ function typeSummary() { return DD.types.length ? DD.types.map(t => dishType(t)[
 function renderDishEd() {
   const el = $("#dishEd"); if (!el || !DD) return;
   const isProduct = !!DD.ean && !DD.ings.length, legacy = !DD.ings.length && !DD.ean && !!DD.id, hasIngs = DD.ings.length > 0, K = kindMaps();
-  const aiBox = (open) => `<details class="ai-edit" ${open ? "open" : ""}><summary>${hasIngs ? "✏️ Modifier la recette avec Claude" : "📝 Créer la recette avec Claude"}<span class="muted small">${hasIngs ? "Tu dictes un changement, Claude ajuste les ingrédients" : "Recette en vrac ou photo : Claude fait la liste"}</span></summary>
-      <textarea id="dAiText" placeholder="${hasIngs ? "Ex. j'ajoute 100 g de feta, 3 œufs au lieu de 4" : "Ex. ma quiche poireaux-saumon : 1 pâte brisée, 3 œufs, 20 cl de crème, 200 g de saumon fumé, 2 poireaux, 50 g de gruyère. On la coupe en 6."}"></textarea>
-      <div class="row"><label class="btn sm" for="dAiPhoto">📷 Photo</label><input type="file" id="dAiPhoto" accept="image/*" hidden><span class="note" id="dAiPhotoName" style="flex:1 1 80px"></span><button class="btn primary sm" data-act="dd-ai">${hasIngs ? "Appliquer" : "Créer la liste"}</button></div>
+  // same layout as "Décrire" when adding to a meal: text, Photo, one big button, the explanation in "?"
+  const aiBox = (open) => `<details class="ai-edit" ${open ? "open" : ""}><summary>${hasIngs ? "✏️ Modifier la recette avec Claude" : "📝 Créer la recette avec Claude"}</summary>
+      <div class="aai"><textarea id="dAiText" placeholder="${hasIngs ? "Ex. j'ajoute 100 g de feta, 3 œufs au lieu de 4" : "Ex. ma quiche poireaux-saumon : 1 pâte brisée, 3 œufs, 20 cl de crème, 200 g de saumon fumé, 2 poireaux, 50 g de gruyère. On la coupe en 6."}">${esc(DD.aiText || "")}</textarea>
+      <input type="file" id="dAiPhoto" accept="image/*" hidden>
+      <div class="aai-r"><label class="btn${DD.aiFile ? " soft" : ""}" for="dAiPhoto">${SVG(MODE_SVG("photo"))} ${DD.aiFile ? "Photo ✓" : "Photo"}</label>${DD.aiFile ? `<button class="btn ghost sm" data-act="dd-ai-nophoto" aria-label="Retirer la photo">✕</button>` : ""}
+        <button class="btn primary" data-act="dd-ai" ${DD.aiBusy ? "disabled" : ""}>${DD.aiBusy ? `<span class="spin" aria-hidden="true"></span> Claude prépare…` : hasIngs ? "✨ Appliquer" : "✨ Créer la liste"}</button>${helpQ(hasIngs ? "ddai2" : "ddai")}</div></div>
     </details>`;
   el.innerHTML = `${DD.top && DD.msg ? `<p class="dtop ${DD.busy ? "busy" : ""}" role="status">${DD.busy ? `<span class="spin" aria-hidden="true"></span>` : ""}<span>${esc(DD.msg)}</span></p>` : ""}
     <div class="dhead"><div class="dphoto-t">${ph(DD.photo) ? `<button class="dphoto-i" data-act="dd-photo-menu" aria-expanded="${!!DD.phMenu}" aria-label="Changer la photo"><img src="${esc(ph(DD.photo))}" alt="Photo du plat"></button><button class="dphoto-x" data-act="dd-photo-del" aria-label="Retirer la photo">✕</button>`
@@ -3248,7 +3272,7 @@ function renderDishEd() {
     ${DD.id && (isProduct || legacy) ? `<div class="tobase"><span class="muted small">C'est un simple aliment (un paquet, un ingrédient) plutôt qu'une recette ?</span><button class="btn soft sm" data-act="dd-to-base">Déplacer dans les aliments de base</button></div>` : ""}
     ${legacy ? `<p class="note">Ce plat a été créé avant les ingrédients : ses valeurs sont saisies à la main. Ajoute ses ingrédients pour qu'elles se calculent toutes seules${DD.recipe ? ", ou laisse Claude le décomposer" : ""}.</p>
       ${DD.recipe ? `<button class="btn soft sm" data-act="dd-split" style="justify-self:start">✨ Décomposer en ingrédients avec Claude</button>` : ""}` : ""}
-    ${!isProduct && !hasIngs && !legacy ? aiBox(false) : ""}
+    ${!isProduct && !hasIngs && !legacy ? aiBox(!!DD.aiNewOpen) : ""}
     ${isProduct ? "" : `<div class="ing-h"><h3>Ingrédients${hasIngs ? ` <span class="muted">(${DD.ings.length})</span>` : ""}</h3><span class="muted small">recette entière</span></div>
     <div class="inglist">${DD.ings.map((it, i) => `<div class="ing ing2">
         <button class="ing-m" data-act="ie-open" data-i="${i}" aria-label="${esc(it.name)} : changer la quantité">${foodAva(kindOf({ name: it.name }, K))}<span class="ing-n"><b>${esc(it.name)}${ingDots(DD.ings, i)}</b><span class="muted small num">${esc(ingLabel(it))}</span></span>
@@ -3282,8 +3306,9 @@ function renderDishEd() {
     try { DD.photo = await dishThumb(file); DD.phMenu = false; if (DD.auto) dishAutoSave(); renderDishEd(); } catch { toast("Impossible de lire cette photo."); }
   };
   $("#dName").onchange = () => { if (DD.auto) dishAutoSave(); };
-  const aiPh = $("#dAiPhoto"); if (aiPh) aiPh.onchange = e => { $("#dAiPhotoName").textContent = e.target.files[0] ? "Photo jointe" : ""; };
-  const det = $("#dishEd details.ai-edit"); if (det && hasIngs) det.ontoggle = () => { DD.aiOpen = det.open; };
+  const aiPh = $("#dAiPhoto"); if (aiPh) aiPh.onchange = e => { DD.aiFile = e.target.files[0] || null; renderDishEd(); };
+  const aiTx = $("#dAiText"); if (aiTx) aiTx.oninput = e => { DD.aiText = e.target.value; };
+  const det = $("#dishEd details.ai-edit"); if (det) det.ontoggle = () => { if (hasIngs) DD.aiOpen = det.open; else DD.aiNewOpen = det.open; };
   renderDishSum();
 }
 function dishImpHtml() {
@@ -3296,9 +3321,10 @@ function dishImpHtml() {
     <div class="actions"><button class="btn primary sm" data-act="dd-imp-use">Appliquer à ma recette</button><button class="btn sm" data-act="dd-imp-keep">Garder ces astuces</button><button class="btn sm" data-act="dd-imp-new">En faire un nouveau plat</button><button class="btn ghost sm" data-act="dd-imp">Autres astuces</button><button class="btn ghost sm" data-act="dd-imp-close">Fermer</button></div></div>`;
 }
 async function dishAi(mode) {
-  const text = mode === "split" ? `${DD.name} : ${DD.recipe}` : $("#dAiText").value.trim(), file = mode === "split" ? null : $("#dAiPhoto").files[0];
-  if (!text && !file) { $("#dAiText").focus(); return; }
-  DD.msg = "Claude prépare la liste d'ingrédients…"; renderDishEd();
+  if (DD.aiBusy) return;
+  const text = mode === "split" ? `${DD.name} : ${DD.recipe}` : (DD.aiText || "").trim(), file = mode === "split" ? null : DD.aiFile;
+  if (!text && !file) { $("#dAiText")?.focus(); return; }
+  DD.msg = "Claude prépare la liste d'ingrédients…"; if (mode !== "split") DD.aiBusy = true; renderDishEd();
   const d0 = DD;
   const current = mode !== "split" && DD.ings.length ? { name: DD.name, servings: DD.serv, ingredients: ingsForClaude(DD.ings) } : null;
   try {
@@ -3308,7 +3334,9 @@ async function dishAi(mode) {
     DD.serv = Math.max(1, r0(r.servings)) || DD.serv; DD.portion = r.portion || DD.portion; DD.ings = r.ingredients.map(ingFromClaude);
     if (!current) DD.note = String(r.comment || "").trim();
     DD.msg = (current ? r.comment + " " : "") + "Vérifie les quantités puis enregistre."; DD.aiOpen = false;
+    if (mode !== "split") { DD.aiText = ""; DD.aiFile = null; }
   } catch (e) { const m = await aiMessage(e); if (DD !== d0) return; DD.msg = m; }
+  DD.aiBusy = false;
   renderDishEd();
 }
 async function dishImprove() {
@@ -3962,8 +3990,9 @@ document.addEventListener("click", e => {
       S.settings.recSites = [...(S.settings.recSites || []), { n, u: u.slice(0, 300) }]; REC.addOpen = false; save(); return renderRecipes();
     }
     case "rec-site-del": S.settings.recSites = (S.settings.recSites || []).filter((_, i) => i !== num(b.dataset.i)); save(); return renderRecipes();
-    case "ms-open": MS.open = MS.open === b.dataset.id ? null : b.dataset.id; MS.ing = null; return renderMealSheet();
-    case "ms-ing": MS.ing = MS.ing === b.dataset.k ? null : b.dataset.k; return renderMealSheet();
+    case "ms-open": MS.open = MS.open === b.dataset.id ? null : b.dataset.id; MS.ing = MS.ingDel = null; return renderMealSheet();
+    case "ms-ing": if (MS.ilp) { MS.ilp = false; return; } MS.ingDel = null; MS.ing = MS.ing === b.dataset.k ? null : b.dataset.k; return renderMealSheet();
+    case "ms-ing-del": return entryIngDel(b.dataset.k);
     case "ms-tap": {
       if (MS.lp) { MS.lp = false; return; }
       if (MS.sel) { const id = b.dataset.id; MS.sel.has(id) ? MS.sel.delete(id) : MS.sel.add(id); if (!MS.sel.size) MS.sel = null; return renderMealSheet(); }
@@ -3974,7 +4003,7 @@ document.addEventListener("click", e => {
     case "ms-qty": return openEntryEdit(b.dataset.id);
     case "ms-sel-on": MS.sel = new Set(); return renderMealSheet();
     case "ms-sel-off": MS.sel = null; return renderMealSheet();
-    case "ms-sel-del": { const ids = MS.sel; if (!ids?.size) return; if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Supprimer ?"; return; } const dd = ensureDay(); dd.entries = dd.entries.filter(x => !ids.has(x.id)); MS.sel = null; saveDay(); renderAll(); return toast(`${ids.size} retiré${ids.size > 1 ? "s" : ""}`); }
+    case "ms-sel-del": { const ids = MS.sel; if (!ids?.size) return; if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.innerHTML = TRASH_SVG + " Retirer ?"; return; } const dd = ensureDay(); dd.entries = dd.entries.filter(x => !ids.has(x.id)); MS.sel = null; saveDay(); renderAll(); return toast(`${ids.size} retiré${ids.size > 1 ? "s" : ""}`); }
     case "ms-to-dish": return MS.sel?.size && dishFromEntries(MS.sel);
     case "ee-back": return openMeal(EE?.meal || "dej");
     case "ee-save": return saveEntryEdit();
@@ -4079,6 +4108,7 @@ document.addEventListener("click", e => {
     case "ing-back": return showDish();
     case "ing-new": ING.q = addState.q || ""; return openIngNew();
     case "dd-ai": return dishAi("edit");
+    case "dd-ai-nophoto": if (DD) { DD.aiFile = null; renderDishEd(); } return;
     case "dd-split": return dishAi("split");
     case "dd-save": return saveDish();
     case "dd-note-del": DD.note = ""; return renderDishEd();
