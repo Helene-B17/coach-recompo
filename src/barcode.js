@@ -72,13 +72,18 @@ function fetchProduct(ean) {
 export async function lookupBarcode(code) {
   const clean = String(code).replace(/\D/g, "");
   if (clean.length < 8) return null;
-  const hit = cacheGet(clean); if (hit) return hit;
+  const hit = cacheGet(clean); if (hit) return asSprout(hit);
   const p = await fetchProduct(clean);
   if (!p) return null;
   const r = parseProduct(clean, p);
   cachePut(clean, r);
   return r;
 }
+
+// sprouted seeds (Germ'line, alfalfa…): eaten by the handful, in grams, whatever the database says
+export const SPROUTS = { test: n => /germ['’]?\s?line|germ(e|é|ée)s?(?![a-z])|graines? (à|a) germer|alfalfa|luzerne|pousses? de (radis|brocoli|poireau|moutarde|tournesol|alfalfa|luzerne)/i.test(n) && !/flocon|farine|poudre|huile|pain/i.test(n) };
+
+const asSprout = r => r && !r.sprout && SPROUTS.test(r.name || "") ? { ...r, portion: 20, sq: 0, serving: { n: "poignée", g: 20 }, prepared: false, liquid: false, sprout: true } : r;
 
 export function parseProduct(clean, p) {
   const n = p.nutriments || {};
@@ -100,7 +105,8 @@ export function parseProduct(clean, p) {
   }
   const title = p.product_name_fr || p.product_name || p.generic_name_fr || "", brand = (p.brands || "").split(",")[0].trim();
   const name = [title, brand].filter(Boolean).join(" · ");
-  return {
+  return asSprout(parseRest());
+  function parseRest() { return {
     ean: clean,
     name: name || "Produit " + clean,
     title: title || name || "Produit " + clean, brand,
@@ -115,7 +121,7 @@ export function parseProduct(clean, p) {
     liquid: /^(l|cl|ml)$/i.test(p.product_quantity_unit || "") || /\d\s*(l|cl|ml)\b/i.test(p.quantity || ""),
     source: "off",
     ...(microOff(n) ? { mi: microOff(n) } : {}),
-  };
+  }; }
 }
 
 // "1 tranche (35 g)", "2 biscuits (25 g)", "35 g" → { n: "tranche", g: 35 } ; only when it names a piece

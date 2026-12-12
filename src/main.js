@@ -21,7 +21,7 @@ function restoreDishDraft() {
   } catch { /* bad draft */ }
 }
 const aiMessage = async e => { try { return (await AI()).aiMessage(e); } catch (x) { return "Pas de connexion internet. Réessaie quand tu es en ligne."; } };
-import { canScanLive, startScanner, lookupBarcode, searchProducts } from "./barcode.js";
+import { canScanLive, startScanner, lookupBarcode, searchProducts, SPROUTS } from "./barcode.js";
 import { libraSupported, weighLibra, openLibra, LIBRA_STEPS, NAB } from "./libra.js";
 import { MICRO, microRef } from "./micro.js";
 
@@ -149,7 +149,7 @@ const fvCount = e => { const v = (e.fv || 0) * num(e.qty, 1); return v < 0.1 ? 0
 const NUT_RX = /^(amandes?|noix|noix de cajou|noisettes?|pistaches?|noix de p[eé]can|noix du br[eé]sil|noix de macadamia)\b(?! de coco)/i;
 // sprouted seeds (Germ'line…) once saved in ml or by 100 g: a portion is a 20 g handful
 function migrateSprouts() {
-  if (S.settings.sproutFix) return; S.settings.sproutFix = 1;
+  if (S.settings.sproutFix >= 2) return; S.settings.sproutFix = 2;
   for (const [id, b] of Object.entries(S.base || {})) {
     if (!b?.name || !SPROUTS.test(b.name) || (!b.ml && num(b.grams) > 0 && num(b.grams) <= 50)) continue;
     const g0 = num(b.grams) || 100, k = 20 / g0;
@@ -396,7 +396,7 @@ const HELP = {
   backup: "Tes données restent sur ce téléphone. Fais une sauvegarde de temps en temps : elle te permet de tout récupérer si tu changes de téléphone ou vides Chrome.",
   ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Quand ton petit-déj, ton déjeuner et ton dîner sont notés, seuls de petits compléments (laitage, graines, whey neutre ou protéine de pois glissée dans une soupe, une compote, un lait…) sont proposés, pas un repas de plus ; ils s'ajoutent au repas du moment (le dîner le soir). Elles changent chaque jour, et 🔄 en propose d'autres.<br><br><b>✨ Idées de Claude</b> : Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (« Tout réafficher » les fait revenir). <b>＋ Mon idée</b> crée les tiennes.`,
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>. Un jour se coche dès que tu cumules <b>25 minutes de renfo</b> : mini-séances « renfo » (bouton <b>✓ Fait</b> ou minuteur), renforcement, pilates, cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). Les mini-séances du jour s'additionnent ; un chiffre sous le jour montre où tu en es. La marche et le vélo comptent dans tes minutes mais pas ici.`,
-  micro: "Moyenne par jour noté (jours terminés de la période affichée) des nutriments qui comptent le plus en mangeant végétarien et poisson. Le pourcentage compare à l'apport recommandé par l'ANSES pour une femme adulte : fer 11 mg, calcium 950 mg, magnésium 300 mg, zinc 9,3 mg, vitamine B12 4 µg, vitamine D 15 µg, oméga-3 2,5 g, fibres 30 g. Le sel est un maximum (6 g) : mieux vaut rester en dessous. Les valeurs viennent d'une table de référence (proche de la table Ciqual) reconnue par le nom de l'aliment, ou d'Open Food Facts pour un produit scanné. Les aliments non reconnus ne comptent pas : la dernière ligne dit quelle part de ce que tu as mangé est calculée. La vitamine D vient surtout du soleil : un chiffre bas en hiver est courant, parles-en à ton médecin.",
+  micro: "Moyenne par jour noté (jours terminés de la période affichée) des nutriments qui comptent le plus en mangeant végétarien et poisson. Le pourcentage compare à l'apport recommandé par l'ANSES pour une femme adulte : fer 11 mg, calcium 950 mg, magnésium 300 mg, zinc 9,3 mg, vitamine B12 4 µg, vitamine D 15 µg, oméga-3 2,5 g, fibres 30 g. Le sel est un maximum (6 g) : mieux vaut rester en dessous. Les valeurs viennent d'une table de référence (proche de la table Ciqual) reconnue par le nom de l'aliment, ou d'Open Food Facts pour un produit scanné. Les aliments non reconnus ne comptent pas : la dernière ligne dit quelle part de ce que tu as mangé est calculée. Le chiffre à côté du titre compte les nutriments atteints (sous le maximum pour le sel). Touche un nutriment pour voir tes 10 principales sources : quantité apportée par jour en moyenne et part du total. La vitamine D vient surtout du soleil : un chiffre bas en hiver est courant, parles-en à ton médecin.",
   hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, activité, fruits et légumes) sur les jours terminés ; aujourd'hui n'ajoute que les objectifs déjà atteints, jamais de pénalité. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail. La comparaison avec la période d'avant porte sur le même nombre de jours terminés. Les jours à venir que tu as déjà remplis s'affichent en clair ; « Prévu » donne le score si tu suis ce que tu as prévu.",
   lbprof: "Les profils enregistrés dans ta balance, avec leur année de naissance. « Nabooru » est celui que Nabooru utilise pour tes pesées (nom NAB). « sur 8 » : le nombre de profils que la balance accepte au maximum.<br><br>✕ supprime un profil de la balance, avec les pesées qu'elle gardait pour lui. Tes mesures dans Nabooru ne changent pas. Si tu supprimes celui de Nabooru, il est recréé à la prochaine pesée.",
   meas: "Ton poids se note en un geste sur la ligne ⚖️. <b>Bouton Bluetooth</b> (Chrome sur Android) : pèse-toi avec ta balance Runtastic Libra. Tapote la balance pour l'allumer, touche le bouton et choisis-la vite dans la liste (elle s'éteint au bout de quelques secondes), puis monte dessus pieds nus. Si ça coupe : ferme l'appli Runtastic Libra et openScale (elles peuvent prendre la balance avant Nabooru), puis touche Réessayer : poids, gras, eau, muscle (%) et os sont notés tout seuls pour aujourd'hui. La première fois, Nabooru crée son profil « NAB » dans la balance avec ton sexe, ton âge et ta taille. <b>＋ Autres mesures</b> : masse grasse, muscle et tour de taille, à noter toutes les 4 à 6 semaines (balance impédancemètre, mètre ruban) ; choisir une date déjà mesurée permet de la corriger. Les boutons sous la ligne (Poids, Gras, Muscle…) changent la courbe : ils apparaissent dès qu'une mesure existe. « Muscle » vient de ton bilan InBody (kg), « Muscle % » de la balance. <b>Historique</b> liste toutes tes mesures (★ = ton bilan de départ).",
@@ -1221,31 +1221,40 @@ function microDays(sts) {
   const per100 = (name, mi) => { const r = microRef(name); return mi ? { ...(r || {}), ...mi } : r; };
   const sum = Object.fromEntries(MICRO.map(([k]) => [k, 0]));
   let kcal = 0, known = 0;
-  const add = (v, grams, kc) => { kcal += kc; if (!v || !(grams > 0)) return; known += kc; for (const [k] of MICRO) sum[k] += num(v[k]) * grams / 100; };
+  const src = new Map(); // ingredient (grouped by name) → amount of each nutrient over the period
+  const add = (v, grams, kc, name) => { kcal += kc; if (!v || !(grams > 0)) return; known += kc;
+    const key = lc(name || "").trim(), row = src.get(key) || src.set(key, { name: name || "?", v: {} }).get(key);
+    for (const [k] of MICRO) { const x = num(v[k]) * grams / 100; sum[k] += x; row.v[k] = (row.v[k] || 0) + x; } };
   for (const s of sts) for (const e of s.d.entries || []) {
     const q = num(e.qty, 1), dsh = dishOfEntry(e);
     if (dsh?.ings?.length) {
       const k = q / Math.max(1, num(dsh.serv, 1));
-      for (const it of dsh.ings) add(per100(it.name, byId.get(it.src)), it.unit === "g" ? num(it.amount) * k : 0, ingVals(it).kcal * k);
-    } else { const a = entryAmount(e); add(per100(e.name, e.mi || byName.get(lc(e.name))), a ? a.g0 * q : 0, num(e.kcal) * q); }
+      for (const it of dsh.ings) add(per100(it.name, byId.get(it.src)), it.unit === "g" ? num(it.amount) * k : 0, ingVals(it).kcal * k, it.name);
+    } else { const a = entryAmount(e); add(per100(e.name, e.mi || byName.get(lc(e.name))), a ? a.g0 * q : 0, num(e.kcal) * q, e.name); }
   }
   const n = sts.length || 1;
-  return { avg: Object.fromEntries(MICRO.map(([k]) => [k, sum[k] / n])), cover: kcal ? known / kcal : 0, n: sts.length };
+  const top = k => [...src.values()].filter(r => r.v[k] > 0).sort((a, b) => b.v[k] - a.v[k]).slice(0, 10).map(r => ({ name: r.name, v: r.v[k] / n, pct: sum[k] ? r.v[k] / sum[k] : 0 }));
+  return { avg: Object.fromEntries(MICRO.map(([k]) => [k, sum[k] / n])), top, cover: kcal ? known / kcal : 0, n: sts.length };
 }
+const VIT = { k: null, last: null };
 function renderMicro(sts, today) {
   const el = $("#histMicro"); if (!el) return;
+  if (sts) VIT.last = [sts, today]; else [sts, today] = VIT.last || [[], ""];
   const days = sts.filter(s => s.k < today && s.logged);
   if (!days.length) { el.hidden = true; return; }
-  const m = microDays(days), fmt = (v, u) => (u === "g" ? fr(r1(v)) : v >= 100 ? nf(v) : fr(r1(v))) + " " + u;
+  const m = microDays(days), fmt = (v, u) => (u === "g" ? fr(r1(v)) : v >= 100 ? nf(v) : fr(r1(v))) + " " + u, open = !!S.settings.vitOpen;
+  const rows = MICRO.map(([k, label, u, ref, icon, max]) => { const v = m.avg[k], pct = v / ref * 100; return { k, label, u, ref, icon, max, v, pct, ok: max ? pct <= 100 : pct >= 100, cls: max ? (pct > 100 ? "warn" : "ok") : pct >= 100 ? "ok" : pct >= 70 ? "mid" : "low" }; });
+  const nOk = rows.filter(r => r.ok).length;
   el.hidden = false;
-  el.innerHTML = `<div class="card-h"><h2>Vitamines et minéraux${helpQ("micro")}</h2></div>
-    <p class="muted small">Moyenne par jour noté · ${m.n} jour${m.n > 1 ? "s" : ""}</p>
-    <div class="vit">${MICRO.map(([k, label, u, ref, icon, max]) => {
-      const v = m.avg[k], pct = v / ref * 100, cls = max ? (pct > 100 ? "warn" : "ok") : pct >= 100 ? "ok" : pct >= 70 ? "mid" : "low";
-      return `<div class="vit-r"><span class="vit-i" aria-hidden="true">${icon}</span><span class="vit-n"><b>${label}</b><span class="muted small num">${fmt(v, u)} / ${max ? "max " : ""}${fmt(ref, u)}</span></span>
-        <b class="vit-p num ${cls}">${Math.round(pct)} %</b><span class="vit-b" role="img" aria-label="${label} : ${Math.round(pct)} % ${max ? "du maximum" : "de l'apport recommandé"}"><i class="${cls}" style="width:${Math.min(100, pct).toFixed(0)}%"></i></span></div>`;
+  el.innerHTML = `<div class="card-h vit-h"><button class="vit-tg" data-act="vit-tg" aria-expanded="${open}"><h2>Vitamines et minéraux</h2><span class="muted small num">${nOk}/${rows.length}</span><span class="vit-car" aria-hidden="true">${open ? "▴" : "▾"}</span></button>${helpQ("micro")}</div>
+    ${open ? `<p class="muted small">Moyenne par jour noté · ${m.n} jour${m.n > 1 ? "s" : ""}</p>
+    <div class="vit">${rows.map(({ k, label, u, ref, icon, max, v, pct, cls }) => {
+      const sel = VIT.k === k, top = sel ? m.top(k) : [];
+      return `<button class="vit-r" data-act="vit-src" data-k="${k}" aria-expanded="${sel}"><span class="vit-i" aria-hidden="true">${icon}</span><span class="vit-n"><b>${label}</b><span class="muted small num">${fmt(v, u)} / ${max ? "max " : ""}${fmt(ref, u)}</span></span>
+        <b class="vit-p num ${cls}">${Math.round(pct)} %</b><span class="vit-b" role="img" aria-label="${label} : ${Math.round(pct)} % ${max ? "du maximum" : "de l'apport recommandé"}"><i class="${cls}" style="width:${Math.min(100, pct).toFixed(0)}%"></i></span></button>
+        ${sel ? `<ol class="vit-src">${top.length ? top.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${fmt(t.v, u)}/j · ${Math.round(t.pct * 100)} %</span></div></li>`).join("") : `<li class="muted small">Aucune source reconnue</li>`}</ol>` : ""}`;
     }).join("")}</div>
-    <p class="muted small">Calculé sur ${Math.round(m.cover * 100)} % de ce que tu as mangé</p>`;
+    <p class="muted small">Calculé sur ${Math.round(m.cover * 100)} % de ce que tu as mangé</p>` : ""}`;
 }
 function renderWeek() {
   const keys = periodKeys(), today = TODAY(), sts = keys.map(dayStats), past = sts.filter(s => s.k <= today);
@@ -2893,9 +2902,8 @@ function addDone() {
 }
 function bumpAdd(k = 1) { addState.n = (addState.n || 0) + k; const el = $("#addN"); if (el) { el.hidden = !addState.n; el.textContent = addState.n; el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); } }
 // an Open Food Facts product → a food with a sensible portion: its serving, a small package (yogurt, bar…), a glass or 100 g
-const SPROUTS = { test: n => /germ(e|é|ée)s?(?![a-z])|graines? (à|a) germer/i.test(n) && !/flocon|farine|poudre|huile|pain/i.test(n) };
 function offFood(r) {
-  const sprout = SPROUTS.test(r.title || r.name || ""), liq = !sprout && !!(r.liquid || r.prepared), U = liq ? "ml" : "g";
+  const sprout = !!r.sprout || SPROUTS.test(r.name || r.title || ""), liq = !sprout && !!(r.liquid || r.prepared), U = liq ? "ml" : "g";
   let g, label;
   if (sprout && !(r.sq > 0 && r.sq <= 50)) { g = 20; label = "1 poignée (20 g)"; }
   else if (r.sq > 0) { g = r.sq; const n = r.serving?.g > 0 ? Math.round(g / r.serving.g * 2) / 2 || 1 : 1, w = r.serving?.n || "portion"; label = `${fr(n)} ${n > 1 ? plural(w) : w} (${r0(g)} ${U})`; }
@@ -4130,6 +4138,8 @@ document.addEventListener("click", e => {
     case "hist-prev": return shiftPeriod(-1);
     case "hist-next": return shiftPeriod(1);
     case "hist-day": resetZoom(); return openHistDay(b.dataset.k);
+    case "vit-tg": S.settings.vitOpen = !S.settings.vitOpen; save(); return renderMicro();
+    case "vit-src": VIT.k = VIT.k === b.dataset.k ? null : b.dataset.k; return renderMicro();
     case "hist-open": S.date = b.dataset.k; S.tab = "jour"; closeModal(); renderAll(); return window.scrollTo(0, 0);
     case "del-act": { const dd = ensureDay(); dd.acts = dd.acts.filter(x => x.id !== b.dataset.id); saveDay(); return renderAll(); }
     case "sess-fav": { const id = b.dataset.id, cur = sessFavs(); S.settings.sessFav = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]; save(); renderMove();
