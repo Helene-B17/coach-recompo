@@ -128,7 +128,7 @@ Description : """${text || "voir la photo"}"""
 Range chaque chose mangée dans l'une des deux listes :
 - dishes : les plats cuisinés ou composés de plusieurs ingrédients (assiette de pâtes au pesto, salade composée, quiche, curry, sandwich…). Pour chacun : name (nom court du plat en français, avec une majuscule) et ${ING_RULE.replace("la liste des ingrédients de la recette ENTIÈRE", "la liste de ses ingrédients POUR LA PORTION QUE J'AI MANGÉE").replace("dans la recette entière", "dans ma portion")}.
 - items : les aliments simples, pris tels quels (une pomme, un yaourt, un carré de chocolat, un verre de vin, une tranche de pain…). Pour chacun : name (nom court en français), portion (quantité estimée), kcal, p (protéines g), g (glucides g), l (lipides g), valeurs pour la portion indiquée, arrondies. ${FV_RULE}.
-comment : une phrase courte et bienveillante en français, avec une astuce protéines si utile.
+comment : une phrase courte et bienveillante en français, avec une astuce protéines si utile. Sans aucun chiffre (ni grammes, ni kcal, ni pourcentage) : l'app calcule elle-même les valeurs à partir des ingrédients.
 ${profileLine(prefs)}`;
   return ask(apiKey, await withImages(files, prompt), MealSchema, { signal });
 }
@@ -155,7 +155,7 @@ export async function createDish(apiKey, { text, files, current, servings, prefs
 Si des quantités manquent, prends une recette française typique.${servings ? " La recette fait " + servings + " portions." : ""} Rends :
 name : nom court du plat en français ; servings : nombre de portions de la recette ; portion : description d'une portion (ex. "1 part (1/6 de quiche)") ;
 ${ING_RULE} ;
-comment : une phrase courte en français sur les protéines, avec une astuce simple pour en ajouter si utile.
+comment : une phrase courte en français sur les protéines, avec une astuce simple pour en ajouter si utile. Sans aucun chiffre (ni grammes, ni kcal, ni pourcentage) : l'app calcule elle-même les valeurs à partir des ingrédients.
 ${profileLine(prefs)}`;
   return ask(apiKey, await withImages(files, prompt), NewDishSchema, { signal });
 }
@@ -173,7 +173,7 @@ name : le nom de la recette en français, court ; servings : le nombre de portio
 ${ING_RULE}. Reprends exactement les ingrédients et quantités de la recette (convertis cuillères, tasses (cups), onces, pièces et sachets en grammes ou ml ; si la page est dans une autre langue, traduis tout en français) ; ignore le sel, le poivre et les ingrédients "facultatifs" sans quantité ;
 image : l'adresse https complète de la photo principale de la recette (balise og:image), ou "" ;
 types : 1 ou 2 types parmi ${types.join(", ")} (repas = plat principal) ;
-comment : une phrase courte en français sur les protéines du plat, avec une astuce simple pour en ajouter si utile.
+comment : une phrase courte en français sur les protéines du plat, avec une astuce simple pour en ajouter si utile. Sans aucun chiffre (ni grammes, ni kcal, ni pourcentage) : l'app calcule elle-même les valeurs à partir des ingrédients.
 Ne recopie pas les étapes de préparation.
 ${profileLine(prefs)}`;
   // OpenRouter's own fetch tool (Anthropic's web_fetch does not go through OpenRouter)

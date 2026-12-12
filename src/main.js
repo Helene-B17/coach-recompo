@@ -23,6 +23,7 @@ function restoreDishDraft() {
 const aiMessage = async e => { try { return (await AI()).aiMessage(e); } catch (x) { return "Pas de connexion internet. Réessaie quand tu es en ligne."; } };
 import { canScanLive, startScanner, lookupBarcode, searchProducts } from "./barcode.js";
 import { libraSupported, weighLibra, openLibra, LIBRA_STEPS, NAB } from "./libra.js";
+import { MICRO, microRef } from "./micro.js";
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -145,7 +146,17 @@ const actKcal = (met, min) => r0(Math.max(0, met - 1) * 3.5 * S.settings.weight 
 // fruit & veg portions of an entry for the daily goal: rounded up to the next half (0,2 → 0,5 ; 0,8 → 1), crumbs (< 0,1) ignored
 const fvCount = e => { const v = (e.fv || 0) * num(e.qty, 1); return v < 0.1 ? 0 : Math.ceil(v * 2 - 1e-6) / 2; };
 // nuts now count (a 20 g handful = 1 portion): entries noted before keep their old 0, so fill them in once
-const NUT_RX = /^(amandes?|noix|noix de cajou|noisettes?|pistaches?|noix de p[eé]can|noix du br[eé]sil|noix de macadamia)(?! de coco)/i;
+const NUT_RX = /^(amandes?|noix|noix de cajou|noisettes?|pistaches?|noix de p[eé]can|noix du br[eé]sil|noix de macadamia)\b(?! de coco)/i;
+// sprouted seeds (Germ'line…) once saved in ml or by 100 g: a portion is a 20 g handful
+function migrateSprouts() {
+  if (S.settings.sproutFix) return; S.settings.sproutFix = 1;
+  for (const [id, b] of Object.entries(S.base || {})) {
+    if (!b?.name || !SPROUTS.test(b.name) || (!b.ml && num(b.grams) > 0 && num(b.grams) <= 50)) continue;
+    const g0 = num(b.grams) || 100, k = 20 / g0;
+    S.base[id] = { ...b, grams: 20, portion: "1 poignée (20 g)", unitSet: true, kcal: r0(num(b.kcal) * k), p: r1(num(b.p) * k), g: r1(num(b.g) * k), l: r1(num(b.l) * k), fv: r1(num(b.fv) * k) };
+    delete S.base[id].ml;
+  }
+}
 function migrateNuts() {
   if (S.settings.nutFv) return; S.settings.nutFv = 1;
   for (const d of Object.values(S.days)) for (const e of d.entries || []) {
@@ -226,7 +237,7 @@ const FRACS = [[0.25, "¼"], [1 / 3, "⅓"], [0.5, "½"], [2 / 3, "⅔"], [0.75,
 function addEntry(meal, f, qty = 1) {
   const gr = num(f.grams), ml = !!f.ml || /\d\s*(ml|cl|l)\b/i.test(f.portion || "");
   ensureDay().entries.push({ id: uid(), meal, name: String(f.name).slice(0, 120), portion: String(f.portion || "").slice(0, 120), qty, kcal: r0(f.kcal), p: r1(f.p), g: r1(f.g), l: r1(f.l), fv: r1(f.fv || 0),
-    ...(gr > 0 ? { g0: gr, ml } : {}), ...(num(f.pack) > 0 ? { pack: r0(f.pack) } : {}) });
+    ...(gr > 0 ? { g0: gr, ml } : {}), ...(num(f.pack) > 0 ? { pack: r0(f.pack) } : {}), ...(f.mi ? { mi: f.mi } : {}) });
   pnNoteUse(f);
   saveDay(); renderAll();
 }
@@ -385,7 +396,8 @@ const HELP = {
   backup: "Tes données restent sur ce téléphone. Fais une sauvegarde de temps en temps : elle te permet de tout récupérer si tu changes de téléphone ou vides Chrome.",
   ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Quand ton petit-déj, ton déjeuner et ton dîner sont notés, seuls de petits compléments (laitage, graines, whey neutre ou protéine de pois glissée dans une soupe, une compote, un lait…) sont proposés, pas un repas de plus ; ils s'ajoutent au repas du moment (le dîner le soir). Elles changent chaque jour, et 🔄 en propose d'autres.<br><br><b>✨ Idées de Claude</b> : Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (« Tout réafficher » les fait revenir). <b>＋ Mon idée</b> crée les tiennes.`,
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>. Un jour se coche dès que tu cumules <b>25 minutes de renfo</b> : mini-séances « renfo » (bouton <b>✓ Fait</b> ou minuteur), renforcement, pilates, cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). Les mini-séances du jour s'additionnent ; un chiffre sous le jour montre où tu en es. La marche et le vélo comptent dans tes minutes mais pas ici.`,
-  hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, activité, fruits et légumes) sur les jours terminés ; aujourd'hui n'ajoute que les objectifs déjà atteints, jamais de pénalité. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail.",
+  micro: "Moyenne par jour noté (jours terminés de la période affichée) des nutriments qui comptent le plus en mangeant végétarien et poisson. Le pourcentage compare à l'apport recommandé par l'ANSES pour une femme adulte : fer 11 mg, calcium 950 mg, magnésium 300 mg, zinc 9,3 mg, vitamine B12 4 µg, vitamine D 15 µg, oméga-3 2,5 g, fibres 30 g. Le sel est un maximum (6 g) : mieux vaut rester en dessous. Les valeurs viennent d'une table de référence (proche de la table Ciqual) reconnue par le nom de l'aliment, ou d'Open Food Facts pour un produit scanné. Les aliments non reconnus ne comptent pas : la dernière ligne dit quelle part de ce que tu as mangé est calculée. La vitamine D vient surtout du soleil : un chiffre bas en hiver est courant, parles-en à ton médecin.",
+  hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, activité, fruits et légumes) sur les jours terminés ; aujourd'hui n'ajoute que les objectifs déjà atteints, jamais de pénalité. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail. La comparaison avec la période d'avant porte sur le même nombre de jours terminés. Les jours à venir que tu as déjà remplis s'affichent en clair ; « Prévu » donne le score si tu suis ce que tu as prévu.",
   lbprof: "Les profils enregistrés dans ta balance, avec leur année de naissance. « Nabooru » est celui que Nabooru utilise pour tes pesées (nom NAB). « sur 8 » : le nombre de profils que la balance accepte au maximum.<br><br>✕ supprime un profil de la balance, avec les pesées qu'elle gardait pour lui. Tes mesures dans Nabooru ne changent pas. Si tu supprimes celui de Nabooru, il est recréé à la prochaine pesée.",
   meas: "Ton poids se note en un geste sur la ligne ⚖️. <b>Bouton Bluetooth</b> (Chrome sur Android) : pèse-toi avec ta balance Runtastic Libra. Tapote la balance pour l'allumer, touche le bouton et choisis-la vite dans la liste (elle s'éteint au bout de quelques secondes), puis monte dessus pieds nus. Si ça coupe : ferme l'appli Runtastic Libra et openScale (elles peuvent prendre la balance avant Nabooru), puis touche Réessayer : poids, gras, eau, muscle (%) et os sont notés tout seuls pour aujourd'hui. La première fois, Nabooru crée son profil « NAB » dans la balance avec ton sexe, ton âge et ta taille. <b>＋ Autres mesures</b> : masse grasse, muscle et tour de taille, à noter toutes les 4 à 6 semaines (balance impédancemètre, mètre ruban) ; choisir une date déjà mesurée permet de la corriger. Les boutons sous la ligne (Poids, Gras, Muscle…) changent la courbe : ils apparaissent dès qu'une mesure existe. « Muscle » vient de ton bilan InBody (kg), « Muscle % » de la balance. <b>Historique</b> liste toutes tes mesures (★ = ton bilan de départ).",
   prof: "<b>Moi</b> : sexe, âge, taille. <b>Bilan de départ</b> : ton bilan InBody, ton point de départ. <b>Objectifs</b> : ce que tu vises et ton activité au quotidien ; tes besoins se recalculent dès que tu changes un choix. Ton poids se note dans « Mon évolution » : il sert aussi au calcul.",
@@ -619,7 +631,8 @@ function entryIngs(e) {
     const sc = { ...it, amount: num(it.amount) * k }, v = ingVals(sc), key = e.id + ":" + i, open = MS.ing === key, del = MS.ingDel === key && f.ings.length > 1;
     const row = `<button class="ms-ing" data-act="ms-ing" data-k="${key}" aria-expanded="${open}">
       <span class="ms-ing-n">${esc(it.name)}${ingDots(f.ings, i)}</span><span class="muted small num">${esc(ingLabel(sc))}</span>
-      ${open ? `<span class="ms-ing-d"><b class="num">${r0(v.kcal)} kcal</b>${macLine(v.p, v.g, v.l)}</span>` : ""}</button>`;
+      ${open ? `<span class="ms-ing-d"><b class="num">${r0(v.kcal)} kcal</b>${macLine(v.p, v.g, v.l)}</span>` : ""}</button>`
+      + (open ? (q => `<div class="ms-ing-q"><span class="qty"><button data-act="ms-ing-q" data-k="${key}" data-d="-1" aria-label="Moins">−</button><input type="number" inputmode="decimal" min="0" step="any" class="num" data-k="${key}" value="${q.v}" aria-label="Quantité de ${esc(it.name)} dans ce repas"><button data-act="ms-ing-q" data-k="${key}" data-d="1" aria-label="Plus">+</button></span><span class="muted small">${q.u}</span></div>`)(ingEatQ(sc)) : "");
     return del ? `<div class="ms-ingr">${row}<button class="icobtn danger sm" data-act="ms-ing-del" data-k="${key}" aria-label="Retirer ${esc(it.name)} de ce repas" title="Retirer de ce repas">${TRASH_SVG}</button></div>` : row;
   }).join("")}${f.note ? noteHtml(f.note, false) : ""}${f.tips?.length ? tipsHtml(f.tips, false) : ""}</div>`;
 }
@@ -671,6 +684,7 @@ function renderMealSheet() {
     r.onpointerup = r.onpointerleave = r.onpointercancel = stop;
     r.oncontextmenu = ev => ev.preventDefault();
   });
+  $$("#mealSheet .ms-ing-q input").forEach(inp => { inp.onchange = () => entryIngSet(inp.dataset.k, inp.value); });
   // long press on an ingredient of a dish: a trash to take it out of this meal only (the recipe stays as it is)
   $$("#mealSheet .ms-ing").forEach(r => {
     let t = 0;
@@ -679,6 +693,26 @@ function renderMealSheet() {
     r.onpointerup = r.onpointerleave = r.onpointercancel = stop;
     r.oncontextmenu = ev => ev.preventDefault();
   });
+}
+// an ingredient of a dish entry, scaled to what was eaten ("entryId:index")
+function ingAt(key) {
+  const [id, i] = key.split(":"), e = day().entries.find(x => x.id === id), f = e && dishOfEntry(e), it = f?.ings[num(i)]; if (!it) return {};
+  return { ...it, amount: num(it.amount) * num(e.qty, 1) / Math.max(1, num(f.serv, 1)) };
+}
+// amount of an ingredient as typed in a meal: grams, ml or portions
+const ingEatQ = it => it.unit === "g" ? (it.ml ? { v: r0(num(it.amount) / (it.dens || 1)), u: "ml", step: 10 } : { v: r0(num(it.amount)), u: "g", step: num(it.amount) < 50 ? 5 : 10 })
+  : { v: r1(num(it.amount)), u: num(it.amount) > 1 ? "portions" : "portion", step: 0.5 };
+// a new amount for an ingredient of a dish in one meal: the entry keeps its own copy of the recipe, its values follow
+function entryIngSet(key, eaten) {
+  const [id, i] = key.split(":"), dd = ensureDay(), e = dd.entries.find(x => x.id === id), f = e && dishOfEntry(e); if (!f) return;
+  const it0 = f.ings[num(i)]; if (!it0) return;
+  const k = num(e.qty, 1) / Math.max(1, num(f.serv, 1)), raw = Math.max(0, num(eaten));
+  const amount = (it0.unit === "g" && it0.ml ? raw * (it0.dens || 1) : raw) / (k || 1);
+  if (Math.abs(amount - num(it0.amount)) < 1e-6) return;
+  const before = ingTotal(f.ings), ings = clone(f.ings); ings[num(i)].amount = Math.round(amount * 10) / 10; const after = ingTotal(ings);
+  e.dish = { ings, serv: f.serv || 1, ...(f.tips?.length ? { tips: clone(f.tips) } : {}), ...(f.photo ? { photo: f.photo } : {}) };
+  for (const m of ["kcal", "p", "g", "l", "fv"]) e[m] = before[m] > 0 ? (m === "kcal" ? r0(num(e[m]) * after[m] / before[m]) : r1(num(e[m]) * after[m] / before[m])) : r1(after[m] / Math.max(1, num(f.serv, 1)));
+  saveDay(); renderMealSheet(); renderAll();
 }
 // an ingredient taken out of a dish in one meal: the entry keeps its own copy of the recipe, its values follow
 function entryIngDel(key) {
@@ -1045,7 +1079,7 @@ function openLog(existing, preset) {
   const base = existing || preset;
   LG = base ? { id: existing?.id || null, actId: base.actId && ACTS.some(x => x.id === base.actId) ? base.actId : "autre", detail: base.detail || (base.actId && ACTS.some(x => x.id === base.actId) ? "" : base.name), min: base.min, intensity: base.intensity ?? 1, kcal: base.kcal, kcalMode: existing ? (base.kcalMode || "manual") : (base.kcalMode === "auto" ? "auto" : "manual"), renfo: isRenfo(base), comment: "" }
     : { id: null, actId: "marche", detail: "", min: 30, intensity: 1, kcal: 0, kcalMode: "auto", renfo: false, comment: "" };
-  LG.aquaOpen = false; LG.fav = favs().some(f => favKey(f) === favKey(LG));
+  LG.aquaOpen = false; LG.fav = false;
   curMinDefault = existing ? -1 : LG.min;
   if (LG.kcalMode === "auto") LG.kcal = autoKcal();
   openModal(sheet(existing ? "Modifier l'activité" : "Enregistrer une activité", `<div id="logBody" class="logbody"></div>`), () => { LG = null; });
@@ -1106,7 +1140,6 @@ function saveLog() {
   if (i >= 0) dd.acts[i] = rec; else dd.acts.push(rec);
   const k = favKey(LG), has = favs().some(f => favKey(f) === k);
   if (LG.fav && !has) S.settings.favActs = [...favs(), favFromLG()];
-  if (!LG.fav && has) S.settings.favActs = favs().filter(f => favKey(f) !== k);
   saveDay(); closeModal(); renderAll(); toast(i >= 0 ? "Activité modifiée" : `${rec.detail || rec.name} · ${rec.min} min noté`);
 }
 
@@ -1163,6 +1196,8 @@ function periodScore(sts, today) {
   return { n: days.length + (bonus ? 1 : 0), past: days.length, of, ok, pct: of ? ok / of * 100 : 0, per };
 }
 const shiftKey = dir => { const a = dateOf(H.anchor || TODAY()); if (H.mode === "week") a.setDate(a.getDate() + 7 * dir); else if (H.mode === "quarter") a.setDate(a.getDate() + 91 * dir); else { a.setDate(1); a.setMonth(a.getMonth() + dir); } return keyOf(a); };
+// "▲ 3 objectifs de plus que la semaine d'avant"
+const goalDiff = (d, prevName) => d > 0 ? `▲ ${d} objectif${d > 1 ? "s" : ""} de plus que ${prevName}` : d < 0 ? `▼ ${-d} objectif${d < -1 ? "s" : ""} de moins que ${prevName}` : `= autant d'objectifs que ${prevName}`;
 const cheer = p => p >= 85 ? "Exceptionnel ! 🎉" : p >= 70 ? "Très belle période 💪" : p >= 50 ? "Sur la bonne voie 👍" : p >= 30 ? "Ça se construit 🌱" : "Chaque jour compte 🌱";
 function insight(sc, when) {
   const fvOn = S.settings.fvShow !== false, L = { k: "les calories", p: "les protéines", m: "le mouvement", fv: "les fruits et légumes" };
@@ -1179,6 +1214,39 @@ function scoreRing(pct, n) {
     ${n && v > 0 ? `<circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - v / 100)}" transform="rotate(-90 50 50)"/>` : ""}
     <text x="50" y="56" text-anchor="middle" font-size="22" font-weight="800" fill="var(--ink)" font-family="var(--display)">${n ? Math.round(v) + "%" : "–"}</text></svg>`;
 }
+/* ---------- vitamins and minerals: average per finished day noted, from the foods' names (reference table)
+   or the Open Food Facts values of a scanned product ---------- */
+function microDays(sts) {
+  const base = baseFoods(true), byId = new Map(base.filter(f => f.mi).map(f => [f.id, f.mi])), byName = new Map(base.filter(f => f.mi).map(f => [lc(f.name), f.mi]));
+  const per100 = (name, mi) => { const r = microRef(name); return mi ? { ...(r || {}), ...mi } : r; };
+  const sum = Object.fromEntries(MICRO.map(([k]) => [k, 0]));
+  let kcal = 0, known = 0;
+  const add = (v, grams, kc) => { kcal += kc; if (!v || !(grams > 0)) return; known += kc; for (const [k] of MICRO) sum[k] += num(v[k]) * grams / 100; };
+  for (const s of sts) for (const e of s.d.entries || []) {
+    const q = num(e.qty, 1), dsh = dishOfEntry(e);
+    if (dsh?.ings?.length) {
+      const k = q / Math.max(1, num(dsh.serv, 1));
+      for (const it of dsh.ings) add(per100(it.name, byId.get(it.src)), it.unit === "g" ? num(it.amount) * k : 0, ingVals(it).kcal * k);
+    } else { const a = entryAmount(e); add(per100(e.name, e.mi || byName.get(lc(e.name))), a ? a.g0 * q : 0, num(e.kcal) * q); }
+  }
+  const n = sts.length || 1;
+  return { avg: Object.fromEntries(MICRO.map(([k]) => [k, sum[k] / n])), cover: kcal ? known / kcal : 0, n: sts.length };
+}
+function renderMicro(sts, today) {
+  const el = $("#histMicro"); if (!el) return;
+  const days = sts.filter(s => s.k < today && s.logged);
+  if (!days.length) { el.hidden = true; return; }
+  const m = microDays(days), fmt = (v, u) => (u === "g" ? fr(r1(v)) : v >= 100 ? nf(v) : fr(r1(v))) + " " + u;
+  el.hidden = false;
+  el.innerHTML = `<div class="card-h"><h2>Vitamines et minéraux${helpQ("micro")}</h2></div>
+    <p class="muted small">Moyenne par jour noté · ${m.n} jour${m.n > 1 ? "s" : ""}</p>
+    <div class="vit">${MICRO.map(([k, label, u, ref, icon, max]) => {
+      const v = m.avg[k], pct = v / ref * 100, cls = max ? (pct > 100 ? "warn" : "ok") : pct >= 100 ? "ok" : pct >= 70 ? "mid" : "low";
+      return `<div class="vit-r"><span class="vit-i" aria-hidden="true">${icon}</span><span class="vit-n"><b>${label}</b><span class="muted small num">${fmt(v, u)} / ${max ? "max " : ""}${fmt(ref, u)}</span></span>
+        <b class="vit-p num ${cls}">${Math.round(pct)} %</b><span class="vit-b" role="img" aria-label="${label} : ${Math.round(pct)} % ${max ? "du maximum" : "de l'apport recommandé"}"><i class="${cls}" style="width:${Math.min(100, pct).toFixed(0)}%"></i></span></div>`;
+    }).join("")}</div>
+    <p class="muted small">Calculé sur ${Math.round(m.cover * 100)} % de ce que tu as mangé</p>`;
+}
 function renderWeek() {
   const keys = periodKeys(), today = TODAY(), sts = keys.map(dayStats), past = sts.filter(s => s.k <= today);
   const isWeek = H.mode === "week", isQ = H.mode === "quarter", canNext = keys.at(-1) < today,
@@ -1187,18 +1255,18 @@ function renderWeek() {
     : dateOf(keys[0]).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
   $$("#histMode button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.hm === H.mode)));
   const cell = st => {
-    const fut = st.k > today, dd = dateOf(st.k).getDate();
-    return `<button class="hday ${st.k === today ? "today" : ""} ${fut ? "fut" : ""}" ${fut ? "disabled" : `data-act="hist-day" data-k="${st.k}"`} aria-label="${esc(fmtDate(st.k))}">
+    const fut = st.k > today, plan = fut && st.logged, dd = dateOf(st.k).getDate();
+    return `<button class="hday ${st.k === today ? "today" : ""} ${fut ? "fut" : ""} ${plan ? "plan" : ""}" ${fut && !plan ? "disabled" : `data-act="hist-day" data-k="${st.k}"`} aria-label="${esc(fmtDate(st.k))}${plan ? " (prévu)" : ""}">
       ${isWeek ? `<span class="hd-l">${dateOf(st.k).toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "")}</span>` : ""}
-      <span class="hd-r">${rings(st, isWeek ? 42 : 36, fut)}${perfect(st) ? `<span class="star" style="--st:${r1((isWeek ? 42 : 36) * 0.31)}px" role="img" aria-label="Journée parfaite">${STAR_SVG}</span>` : ""}</span>
+      <span class="hd-r">${rings(st, isWeek ? 42 : 36, fut && !plan)}${perfect(st) ? `<span class="star" style="--st:${r1((isWeek ? 42 : 36) * 0.31)}px" role="img" aria-label="Journée parfaite">${STAR_SVG}</span>` : ""}</span>
       <span class="hd-n num">${dd}</span></button>`;
   };
   const lead = isWeek ? 0 : (dateOf(keys[0]).getDay() + 6) % 7;
   const fvQ = S.settings.fvShow !== false, nG = fvQ ? 4 : 3;
   const lvl = s => [s.kOk, s.pOk, s.mOk, fvQ && s.fvOk].filter(Boolean).length;
   const heat = () => { const rows = []; for (let i = 0; i < keys.length; i += 7) rows.push(sts.slice(i, i + 7));
-    return `<div class="heat">${rows.map(r => `<div class="heat-r"><span class="heat-l">${esc(dateOf(r[0].k).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }).replace(".", ""))}</span>${r.map(s => s.k > today ? `<i class="fut"></i>`
-      : `<button class="heat-c" data-act="hist-day" data-k="${s.k}" style="--a:${s.logged || s.mins ? (lvl(s) / nG * 100).toFixed(0) : 0}%" aria-label="${esc(fmtDate(s.k))} : ${lvl(s)} objectifs sur ${nG}">${perfect(s) ? "★" : ""}</button>`).join("")}</div>`).join("")}
+    return `<div class="heat">${rows.map(r => `<div class="heat-r"><span class="heat-l">${esc(dateOf(r[0].k).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }).replace(".", ""))}</span>${r.map(s => s.k > today && !s.logged ? `<i class="fut"></i>`
+      : `<button class="heat-c ${s.k > today ? "plan" : ""}" data-act="hist-day" data-k="${s.k}" style="--a:${s.logged || s.mins ? (lvl(s) / nG * 100).toFixed(0) : 0}%" aria-label="${esc(fmtDate(s.k))} : ${lvl(s)} objectifs sur ${nG}">${perfect(s) ? "★" : ""}</button>`).join("")}</div>`).join("")}
       <div class="heat-r heat-k"><span class="heat-l"></span>${"LMMJVSD".split("").map(c => `<span>${c}</span>`).join("")}</div></div>
       <div class="hlegend">${helpQ("hist")}<span>Objectifs atteints dans la journée :</span><span class="heat-scale">${Array.from({ length: nG + 1 }, (_, i) => `<i style="--a:${(i / nG * 100).toFixed(0)}%"></i>`).join("")}</span><span>0 → ${nG}</span><span><span class="star">★</span> parfaite</span></div>`; };
   if (isQ) { $("#histCal").innerHTML = `<div class="hnav"><button data-act="hist-prev" aria-label="Période précédente">‹</button><b>${esc(title)}</b><button data-act="hist-next" aria-label="Période suivante" ${canNext ? "" : "disabled"}>›</button></div>${heat()}`; }
@@ -1213,13 +1281,13 @@ function renderWeek() {
   const renfoDays = past.filter(s => s.renfo).length, renfoGoal = 3 * wkN;
   const fvOn = S.settings.fvShow !== false;
   // one dot per day: filled = goal reached, hollow = missed, faint = future
-  const dots = (test, color) => `<div class="hdots ${isWeek ? "wk" : ""}">${sts.map(s => { const fut = s.k > today, ok = !fut && test(s);
-    return `<i class="${fut ? "fut" : ok ? "on" : s.k === today && !s.logged ? "now" : ""}" style="--c:${color}" title="${esc(fmtDate(s.k))}"></i>`; }).join("")}</div>`;
+  const dots = (test, color) => `<div class="hdots ${isWeek ? "wk" : ""}">${sts.map(s => { const fut = s.k > today, ok = test(s);
+    return `<i class="${fut ? "fut" + (s.logged && ok ? " on" : "") : ok ? "on" : s.k === today && !s.logged ? "now" : ""}" style="--c:${color}" title="${esc(fmtDate(s.k))}"></i>`; }).join("")}</div>`;
   // today counts in the total only once its goal is reached: a day still going on is never a "miss"
   const goal = (icon, label, v, of, color, hint, test) => (test && (of = sts.filter(s => s.k < today || (s.k === today && test(s))).length), `<div class="hgoal"><span class="hg-i" style="background:color-mix(in srgb, ${color} 16%, transparent);color:${color}">${icon}</span>
     <span class="hg-t"><b>${label}</b><span class="muted small">${hint}</span></span><span class="hg-v num">${of ? `<b>${v}</b>/${of}` : ""}</span>
     ${test ? dots(test, color) : `<div class="hslots">${Array.from({ length: of }, (_, i) => `<i class="${i < v ? "on" : ""}" style="--c:${color}"></i>`).join("")}</div>`}</div>`);
-  const prevSts = periodKeys(shiftKey(-1)).map(dayStats), sc = periodScore(sts, today), prev = periodScore(prevSts, today), prevLogged = prevSts.filter(s => s.logged).length;
+  const prevSts = periodKeys(shiftKey(-1)).map(dayStats), sc = periodScore(sts, today), prevLogged = prevSts.filter(s => s.logged).length;
   const st = streak(), best = Math.max(st, S.settings.bestStreak || 0);
   if (best > (S.settings.bestStreak || 0)) { S.settings.bestStreak = best; save(); }
   const perf = past.filter(perfect).length;
@@ -1227,6 +1295,9 @@ function renderWeek() {
   const nowSt = sts.find(s => s.k === today), todayN = nowSt ? lvl(nowSt) : 0, period = isWeek ? "la semaine" : isQ ? "ces 3 mois" : "le mois";
   const prevName = isWeek ? "la semaine d'avant" : isQ ? "les 3 mois d'avant" : "le mois d'avant";
   const showPrev = sc.past >= 2 && prevLogged >= 2, live = keys.includes(today);
+  const prevSame = periodScore(prevSts.slice(0, sc.past), "9999-99-99"), dGoals = sc.ok - (nowSt ? lvl(nowSt) : 0) - prevSame.ok;
+  // prefilled days ahead: what the period will look like if the plan is followed (today and planned days counted whole)
+  const planned = sts.filter(s => s.k > today && s.logged), proj = planned.length ? periodScore(sts.filter(s => s.k < today || s.k === today || s.logged), "9999-99-99") : null;
   const tiles = [live && st > 0 && `<div class="h3"><span class="h3-i">🔥</span><b class="num">${st}</b><span class="small muted">jour${st > 1 ? "s" : ""} d'affilée</span></div>`,
     live && best > st && `<div class="h3"><span class="h3-i">🏆</span><b class="num">${best}</b><span class="small muted">record</span></div>`,
     perf > 0 && `<div class="h3"><span class="h3-i star h3-star">${STAR_SVG}</span><b class="num">${perf}</b><span class="small muted">journée${perf > 1 ? "s" : ""} parfaite${perf > 1 ? "s" : ""}</span></div>`].filter(Boolean);
@@ -1236,7 +1307,8 @@ function renderWeek() {
       <div class="hh-t"><span class="label">${live ? (isWeek ? "Ta semaine" : isQ ? "Tes 3 mois" : "Ton mois") : isWeek ? "Semaine du " + dateOf(keys[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : esc(title)}${helpQ("hist")}</span>
         <b>${cheer(sc.pct)}</b>
         <span class="muted small">${sc.ok} objectif${sc.ok > 1 ? "s" : ""} atteint${sc.ok > 1 ? "s" : ""} sur ${sc.of}, en ${sc.n} jour${sc.n > 1 ? "s" : ""}</span>
-        ${showPrev ? `<span class="hh-d ${sc.pct >= prev.pct ? "up" : "down"}">${prevName[0].toUpperCase() + prevName.slice(1)} : ${Math.round(prev.pct)} %</span>` : ""}</div>
+        ${showPrev ? `<span class="hh-d ${dGoals > 0 ? "up" : dGoals < 0 ? "down" : ""}">${goalDiff(dGoals, prevName)}</span>` : ""}
+        ${proj ? `<span class="hh-d plan">Prévu ${isWeek ? "fin de semaine" : "fin de période"} : ${proj.ok}/${proj.of}</span>` : ""}</div>
     </div>
     ${sc.past >= 2 ? `<p class="hh-msg">${esc(insight(sc, live ? when : ""))}</p>` : ""}`
     : nowSt ? `<div class="hstart"><span class="label">${isWeek ? "Ta semaine" : isQ ? "Tes 3 mois" : "Ton mois"}</span><b>${period[0].toUpperCase() + period.slice(1)} commence</b>
@@ -1250,6 +1322,7 @@ function renderWeek() {
     ${goal("👟", `Bouger ${S.settings.moveGoal || 30} min`, past.filter(s => s.mOk).length, past.length, "var(--move)", "toutes activités confondues", s => s.mOk)}
     ${goal("💪", "Renforcement", renfoDays, renfoGoal, "var(--danger)", `objectif 3 jours par semaine`, isWeek ? null : s => s.renfo)}`;
 
+  renderMicro(sts, today);
   renderBadges();
   renderHistCharts();
 }
@@ -1425,7 +1498,7 @@ function openHistDay(k) {
   openModal(sheet(dateOf(k).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }), `
     <div class="hd-top">${rings(st, 120)}${perfect(st) ? `<span class="hd-perfect">★ Journée parfaite</span>` : ""}</div>
     ${row(st.kOk, st.over ? "var(--warn)" : "var(--accent)", "Calories", `${r0(st.t.kcal)} / ${st.tg.kcal} kcal`, st.over ? "au-dessus" : st.logged ? "en dessous" : "rien de noté")}
-    ${row(st.pOk, "var(--prot)", "Protéines", `${r0(st.t.p)} / ${st.tg.p} g`, st.logged ? `il manquait ${r0(st.tg.p - st.t.p)} g` : "rien de noté")}
+    ${row(st.pOk, "var(--prot)", "Protéines", `${r0(st.t.p)} / ${st.tg.p} g`, st.logged ? `il ${k > TODAY() ? "manque" : "manquait"} ${r0(st.tg.p - st.t.p)} g` : "rien de noté")}
     ${S.settings.fvShow !== false ? row(st.fvOk, "var(--ok)", "Fruits et légumes", `${String(r1(st.fv)).replace(".", ",")} / ${st.fvGoal} portions`, st.logged ? `encore ${String(r1(st.fvGoal - st.fv)).replace(".", ",")}` : "rien de noté") : ""}
     ${row(st.mOk, "var(--move)", "Bouger", `${st.mins} / ${st.goal} min${st.renfo ? " · 💪 renfo" : ""}`, st.mins ? `encore ${st.goal - st.mins} min` : "pas d'activité")}
     ${meals ? `<h3>Repas</h3><div class="hd-meals">${meals}</div>` : ""}
@@ -1616,7 +1689,7 @@ function renderRecap() {
   el.innerHTML = `<div class="card-h"><h2>🗓️ Bilan de ta semaine</h2><button class="close" data-act="recap-close" aria-label="Fermer le bilan">✕</button></div>
     <div class="hhero"><div class="hh-ring">${scoreRing(sc.pct, sc.n)}</div><div class="hh-t"><b>${cheer(sc.pct)}</b>
       <span class="muted small">${sc.ok} objectifs atteints sur ${sc.of}</span>
-      ${prevOk ? `<span class="hh-d ${sc.pct >= pv.pct ? "up" : "down"}">Semaine d'avant : ${Math.round(pv.pct)} %</span>` : ""}</div></div>
+      ${prevOk ? (d => `<span class="hh-d ${d > 0 ? "up" : d < 0 ? "down" : ""}">${goalDiff(d, "la semaine d'avant")}</span>`)(sc.ok - pv.ok) : ""}</div></div>
     <div class="rc-rows"><div class="rc-r rc-hd"><span></span><span>jours</span><span>${prevOk ? "vs avant" : ""}</span></div>${rows.map(r => `<div class="rc-r"><span>${r.i} ${r.l}</span><b class="num">${r.a}<small>/${r.l === "Renfo" ? 3 : 7}</small></b><span class="rc-d ${r.d > 0 ? "up" : r.d < 0 ? "down" : ""}">${!prevOk ? "" : r.d > 0 ? "▲ " + r.d : r.d < 0 ? "▼ " + -r.d : "="}</span></div>`).join("")}</div>
     ${best ? `<p class="small">🏅 Meilleur jour : <b>${esc(dateOf(best.k).toLocaleDateString("fr-FR", { weekday: "long" }))}</b> (${lvl(best)}/${fvOn ? 4 : 3} objectifs${perfect(best) ? ", journée parfaite ★" : ""})</p>` : ""}
     <p class="hh-msg">🎯 Pour la semaine prochaine : <b>${esc(next)}</b>.</p>
@@ -2820,15 +2893,17 @@ function addDone() {
 }
 function bumpAdd(k = 1) { addState.n = (addState.n || 0) + k; const el = $("#addN"); if (el) { el.hidden = !addState.n; el.textContent = addState.n; el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); } }
 // an Open Food Facts product → a food with a sensible portion: its serving, a small package (yogurt, bar…), a glass or 100 g
+const SPROUTS = { test: n => /germ(e|é|ée)s?(?![a-z])|graines? (à|a) germer/i.test(n) && !/flocon|farine|poudre|huile|pain/i.test(n) };
 function offFood(r) {
-  const liq = !!(r.liquid || r.prepared), U = liq ? "ml" : "g";
+  const sprout = SPROUTS.test(r.title || r.name || ""), liq = !sprout && !!(r.liquid || r.prepared), U = liq ? "ml" : "g";
   let g, label;
-  if (r.sq > 0) { g = r.sq; const n = r.serving?.g > 0 ? Math.round(g / r.serving.g * 2) / 2 || 1 : 1, w = r.serving?.n || "portion"; label = `${fr(n)} ${n > 1 ? plural(w) : w} (${r0(g)} ${U})`; }
+  if (sprout && !(r.sq > 0 && r.sq <= 50)) { g = 20; label = "1 poignée (20 g)"; }
+  else if (r.sq > 0) { g = r.sq; const n = r.serving?.g > 0 ? Math.round(g / r.serving.g * 2) / 2 || 1 : 1, w = r.serving?.n || "portion"; label = `${fr(n)} ${n > 1 ? plural(w) : w} (${r0(g)} ${U})`; }
   else if (r.pack > 0 && r.pack <= 250) { g = r.pack; label = `1 ${liq ? "bouteille" : "unité"} (${r.pack} ${U})`; }
   else { g = liq ? 200 : 100; label = liq ? `1 verre (200 ml)` : "100 g"; }
   const k = g / 100;
   return { id: "off:" + r.ean, ean: r.ean, name: r.title || r.name, brand: r.brand || "", plabel: label, portion: (r.brand ? r.brand + ", " : "") + label, grams: g, ml: liq, pack: r.pack || 0, units: r.serving ? [r.serving] : [],
-    kcal: r0(r.kcal * k), p: r1(r.p * k), g: r1(r.g * k), l: r1(r.l * k), fv: 0, cat: "off" };
+    kcal: r0(r.kcal * k), p: r1(r.p * k), g: r1(r.g * k), l: r1(r.l * k), fv: 0, cat: "off", ...(r.mi ? { mi: r.mi } : {}) };
 }
 // an Open Food Facts product kept in the base foods (same barcode = same food, updated); returns its id
 function offToBase(f, Q) {
@@ -2837,7 +2912,7 @@ function offToBase(f, Q) {
   const name = f.brand && !lc(f.name).includes(lc(f.brand)) ? `${f.name} (${f.brand})` : f.name;
   const ex = baseFoods(true).find(x => x.ean && x.ean === f.ean), id = ex?.id || "b" + uid(), isOrig = FOODS.some(x => x.id === id);
   S.base[id] = { ...(S.base[id] || {}), name: name.slice(0, 120), portion: label.slice(0, 80), grams: g, cat: ex?.cat || "epi", kcal: r0(f.kcal * k), p: r1(f.p * k), g: r1(f.g * k), l: r1(f.l * k), fv: 0, ean: f.ean || "",
-    ...(num(f.pack) ? { pack: r0(f.pack) } : {}), ...(f.units?.length ? { units: f.units } : {}), ...(f.ml ? { ml: true, unitSet: true } : {}), ...(isOrig ? {} : { custom: true }) };
+    ...(num(f.pack) ? { pack: r0(f.pack) } : {}), ...(f.units?.length ? { units: f.units } : {}), ...(f.ml ? { ml: true, unitSet: true } : {}), ...(f.mi ? { mi: f.mi } : {}), ...(isOrig ? {} : { custom: true }) };
   delete S.base[id].hidden;
   save(); renderBase(); return id;
 }
@@ -2916,12 +2991,12 @@ function renderFoodList() {
     + offHtml + more;
 }
 // "Catégories": first Aliments or Plats (two big tiles), then that side's category tiles, then the foods or dishes of the one you touch
-const CKIND = { food: ["food", "Aliments", "🥕"], dish: ["dish", "Plats", "🍽️"] };
-const kindHead = k => `<div class="dcat-h"><button class="icobtn" data-act="add-ckind" data-c="" aria-label="Aliments ou plats" title="Aliments ou plats">${BACK_SVG}</button><span class="dcat-t"><span aria-hidden="true">${CKIND[k][2]}</span> ${CKIND[k][1]}</span></div>`;
+const CKIND = { food: ["food", "Aliments", "🥕"], dish: ["dish", "Recettes", "📖"] };
+const kindHead = k => `<div class="dcat-h"><button class="icobtn" data-act="add-ckind" data-c="" aria-label="Aliments ou recettes" title="Aliments ou recettes">${BACK_SVG}</button><span class="dcat-t"><span aria-hidden="true">${CKIND[k][2]}</span> ${CKIND[k][1]}</span></div>`;
 function renderAddCats() {
   const A = addState, el = $("#foodList"), all = Object.entries(S.foods), foods = baseFoods().filter(f => !S.foods[f.id]);
   if (!A.ckind) {
-    el.innerHTML = `<div class="ctiles ckinds">${ctile(CKIND.food, foods.length, "add-ckind", "aliment")}${ctile(CKIND.dish, all.length, "add-ckind")}</div>`;
+    el.innerHTML = `<div class="ctiles ckinds">${ctile(CKIND.food, foods.length, "add-ckind", "aliment")}${ctile(CKIND.dish, all.length, "add-ckind", "recette")}</div>`;
     return;
   }
   if (A.ckind === "food") {
@@ -3993,6 +4068,7 @@ document.addEventListener("click", e => {
     case "ms-open": MS.open = MS.open === b.dataset.id ? null : b.dataset.id; MS.ing = MS.ingDel = null; return renderMealSheet();
     case "ms-ing": if (MS.ilp) { MS.ilp = false; return; } MS.ingDel = null; MS.ing = MS.ing === b.dataset.k ? null : b.dataset.k; return renderMealSheet();
     case "ms-ing-del": return entryIngDel(b.dataset.k);
+    case "ms-ing-q": { const inp = b.parentNode.querySelector("input"), q = ingEatQ(ingAt(b.dataset.k)); return entryIngSet(b.dataset.k, Math.max(0, num(inp.value) + num(b.dataset.d) * q.step)); }
     case "ms-tap": {
       if (MS.lp) { MS.lp = false; return; }
       if (MS.sel) { const id = b.dataset.id; MS.sel.has(id) ? MS.sel.delete(id) : MS.sel.add(id); if (!MS.sel.size) MS.sel = null; return renderMealSheet(); }
@@ -4268,7 +4344,7 @@ fillSettings();
 S.celeQuiet = true; renderAll(); celebrate();
 // celebrations stay muted only during start-up: even if the photo store never answers, they come back after 3 s
 const celeOn = setTimeout(() => { S.celeQuiet = false; }, 3000);
-Promise.race([loadPhotos(), new Promise(r => setTimeout(r, 3000))]).then(() => { if (!S.loadFailed) migrateNuts(); renderAll(); celebrate(); clearTimeout(celeOn); S.celeQuiet = false; if (!S.loadFailed) save(); });
+Promise.race([loadPhotos(), new Promise(r => setTimeout(r, 3000))]).then(() => { if (!S.loadFailed) { migrateNuts(); migrateSprouts(); } renderAll(); celebrate(); clearTimeout(celeOn); S.celeQuiet = false; if (!S.loadFailed) save(); });
 sharedRecipe();
 restoreDishDraft();
 window.addEventListener("pagehide", keepDishDraft);

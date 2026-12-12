@@ -41,6 +41,7 @@ function cachePut(ean, v) {
   } catch { /* storage full or blocked: no cache */ }
 }
 
+import { microOff } from "./micro.js";
 const FIELDS = "product_name,product_name_fr,generic_name_fr,brands,nutriments,serving_quantity,serving_size,quantity,product_quantity,product_quantity_unit";
 // Open Food Facts sometimes leaves a request hanging for 10 s or more. "Hedged" requests: if the first
 // server is silent after a moment, ask a second address of the same database too; the first answer wins.
@@ -113,6 +114,7 @@ export function parseProduct(clean, p) {
     pack: pack > 0 && pack <= 10000 ? Math.round(pack) : 0,
     liquid: /^(l|cl|ml)$/i.test(p.product_quantity_unit || "") || /\d\s*(l|cl|ml)\b/i.test(p.quantity || ""),
     source: "off",
+    ...(microOff(n) ? { mi: microOff(n) } : {}),
   };
 }
 
