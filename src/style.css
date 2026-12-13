@@ -1548,3 +1548,12 @@ button.vit-r[aria-expanded="true"] .vit-n b { color: var(--accent) }
 .vit-sl { display: flex; align-items: baseline; gap: 8px }
 .vit-sl > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .vit-sl > span:last-child { white-space: nowrap }
+
+/* Pixel Watch line on the Activités screen */
+.w-bar { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px }
+.w-bar .w-set { margin-left: auto; width: 34px; height: 34px; color: var(--muted) }
+.w-bar .w-set svg { width: 18px; height: 18px }
+.w-sync { min-height: 36px }
+.w-sync.due { border-color: var(--accent); color: var(--accent) }
+.w-sync:disabled { opacity: .6 }
+.w-badge { color: var(--accent); font-weight: 600 }
