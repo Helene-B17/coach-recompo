@@ -475,6 +475,9 @@ const HELP = {
     <p>La <b>clé Claude n'est jamais incluse</b>. C'est le fichier à garder pour changer de téléphone.</p>`; },
   expdish: () => { const c = backupCounts(); return `<p><b>Exporter mes plats</b> crée un fichier <b>coach-recompo-plats-…json</b> avec seulement tes ${c.dishes} plats (ingrédients, parts, types, photos, liens, astuces) et les aliments de base que tu as ajoutés ou modifiés (ils servent d'ingrédients).</p>
     <p>Ni historique, ni profil, ni bilans. Pratique pour partager tes recettes ou les copier sur un autre téléphone sans écraser ses données.</p>`; },
+  dishshare: `<p><b>Partager</b> crée un lien vers ce plat : ingrédients, parts, catégories, astuces et lien de la recette.</p>
+    <p>Envoie-le par message. La personne qui l'ouvre sur son téléphone voit le plat dans Nabooru, peut le vérifier puis l'enregistrer dans ses plats.</p>
+    <p>Les photos prises avec ton téléphone ne sont pas dans le lien.</p>`,
   expmd: `<p>Crée un fichier <b>recettes-recompo-….md</b> au format du modèle d'import : chaque plat avec ses infos, ses astuces et son tableau d'ingrédients (valeurs pour 100 g).</p>
     <p>Tu peux l'ouvrir sur ton ordinateur, le relire, le donner à Claude pour corriger ou ajouter des recettes, puis le réimporter (Mes plats → Importer → 📂 Un fichier). Les photos prises avec le téléphone n'y sont pas, seuls leurs liens web le sont.</p>`,
   restore: `<p>Choisis un fichier exporté par l'app :</p>
@@ -2363,6 +2366,49 @@ function sharedRecipe() {
   importRecipe(found);
 }
 
+/* ---------- one dish shared as a link: …/#plat=<compressed JSON>. The hash never reaches the server. ---------- */
+const b64u = bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+const pipeBytes = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+const sig = x => typeof x === "number" ? +x.toPrecision(5) : x;
+async function dishLink(src) {
+  const r = dishRecord(src);
+  const o = { n: r.name, po: r.portion, s: r.serv, t: r.types, no: r.note, u: r.url, ti: r.tips, ph: /^https:/.test(r.photo || "") ? r.photo : undefined,
+    i: r.ings.map(({ src: _s, ...it }) => ({ ...it, amount: sig(it.amount), dens: sig(it.dens), b: Object.fromEntries(Object.entries(it.b).map(([k, v]) => [k, sig(v)])) })) };
+  const raw = new TextEncoder().encode(JSON.stringify(o));
+  const code = typeof CompressionStream === "function" ? "z" + b64u(await pipeBytes(raw, new CompressionStream("deflate-raw"))) : "j" + b64u(raw);
+  return `${location.origin}${location.pathname}#plat=${code}`;
+}
+async function shareDish() {
+  if (!DD?.ings.length) return;
+  const name = DD.name.trim() || S.foods[DD.id]?.name || "Plat", url = await dishLink({ ...DD, name });
+  if (navigator.share) return navigator.share({ title: name, text: `${name} : ma recette Nabooru`, url }).catch(() => {});
+  try { await navigator.clipboard.writeText(url); toast("Lien du plat copié"); } catch { toast("Impossible de copier le lien."); }
+}
+async function sharedDish() {
+  const m = location.hash.match(/^#plat=([jz])([A-Za-z0-9_-]+)$/); if (!m) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  let o;
+  try {
+    let bytes = unb64u(m[2]);
+    if (m[1] === "z") bytes = await pipeBytes(bytes, new DecompressionStream("deflate-raw"));
+    o = JSON.parse(new TextDecoder().decode(bytes));
+  } catch { return toast("Ce lien de plat est abîmé ou incomplet."); }
+  const n = x => Math.max(0, Number(x) || 0), str = (x, k) => typeof x === "string" ? x.slice(0, k) : "";
+  const ings = (Array.isArray(o?.i) ? o.i : []).filter(it => it && it.name && it.b && typeof it.b === "object").slice(0, 80).map(it => ({
+    name: str(it.name, 80), unit: it.unit === "x" ? "x" : "g", amount: n(it.amount), ...(it.portion ? { portion: str(it.portion, 80) } : {}),
+    ...(Array.isArray(it.units) ? { units: it.units.filter(u => u && typeof u === "object").slice(0, 10) } : {}), ...(it.u && typeof it.u === "object" ? { u: it.u } : {}),
+    ...(it.ml ? { ml: true, dens: n(it.dens) || 1 } : {}), b: { kcal: n(it.b.kcal), p: n(it.b.p), g: n(it.b.g), l: n(it.b.l), fv: n(it.b.fv) } }));
+  if (!o?.n || !ings.length) return toast("Ce lien de plat est abîmé ou incomplet.");
+  S.tab = "plats"; BS.view = "mine"; renderAll();
+  const name = str(o.n, 120), twin = dishByName(name);
+  DD = { ...dishState(null), name, portion: str(o.po, 80), serv: Math.max(1, Math.round(n(o.s))) || 1, ings, note: str(o.no, 2000), url: safeLink(o.u) || "",
+    types: (Array.isArray(o.t) ? o.t : []).filter(t => typeof t === "string" && dishType(t)), tips: (Array.isArray(o.ti) ? o.ti : []).filter(t => t && typeof t === "object" && t.apres).slice(0, 10).map(t => ({ type: ["ajout", "marque"].includes(t.type) ? t.type : "remplacement", avant: str(t.avant, 120), apres: str(t.apres, 120), gainP: n(t.gainP), pourquoi: str(t.pourquoi, 400) })),
+    aiOpen: false, top: true, msg: twin ? "Plat reçu. Tu en as déjà un du même nom : renomme celui-ci avant d'enregistrer." : "Plat reçu : vérifie, puis enregistre-le dans tes plats." };
+  const d = DD; showDish();
+  if (o.ph) { const p = await photoFromUrl(safeLink(o.ph)); if (p && DD === d) { d.photo = p; renderDishEd(); } }
+}
+
 
 /* ---------- weekly menu & shopping list (Plats → Menu) ----------
    A list of dishes per week (Monday to Sunday), with no day or meal:
@@ -3471,7 +3517,7 @@ function renderDishEd() {
     ${DD.tips?.length && !DD.imp ? tipsHtml(DD.tips, true) : ""}
     ${!isProduct && (hasIngs || legacy) ? `<div class="boost">${DD.imp ? dishImpHtml() : `<div class="boost-h"><span class="boost-i">💪</span><span><b>Booster les protéines</b><br><span class="muted small">Claude garde ta recette et propose 1 à 3 astuces discrètes (graines, skyr, pain complet…).</span></span></div>
       <button class="btn boost-b" data-act="dd-imp">Voir les astuces de Claude</button>`}</div>` : ""}
-    ${DD.id ? `<div class="dd-links"><button class="linkbtn" data-act="dish-dup" data-id="${esc(DD.id)}">${SVG('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>')} Dupliquer</button><button class="linkbtn danger" data-act="dish-del" data-id="${esc(DD.id)}">${TRASH_SVG} Supprimer</button></div>` : ""}
+    ${DD.id ? `<div class="dd-links"><button class="linkbtn" data-act="dish-dup" data-id="${esc(DD.id)}">${SVG('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>')} Dupliquer</button>${hasIngs ? `<span class="dd-share"><button class="linkbtn" data-act="dish-share">${SVG('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>')} Partager</button>${helpQ("dishshare")}</span>` : ""}<button class="linkbtn danger" data-act="dish-del" data-id="${esc(DD.id)}">${TRASH_SVG} Supprimer</button></div>` : ""}
     ${DD.claude ? `<div class="dfoot dfoot-c"><label class="dd-keep"><input type="checkbox" id="ddKeep" ${DD.claude.save ? "checked" : ""}> Enregistrer dans mes plats</label><button class="btn primary" id="ddCOk" data-act="dd-claude-ok">${DD.claude.multi ? "OK" : `Ajouter au ${esc(mealLabel(DD.claude.meal).toLowerCase())} · ${r0(dishVals().kcal)} kcal`}</button></div>`
       : `<div class="dfoot"><button class="btn primary" data-act="dd-save">Enregistrer</button></div>`}`;
   $("#dName").oninput = e => { DD.name = e.target.value; };
@@ -4266,6 +4312,7 @@ document.addEventListener("click", e => {
     case "save-sess": { const s = SESSIONS.find(x => x.id === b.dataset.id); closeModal(); return doneSess(s); }
     case "edit-dish": if (DLP) { DLP = false; return; } return openDish(b.dataset.id);
     case "dish-dup": return dupDish(b.dataset.id);
+    case "dish-share": return shareDish();
     case "dd-to-base": {
       const f = S.foods[DD.id]; if (!f) return;
       const nid = "b" + uid(), gr = num(f.grams) || num((String(f.portion).match(/(\d+(?:[.,]\d+)?)\s*g\b/) || [])[1]?.replace(",", ".")) || 0;
@@ -4464,6 +4511,8 @@ const celeOn = setTimeout(() => { S.celeQuiet = false; }, 3000);
 Promise.race([loadPhotos(), new Promise(r => setTimeout(r, 3000))]).then(() => { if (!S.loadFailed) { migrateNuts(); migrateSprouts(); } renderAll(); celebrate(); clearTimeout(celeOn); S.celeQuiet = false; if (!S.loadFailed) save(); });
 sharedRecipe();
 restoreDishDraft();
+sharedDish();
+window.addEventListener("hashchange", sharedDish);
 // the watch syncs on its own when the app opens or comes back (if the Google sign-in is still valid)
 if (watchOn()) setTimeout(() => watchSync(true), 1500);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && watchOn() && Date.now() - (S.settings.watch.at || 0) > 5 * 60e3) watchSync(true); });

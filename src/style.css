@@ -1176,7 +1176,8 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .ing-m .ing-n { flex: 1 1 auto }
 .ing-m .ing-k { flex: 0 0 auto; font-weight: 700; font-size: .9rem }
 .ing-m:active { background: var(--sunk); border-radius: 12px }
-.dd-links { display: flex; justify-content: center; gap: 24px; margin-top: 8px }
+.dd-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; margin-top: 8px }
+.dd-share { display: inline-flex; align-items: center; gap: 2px }
 .dd-links .linkbtn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px }
 .dd-links .linkbtn .ico { width: 18px; height: 18px }
 .iq .linkbtn.danger { color: var(--danger); justify-self: center }
