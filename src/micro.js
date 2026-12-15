@@ -289,3 +289,7 @@ export function plantsOf(name) {
 }
 // fermented foods that still carry live cultures (not bread, not cooked tempeh, not aged cheese)
 export const isFermented = name => /yaourt|yogourt|yoghourt|kefir|skyr|fromage blanc|faisselle|petits? suisses?|choucroute|kimchi|lacto.?ferment|legumes? ferment|pickles? ferment|\bmiso\b|kombucha|kvas|natto/.test(norm(name)) && !/\bcuit|gateau|biscuit/.test(norm(name));
+// polyphenols per 100 g from the name alone (null when unknown)
+export function polyOf(name) { const n = norm(name), x = REF2.find(([rx]) => rx.test(n)); return x ? x[1].poly : null; }
+// one nutrient per 100 g from the name alone (0 when unknown)
+export function microVal(name, k) { const r = microRef(name); if (r) return r[k] || 0; const n = norm(name), x = REF2.find(([rx]) => rx.test(n)); return x ? x[1][k] || 0 : 0; }

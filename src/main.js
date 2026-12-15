@@ -23,7 +23,7 @@ function restoreDishDraft() {
 const aiMessage = async e => { try { return (await AI()).aiMessage(e); } catch (x) { return "Pas de connexion internet. Réessaie quand tu es en ligne."; } };
 import { canScanLive, startScanner, lookupBarcode, searchProducts, SPROUTS, BEAN_SPROUTS } from "./barcode.js";
 import { libraSupported, weighLibra, openLibra, LIBRA_STEPS, NAB } from "./libra.js";
-import { MICRO, microRef, plantsOf, isFermented } from "./micro.js";
+import { MICRO, microRef, microVal, plantsOf, isFermented, polyOf } from "./micro.js";
 import { hasToken, loadGis, gisReady, connect as watchConnect, revoke as watchRevoke, exercises as watchExercises, dayTotals as watchTotals, stepWindows as watchSteps } from "./watch.js";
 
 /* ---------- helpers ---------- */
@@ -542,6 +542,8 @@ const HELP = {
     <p><b>Polyphénols</b> : les antioxydants des plantes (huile d'olive vierge, fruits rouges, thé, café, cacao, noix, épices, oignon…). Il n'y a pas d'apport officiel : le repère de 1 000 mg par jour est celui d'une alimentation riche en végétaux. Valeurs de la base Phenol-Explorer.</p>
     <p><b>Diversité végétale</b> : le nombre de plantes différentes sur les 7 jours (légumes, fruits, céréales, légumineuses, noix, graines, huile d'olive, cacao, café, thé…), chaque plante une seule fois. Herbes et épices comptent ¼. Viser 30 par semaine nourrit un microbiote plus varié. Touche la ligne pour voir la liste.</p>
     <p><b>Aliments fermentés</b> : les jours avec au moins un aliment fermenté encore vivant (yaourt, kéfir, skyr, fromage blanc, légumes lacto-fermentés, choucroute crue, kimchi, miso, kombucha). L'idéal : un peu chaque jour.</p>
+    <p><b>Peu de…</b> : en haut, les 2 nutriments les plus bas (sous 70 %) avec 3 aliments pour en avoir plus : d'abord ceux que tu manges déjà, puis des aliments courants. Touche pour voir le détail.</p>
+    <p><b>Petites icônes</b> à côté des aliments : 🫒 riche en polyphénols, 🌱 graines germées, 🫙 fermenté. Un plat les prend de ses ingrédients.</p>
     <p>Les valeurs viennent d'une table de référence (proche de la table Ciqual) reconnue par le nom de l'aliment, ou d'Open Food Facts pour un produit scanné. Les aliments non reconnus ne comptent pas : la dernière ligne dit quelle part de ce que tu as mangé est calculée. Touche un nutriment pour voir tes 15 principales sources. La vitamine D vient surtout du soleil : un chiffre bas en hiver est courant, parles-en à ton médecin.</p>`,  hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, activité, fruits et légumes) sur les jours terminés ; aujourd'hui n'ajoute que les objectifs déjà atteints, jamais de pénalité. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail. La comparaison avec la période d'avant porte sur le même nombre de jours terminés. Les jours à venir que tu as déjà remplis s'affichent en clair ; « Prévu » donne le score si tu suis ce que tu as prévu.",
   lbprof: "Les profils enregistrés dans ta balance, avec leur année de naissance. « Nabooru » est celui que Nabooru utilise pour tes pesées (nom NAB). « sur 8 » : le nombre de profils que la balance accepte au maximum.<br><br>✕ supprime un profil de la balance, avec les pesées qu'elle gardait pour lui. Tes mesures dans Nabooru ne changent pas. Si tu supprimes celui de Nabooru, il est recréé à la prochaine pesée.",
   meas: "Ton poids se note en un geste sur la ligne ⚖️. <b>Bouton Bluetooth</b> (Chrome sur Android) : pèse-toi avec ta balance Runtastic Libra. Tapote la balance pour l'allumer, touche le bouton et choisis-la vite dans la liste (elle s'éteint au bout de quelques secondes), puis monte dessus pieds nus. Si ça coupe : ferme l'appli Runtastic Libra et openScale (elles peuvent prendre la balance avant Nabooru), puis touche Réessayer : poids, gras, eau, muscle (%) et os sont notés tout seuls pour aujourd'hui. La première fois, Nabooru crée son profil « NAB » dans la balance avec ton sexe, ton âge et ta taille. <b>＋ Autres mesures</b> : masse grasse, muscle et tour de taille, à noter toutes les 4 à 6 semaines (balance impédancemètre, mètre ruban) ; choisir une date déjà mesurée permet de la corriger. Les boutons sous la ligne (Poids, Gras, Muscle…) changent la courbe : ils apparaissent dès qu'une mesure existe. « Muscle » vient de ton bilan InBody (kg), « Muscle % » de la balance. <b>Historique</b> liste toutes tes mesures (★ = ton bilan de départ).",
@@ -811,7 +813,7 @@ function renderMealSheet() {
       const dAmt = dsh ? `${e.qty === 1 && serv > 1 ? `1 part (1/${serv})` : `${fr(r1(e.qty))} part${e.qty > 1 ? "s" : ""}`}${(g => g ? " · " + fmtSize(g * e.qty, a?.ml) : "")(a?.g0 || dishPartWeight({ name: e.name })?.g0)}` : "";
       return `<div class="ms-e2${dsh ? " is-dish" : ""}${on ? " sel" : ""}">
         <div class="ms-row" role="button" tabindex="0" data-act="ms-tap" data-id="${e.id}" aria-label="${esc(e.name)}${sel ? (on ? ", sélectionné" : "") : dsh ? " : voir les ingrédients" : " : changer la quantité"}">${sel ? `<span class="ms-ck" aria-hidden="true">${on ? SVG('<path d="m6 12.5 4 4 8-9"/>') : ""}</span>` : foodAva(dsh ? { dish: dsh } : kindOf(e, K))}
-          <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}</b>${dsh && !sel ? `<button class="ms-qty num" data-act="ms-qty" data-id="${e.id}" aria-label="Changer la quantité : ${esc(dAmt)}">${esc(dAmt)}${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', "ico")}</button>` : `<span class="muted small num">${esc(dsh ? dAmt : amt)}</span>`}</span></div>
+          <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}</b>${dsh && !sel ? `<span class="ms-sub">${htags(e.name, dsh)}<button class="ms-qty num" data-act="ms-qty" data-id="${e.id}" aria-label="Changer la quantité : ${esc(dAmt)}">${esc(dAmt)}${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', "ico")}</button></span>` : `<span class="muted small num">${htags(e.name)}${esc(dsh ? dAmt : amt)}</span>`}</span></div>
         <div class="ms-ft" data-act="${sel || !dsh ? "ms-tap" : "ms-open"}" data-id="${e.id}"><b class="num ms-kc">${r0(e.kcal * e.qty)}<small>kcal</small></b>${macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty, true)}${dsh && !sel ? `<button class="ms-ingt" data-act="ms-open" data-id="${e.id}" aria-expanded="${MS.open === e.id}">${dsh.ings.length} ingrédients <span aria-hidden="true">${MS.open === e.id ? "▴" : "▾"}</span></button>` : ""}</div>
         ${MS.open === e.id && !sel ? entryIngs(e) + `<div class="ms-delr"><button class="icobtn danger ms-del" data-act="ms-del" data-id="${e.id}" aria-label="Retirer ${esc(e.name)} du repas" title="Retirer du repas">${TRASH_SVG}</button></div>` : ""}
       </div>`; }).join("") : `<p class="muted small">Rien pour l'instant.</p>`}</div>
@@ -1404,6 +1406,25 @@ function microDays(sts) {
     plants: [...plants].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), div: [...plants.values()].reduce((a, q) => a + q, 0),
     fdays, ferm: [...ferm.values()].map(r => ({ name: r.name, days: r.days.size })).sort((a, b) => b.days - a.days) };
 }
+// foods to fill a low nutrient: the ones you eat first (last 60 days), then the app's common foods.
+// Scored per usual portion; only meat-free or tuna / salmon / mackerel.
+const NOT_MY_DIET = /poulet|dinde|boeuf|bœuf|porc|jambon|lardon|bacon|saucisse|veau|agneau|canard|steak|merguez|chorizo|salami|cabillaud|colin|merlu|lieu|sardine|crevette|gambas|moule|poisson blanc|oeufs? (durs?|poch|coque|mollet)|œufs? (durs?|poch|coque|mollet)/i;
+function fixFoods(k, ref) {
+  const today = TODAY(), from = addDays(today, -60), mine = new Map();
+  const put = (name, g) => { if (!name || !(g > 0)) return; const key = lc(name).replace(/\s*\(.*?\)/g, "").trim(), v = microVal(name, k) * g / 100, o = mine.get(key); if (!o || v > o.v) mine.set(key, { name, v }); };
+  for (const [dk, d] of Object.entries(S.days)) { if (dk < from || dk > today) continue;
+    for (const e of d.entries || []) { const dsh = dishOfEntry(e);
+      if (dsh?.ings?.length) { const sv = Math.max(1, num(dsh.serv, 1)); for (const it of dsh.ings) if (it.unit === "g") put(it.name, num(it.amount) / sv); }
+      else put(e.name, entryAmount(e)?.g0); } }
+  const min = ref * .08, pick = [...mine.values()].filter(x => x.v >= min).sort((a, b) => b.v - a.v);
+  const seen = new Set(pick.map(x => lc(x.name).replace(/\s*\(.*?\)/g, "").trim()));
+  const app = baseFoods().filter(f => num(f.grams) > 0 && !NOT_MY_DIET.test(f.name)).map(f => ({ name: f.name, v: microVal(f.name, k) * num(f.grams) / 100 }))
+    .filter(x => x.v >= min && !seen.has(lc(x.name).replace(/\s*\(.*?\)/g, "").trim())).sort((a, b) => b.v - a.v);
+  const out = [], w1 = new Set();
+  for (const x of [...pick.slice(0, 3), ...app]) { const n = x.name.replace(/\s*\(.*?\)/g, "").trim(), w = lc(n).split(/[\s,'’-]+/)[0];
+    if (w1.has(w)) continue; w1.add(w); out.push(n[0].toLowerCase() + n.slice(1)); if (out.length === 3) break; }
+  return out;
+}
 const VIT = { k: null, last: null };
 // always the 7 finished days before today, whatever period the history shows
 const DIV_GOAL = 30;
@@ -1420,15 +1441,22 @@ function renderMicro() {
   rows.push({ k: "div", label: "Diversité végétale", icon: "🌈", pct: dv, ok: dv >= 100, cls: cls(dv), val: `${fr(r1(m.div))} plante${m.div >= 2 ? "s" : ""} / ${DIV_GOAL}` },
     { k: "ferm", label: "Aliments fermentés", icon: "🫙", pct: fp, ok: fp >= 100, cls: cls(fp), val: `${m.fdays} jour${m.fdays > 1 ? "s" : ""} / ${m.n}` });
   const nOk = rows.filter(r => r.ok).length;
+  // the nutrients well below their reference (not salt), lowest first, with foods to fill them
+  const lows = rows.filter(r => MICRO.some(x => x[0] === r.k && x[5] !== "max") && r.pct < 70).sort((a, b) => a.pct - b.pct)
+    .map(r => ({ ...r, fix: fixFoods(r.k, MICRO.find(x => x[0] === r.k)[3]) })).filter(r => r.fix.length);
+  const peuDe = l => (/^[aeiouyéèêàâôîœ]/i.test(l) ? "Peu d'" : "Peu de ") + l[0].toLowerCase() + l.slice(1);
+  const fixOf = k => lows.find(r => r.k === k)?.fix;
+  const fixLine = k => fixOf(k) ? `<p class="vit-fix">💡 <b>Pour en avoir plus</b> : ${fixOf(k).map(esc).join(", ")}</p>` : "";
   const detail = k => {
     if (k === "div") return m.plants.length ? `<p class="vit-pl">${m.plants.map(([n, q]) => `<span class="vit-chip${q < 1 ? " q" : ""}">${esc(n)}</span>`).join("")}</p>` : `<p class="muted small">Aucune plante reconnue</p>`;
     if (k === "ferm") return `<ol class="vit-src">${m.ferm.length ? m.ferm.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${t.days} jour${t.days > 1 ? "s" : ""}</span></div></li>`).join("") : `<li class="muted small">Aucun aliment fermenté noté</li>`}</ol>`;
     const u = MICRO.find(x => x[0] === k)[2], top = m.top(k);
-    return `<ol class="vit-src">${top.length ? top.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${fmt(t.v, u)}/j · ${Math.round(t.pct * 100)} %</span></div></li>`).join("") : `<li class="muted small">Aucune source reconnue</li>`}</ol>`;
+    return `<ol class="vit-src">${top.length ? top.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${fmt(t.v, u)}/j · ${Math.round(t.pct * 100)} %</span></div></li>`).join("") : `<li class="muted small">Aucune source reconnue</li>`}</ol>` + fixLine(k);
   };
   el.hidden = false;
   el.innerHTML = `<div class="card-h vit-h"><button class="vit-tg" data-act="vit-tg" aria-expanded="${open}"><h2>Vitamines et minéraux</h2><span class="muted small num">${nOk}/${rows.length}</span><span class="vit-car" aria-hidden="true">${open ? "▴" : "▾"}</span></button>${helpQ("micro")}</div>
     ${open ? `<p class="muted small">7 derniers jours · ${span} · ${m.n} jour${m.n > 1 ? "s" : ""} noté${m.n > 1 ? "s" : ""}</p>
+    ${lows.length ? `<div class="vit-lows">${lows.slice(0, 2).map(r => `<button class="vit-low" data-act="vit-go" data-k="${r.k}"><span aria-hidden="true">${r.icon}</span><span class="vit-low-t"><b>${peuDe(r.label)}</b> : ${r.fix.map(esc).join(", ")}</span></button>`).join("")}</div>` : ""}
     <div class="vit">${rows.map(({ k, label, icon, pct, cls: c, val }) => {
       const sel = VIT.k === k;
       return `<button class="vit-r" data-act="vit-src" data-k="${k}" aria-expanded="${sel}"><span class="vit-i" aria-hidden="true">${icon}</span><span class="vit-n"><b>${label}</b><span class="muted small num">${val}</span></span>
@@ -3175,13 +3203,31 @@ function offSearch(q) {
   }, 550);
 }
 // one row: icon, name, usual portion, kcal; tapping the row opens the quantity, the round + adds right away
+// small health marks next to a food: rich in polyphenols, sprouted, fermented (a dish: from its ingredients)
+const HTAG = [["poly", "🫒", "Riche en polyphénols"], ["germ", "🌱", "Graines germées"], ["ferm", "🫙", "Fermenté"]];
+const POLY_RICH = 200; // mg per 100 g
+const htagCache = new Map();
+function htagsOfName(name) {
+  const n = String(name || ""); if (htagCache.has(n)) return htagCache.get(n);
+  const t = new Set();
+  if (polyOf(n) >= POLY_RICH) t.add("poly");
+  if (SPROUTS.test(n) || BEAN_SPROUTS.test(n)) t.add("germ");
+  if (isFermented(n)) t.add("ferm");
+  htagCache.set(n, t); return t;
+}
+function htags(name, dish) {
+  const t = new Set(htagsOfName(name));
+  for (const it of dish?.ings || []) for (const k of htagsOfName(it.name)) t.add(k);
+  const on = HTAG.filter(([k]) => t.has(k));
+  return on.length ? `<span class="htags" role="img" aria-label="${on.map(x => x[2]).join(", ")}">${on.map(x => x[1]).join("")}</span>` : "";
+}
 function foodRow(f, K, add = true) {
   const k = kindOf(f, K), g0 = num(f.grams) || entryAmount(f)?.g0 || 0, ml = isMl(f.name, f.ml, f.unitSet) || /\d\s*ml\b/.test(f.portion || "");
   const xu = !g0 && !k.dish ? xUnit(f) : null, q0 = num(f.lastQ, 1) || 1, one = xu?.cnt && q0 === 1, q = one ? xu.g : q0;
   const amt = one ? `1 ${xu.n}` : q !== 1 ? (g0 ? fmtSize(g0 * q, ml) : xTxt(q, f)) : f.portion;
   const sub = (k.dish?.ings?.length ? `${k.dish.ings.length} ingrédients · ` : "") + amt;
   return `<div class="frow${k.dish ? " is-dish" : ""}${add ? "" : " no-add"}">
-    <button class="frow-m" data-act="pick" data-id="${esc(f.id)}">${foodAva(k)}<span class="frow-t"><span class="nm">${isFavF(f.name) ? `<span class="fav-s" aria-label="Favori">⭐</span> ` : ""}${esc(f.name)}${k.dish ? PLAT_TAG : ""}</span><span class="mac">${esc(sub)}</span></span><span class="k num">${r0(f.kcal * q)}<small> kcal</small></span></button>
+    <button class="frow-m" data-act="pick" data-id="${esc(f.id)}">${foodAva(k)}<span class="frow-t"><span class="nm">${isFavF(f.name) ? `<span class="fav-s" aria-label="Favori">⭐</span> ` : ""}${esc(f.name)}${k.dish ? PLAT_TAG : ""}</span><span class="mac">${htags(f.name, k.dish)}${esc(sub)}</span></span><span class="k num">${r0(f.kcal * q)}<small> kcal</small></span></button>
     ${add ? `<button class="frow-add" data-act="quick-add" data-id="${esc(f.id)}" aria-label="Ajouter ${esc(f.name)}">${PLUS_SVG}</button>` : `<span class="frow-ed" aria-hidden="true">›</span>`}</div>`;
 }
 function addCats(q) {
@@ -4380,6 +4426,7 @@ document.addEventListener("click", e => {
     case "hist-day": resetZoom(); return openHistDay(b.dataset.k);
     case "vit-tg": S.settings.vitOpen = !S.settings.vitOpen; save(); return renderMicro();
     case "vit-src": VIT.k = VIT.k === b.dataset.k ? null : b.dataset.k; return renderMicro();
+    case "vit-go": VIT.k = b.dataset.k; renderMicro(); $(`#histMicro .vit-r[data-k="${b.dataset.k}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); return;
     case "hist-open": S.date = b.dataset.k; S.tab = "jour"; closeModal(); renderAll(); return window.scrollTo(0, 0);
     case "del-act": { const dd = ensureDay(); dd.acts = dd.acts.filter(x => x.id !== b.dataset.id); saveDay(); return renderAll(); }
     case "sess-fav": { const id = b.dataset.id, cur = sessFavs(); S.settings.sessFav = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]; save(); renderMove();
