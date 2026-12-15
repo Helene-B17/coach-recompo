@@ -68,7 +68,7 @@ export const FOODS = [
   F("fruitsrouges", "Fruits rouges (frais ou surgelés)", "100 g", 45, 1, 8, 0.4, "fruit", 1),
   F("kiwi", "Kiwis", "1 kiwi (75 g)", 45, 0.85, 10, 0.4, "fruit", 1),
   F("abricotsecs", "Abricots secs", "30 g (4 fruits)", 80, 1, 17, 0.2, "fruit", 1),
-  F("amandes", "Amandes", "20 g (une poignée)", 120, 4.2, 1.8, 10.5, "fruit", 1),
+  F("amandes", "Amandes", "20 g (une poignée)", 120, 4.2, 1.8, 10.5, "graine", 1),
   F("cacahuete", "Beurre de cacahuète", "1 c. à soupe (15 g)", 92, 3.8, 2.4, 7.5, "snack"),
   F("chocnoir", "Chocolat noir", "2 carrés (10 g)", 55, 0.8, 3.5, 4.2, "snack"),
   F("biscuits", "Petits-beurre", "2 biscuits", 70, 1.2, 12, 2, "snack"),
@@ -103,7 +103,7 @@ FOODS.push(
   G("concombre", "Concombre", "½ (150 g)", 150, 13, 0.6, 2, 0.1, "veg", V),
   G("epinards", "Épinards", "150 g", 150, 23, 2.9, 1.4, 0.4, "veg", V),
   G("laitue", "Salade verte (sans sauce)", "50 g", 50, 15, 1.3, 1.5, 0.2, "veg", V),
-  G("germees", "Graines germées (alfalfa, radis, brocoli…)", "1 poignée (20 g)", 20, 30, 3.8, 2.5, 0.7, "veg", 5),
+  G("germees", "Graines germées (alfalfa, radis, brocoli…)", "1 poignée (20 g)", 20, 30, 3.8, 2.5, 0.7, "graine", 5),
   G("champi", "Champignons de Paris", "125 g", 125, 22, 3, 0.6, 0.3, "veg", V),
   G("poireau", "Poireau", "1 (150 g)", 150, 30, 1.5, 4.5, 0.3, "veg", V),
   G("oignon", "Oignon", "1 moyen (100 g)", 100, 40, 1.1, 7.5, 0.1, "veg", V),
@@ -249,14 +249,14 @@ FOODS.push(
   G("vinaigrette", "Vinaigrette", "1 c. à soupe (15 g)", 15, 450, 0.5, 5, 47, "gras"),
   G("pesto", "Pesto", "20 g", 20, 450, 5, 6, 45, "gras"),
   G("laitcoco", "Lait de coco", "100 ml", 100, 180, 1.8, 3, 18, "gras"),
-  G("gcourge", "Graines de courge", "1 c. à soupe (15 g)", 15, 570, 30, 6, 46, "snack", SEED),
-  G("gchia", "Graines de chia", "1 c. à soupe (15 g)", 15, 490, 17, 8, 31, "snack", SEED),
-  G("glin", "Graines de lin", "1 c. à soupe (10 g)", 10, 530, 18, 2, 42, "snack", SEED),
-  G("gtournesol", "Graines de tournesol", "1 c. à soupe (15 g)", 15, 600, 21, 11, 51, "snack", SEED),
-  G("noix", "Noix", "20 g", 20, 700, 15, 7, 65, "fruit", NUT),
-  G("noisettes", "Noisettes", "20 g", 20, 650, 15, 7, 62, "fruit", NUT),
-  G("pistaches", "Pistaches", "20 g", 20, 590, 20, 18, 45, "fruit", NUT),
-  G("cajou", "Noix de cajou", "20 g", 20, 580, 18, 27, 46, "fruit", NUT),
+  G("gcourge", "Graines de courge", "1 c. à soupe (15 g)", 15, 570, 30, 6, 46, "graine", SEED),
+  G("gchia", "Graines de chia", "1 c. à soupe (15 g)", 15, 490, 17, 8, 31, "graine", SEED),
+  G("glin", "Graines de lin", "1 c. à soupe (10 g)", 10, 530, 18, 2, 42, "graine", SEED),
+  G("gtournesol", "Graines de tournesol", "1 c. à soupe (15 g)", 15, 600, 21, 11, 51, "graine", SEED),
+  G("noix", "Noix", "20 g", 20, 700, 15, 7, 65, "graine", NUT),
+  G("noisettes", "Noisettes", "20 g", 20, 650, 15, 7, 62, "graine", NUT),
+  G("pistaches", "Pistaches", "20 g", 20, 590, 20, 18, 45, "graine", NUT),
+  G("cajou", "Noix de cajou", "20 g", 20, 580, 18, 27, 46, "graine", NUT),
   G("amandepoudre", "Poudre d'amande", "30 g", 30, 620, 21, 6, 53, "epi"),
   G("cocorape", "Noix de coco râpée", "10 g", 10, 650, 6, 7, 63, "epi"),
   G("tahini", "Purée de sésame (tahini)", "1 c. à soupe (15 g)", 15, 640, 20, 10, 55, "gras"),
@@ -286,7 +286,7 @@ const PORTION_G = { lait: 250, poulain: 8, vanh: 7, chocep: 10, brioche: 28, pat
   compote: 100, fruitsrouges: 100, abricotsecs: 30, amandes: 20, cacahuete: 15, chocnoir: 10, chips: 30, barreprot: 45, soupe: 300, huile: 10 };
 for (const f of FOODS) if (PORTION_G[f.id]) f.grams = PORTION_G[f.id];
 
-export const CATS = [["recent", "Récents"], ["mes", "Mes plats"], ["prot", "Protéines"], ["lait", "Laitiers"], ["leg", "Légumineuses"], ["fec", "Féculents"], ["veg", "Légumes"], ["fruit", "Fruits"], ["plat", "Plats"], ["pdj", "Petit-déj"], ["snack", "En-cas"], ["gras", "Gras"], ["epi", "Épicerie"], ["boisson", "Boissons"]];
+export const CATS = [["recent", "Récents"], ["mes", "Mes plats"], ["prot", "Protéines"], ["lait", "Laitiers"], ["leg", "Légumineuses"], ["fec", "Féculents"], ["veg", "Légumes"], ["fruit", "Fruits"], ["graine", "Graines et noix"], ["plat", "Plats"], ["pdj", "Petit-déj"], ["snack", "En-cas"], ["gras", "Gras"], ["epi", "Épicerie"], ["boisson", "Boissons"]];
 export const MEALS = [["pdj", "Petit-déjeuner"], ["dej", "Déjeuner"], ["gouter", "Goûter"], ["diner", "Dîner"]];
 
 // Protein ideas. I(id, name, portion, kcal, P, G, L, moments, tip, fv)

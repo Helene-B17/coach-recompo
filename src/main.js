@@ -183,6 +183,19 @@ function fixBeanSprouts() {
     const a = entryAmount(e); if (a && !a.ml) e.fv = r1(a.g0 * BEAN_FV);
   }
 }
+// "Graines et noix" (version 1): base foods whose saved category was the old one, and your own seeds, nuts and sprouted seeds, move there once
+const SEED_OLD = { amandes: "fruit", germees: "veg", gcourge: "snack", gchia: "snack", glin: "snack", gtournesol: "snack", noix: "fruit", noisettes: "fruit", pistaches: "fruit", cajou: "fruit" };
+const SEED_RX = /\b(graines?|pignons?|p[eé]pites? de courge|s[eé]same|chia|chanvre)\b|^(amandes?|noix|noisettes?|pistaches?|cajou|cacahu[eè]tes?|macadamia)\b/i;
+const NOT_SEED_RX = /poudre|beurre|pur[eé]e|huile|lait|boisson|p[aâ]te|farine|coco|tahin|pain|barre|biscuit|granola|muesli|chocolat|cr[eè]me|yaourt|g[aâ]teau|cookie/i;
+function migrateSeeds() {
+  if (S.settings.seedCat) return; S.settings.seedCat = 1;
+  for (const [id, b] of Object.entries(S.base || {})) {
+    if (!b) continue;
+    if (SEED_OLD[id]) { if (b.cat === SEED_OLD[id]) b.cat = "graine"; continue; }
+    const n = b.name || "";
+    if (b.custom && b.cat !== "plat" && !BEAN_SPROUTS.test(n) && (SPROUTS.test(n) || (SEED_RX.test(n) && !NOT_SEED_RX.test(n)))) b.cat = "graine";
+  }
+}
 function migrateNuts() {
   if (S.settings.nutFv) return; S.settings.nutFv = 1;
   for (const d of Object.values(S.days)) for (const e of d.entries || []) {
@@ -2665,7 +2678,7 @@ function rayonOf(name, cat) {
   if (/\b(saumon|cabillaud|truite|colin|merlu|crevettes?|poissons?)\b/.test(n) && t !== "conserve" && t !== "congel") return "poisson";
   if (cat === "boisson" || /\b(jus|soda|eau gazeuse|eau minerale)\b/.test(n)) return "boisson";
   return { fl: "fl", frigo: "frais", congel: "surgel", placard: "epicerie", conserve: "epicerie", epices: "epices", sucre: "sucre" }[t]
-    || { veg: "fl", fruit: "fl", lait: "frais", prot: "frais", leg: "epicerie", fec: "epicerie", gras: "epicerie", epi: "epicerie", pdj: "sucre", snack: "sucre" }[cat] || "autre";
+    || { veg: "fl", fruit: "fl", lait: "frais", prot: "frais", leg: "epicerie", fec: "epicerie", gras: "epicerie", graine: "epicerie", epi: "epicerie", pdj: "sucre", snack: "sucre" }[cat] || "autre";
 }
 function openShop() {
   openModal(sheet("Liste de courses", `<div id="shopBody"></div>`).replace('class="sheet"', 'class="sheet tall"'));
@@ -2720,10 +2733,10 @@ const PN_GUESS = [
   ["conserve", /conserve|bocal|boite|\b(pois chiches|haricots (rouges|blancs)|flageolets|thon|maquereaux?|sardines?|tomates? (concassees?|pelees?)|coulis|mais doux|lentilles cuites)\b/],
   ["sucre", /\b(sucre|miel|confiture|chocolat|cacao|cereales|biscuits?|cafe|the|tisane|sirop|muesli|granola|beurre de cacahuete|puree d'amande)\b/],
   ["epices", /\b(sel|poivre|epices?|curry|cumin|paprika|curcuma|herbes|origan|thym|romarin|cannelle|moutarde|sauce|vinaigre|huile|bouillon|levure|piment|muscade|tahini?|ketchup|mayonnaise|pesto|ras el hanout|garam masala|zaatar|gomasio)\b/],
-  ["frigo", /\b(oeufs?|lait|yaourts?|skyr|fromages?|beurre|creme|tofu|tempeh|saumon|houmous|compote|feta|mozzarella|ricotta|cottage|kefir|parmesan|emmental|comte|chevre|faisselle|petits? suisses?|seitan|fromage blanc)\b/],
+  ["frigo", /\b(oeufs?|lait|yaourts?|skyr|fromages?|beurre|creme|tofu|tempeh|saumon|houmous|compote|feta|mozzarella|ricotta|cottage|kefir|parmesan|emmental|comte|chevre|faisselle|petits? suisses?|seitan|fromage blanc|graines germees|germ.?line|alfalfa|luzerne)\b/],
   ["placard", /\b(pates|riz|quinoa|semoule|boulgour|flocons|avoine|farine|lentilles|pois casses|haricots secs|pain|couscous|polenta|sarrasin|nouilles|pst|proteines de soja|graines|noix|amandes?|noisettes|cajou|chia|lin|sesame|tournesol)\b/],
 ];
-const CAT2PN = { veg: "fl", fruit: "fl", lait: "frigo", prot: "frigo", leg: "placard", fec: "placard", epi: "epices", gras: "placard", pdj: "sucre", snack: "sucre", boisson: "autre", plat: "frigo" };
+const CAT2PN = { veg: "fl", fruit: "fl", lait: "frigo", prot: "frigo", leg: "placard", fec: "placard", epi: "epices", gras: "placard", graine: "placard", pdj: "sucre", snack: "sucre", boisson: "autre", plat: "frigo" };
 function pnGuess(name) {
   const n = low(name);
   for (const [t, re] of PN_GUESS) if (re.test(n)) return t;
@@ -2990,7 +3003,7 @@ function toast(msg, act) {
 const sheet = (title, body, extraHead = "", foot = "") => `<div class="sheet${foot ? " has-f" : ""}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sheet-h"><div class="x"><h2>${esc(title)}</h2><button class="close" data-act="close" aria-label="Fermer">✕</button></div>${extraHead}</div><div class="sheet-b">${body}</div>${foot ? `<div class="sheet-f">${foot}</div>` : ""}</div>`;
 
 /* ---------- food icons: a dish (several foods together) looks different from a single food ---------- */
-const CAT_ICON = { prot: "💪", lait: "🥛", leg: "🫘", fec: "🍞", veg: "🥦", fruit: "🍎", plat: "🥘", pdj: "🥣", snack: "🍪", gras: "🫒", epi: "🛒", boisson: "🥤" };
+const CAT_ICON = { prot: "💪", lait: "🥛", leg: "🫘", fec: "🍞", veg: "🥦", fruit: "🍎", graine: "🥜", plat: "🥘", pdj: "🥣", snack: "🍪", gras: "🫒", epi: "🛒", boisson: "🥤" };
 // lookups by name, built once per list
 function kindMaps() {
   const dish = new Map(), cat = new Map();
@@ -3914,7 +3927,7 @@ function openIngNew() {
   html = html.replace('data-act="close"', 'data-act="dd-add-ing"').replace('aria-label="Fermer">✕', 'aria-label="Retour aux ingrédients">' + BACK_SVG);
   openModal(html);
   $("#inCat").value = "veg"; $("#inFv").checked = true;
-  $("#inCat").onchange = () => { $("#inFv").checked = ["veg", "fruit"].includes($("#inCat").value); };
+  $("#inCat").onchange = () => { $("#inFv").checked = ["veg", "fruit", "graine"].includes($("#inCat").value); };
   $(nm ? "#inK" : "#inName").focus();
   $("#inAdd").onclick = () => {
     const name = $("#inName").value.trim(); if (!name) return $("#inName").focus();
@@ -4721,7 +4734,7 @@ fillSettings();
 S.celeQuiet = true; renderAll(); celebrate();
 // celebrations stay muted only during start-up: even if the photo store never answers, they come back after 3 s
 const celeOn = setTimeout(() => { S.celeQuiet = false; }, 3000);
-Promise.race([loadPhotos(), new Promise(r => setTimeout(r, 3000))]).then(() => { if (!S.loadFailed) { migrateNuts(); migrateSprouts(); } renderAll(); celebrate(); clearTimeout(celeOn); S.celeQuiet = false; if (!S.loadFailed) save(); });
+Promise.race([loadPhotos(), new Promise(r => setTimeout(r, 3000))]).then(() => { if (!S.loadFailed) { migrateNuts(); migrateSprouts(); migrateSeeds(); } renderAll(); celebrate(); clearTimeout(celeOn); S.celeQuiet = false; if (!S.loadFailed) save(); });
 sharedRecipe();
 restoreDishDraft();
 sharedDish();
