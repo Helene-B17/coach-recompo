@@ -576,7 +576,7 @@ function closeHelp() { $("#helpPop")?.remove(); helpBtn = null; }
 function showHelp(btn) {
   if (helpBtn === btn) return closeHelp();
   closeHelp();
-  const h = HELP[btn.dataset.h]; if (!h) return;
+  const h = btn.dataset.ht ? `<div class="ht-list">${btn.dataset.ht.split("|").map(x => `<div>${esc(x)}</div>`).join("")}</div>` : HELP[btn.dataset.h]; if (!h) return;
   const pop = document.createElement("div");
   pop.id = "helpPop"; pop.className = "helppop"; pop.setAttribute("role", "dialog");
   pop.innerHTML = typeof h === "function" ? h() : h;
@@ -775,10 +775,12 @@ function syncTodayDish(o, f) {
 function entryIngs(e) {
   const f = dishOfEntry(e); if (!f) return "";
   const k = num(e.qty, 1) / Math.max(1, num(f.serv, 1));
+  const ho = it => ({ g: it.unit === "g" ? num(it.amount) * k : 0, src: it.src }), its = f.ings.map(it => htagTot(it.name, ho(it)).tot), ctx = { tot: {}, max: {} };
+  for (const t of its) for (const [mk] of MICRO) { ctx.tot[mk] = (ctx.tot[mk] || 0) + (t[mk] || 0); ctx.max[mk] = Math.max(ctx.max[mk] || 0, t[mk] || 0); }
   return `<div class="ms-ings">${f.ings.map((it, i) => {
     const sc = { ...it, amount: num(it.amount) * k }, v = ingVals(sc), key = e.id + ":" + i, open = MS.ing === key, del = MS.ingDel === key && f.ings.length > 1;
     const row = `<button class="ms-ing" data-act="ms-ing" data-k="${key}" aria-expanded="${open}">
-      <span class="ms-ing-n">${esc(it.name)}${ingDots(f.ings, i)}</span><span class="muted small num ms-ing-a">${htags(it.name, { g: sc.unit === "g" ? sc.amount : 0, src: it.src })}${esc(ingLabel(sc))}</span>
+      <span class="ms-ing-n">${esc(it.name)}${ingDots(f.ings, i)}</span><span class="muted small num ms-ing-a">${htags(it.name, { ...ho(it), ctx })}${esc(ingLabel(sc))}</span>
       ${open ? `<span class="ms-ing-d"><b class="num">${r0(v.kcal)} kcal</b>${macLine(v.p, v.g, v.l)}</span>` : ""}</button>`
       + (open ? (q => `<div class="ms-ing-q"><span class="qty"><button data-act="ms-ing-q" data-k="${key}" data-d="-1" aria-label="Moins">−</button><input type="number" inputmode="decimal" min="0" step="any" class="num" data-k="${key}" value="${q.v}" aria-label="Quantité de ${esc(it.name)} dans ce repas"><button data-act="ms-ing-q" data-k="${key}" data-d="1" aria-label="Plus">+</button></span><span class="muted small">${q.u}</span></div>`)(ingEatQ(sc)) : "");
     return del ? `<div class="ms-ingr">${row}<button class="icobtn danger sm" data-act="ms-ing-del" data-k="${key}" aria-label="Retirer ${esc(it.name)} de ce repas" title="Retirer de ce repas">${TRASH_SVG}</button></div>` : row;
@@ -1410,6 +1412,13 @@ function microDays(sts) {
 // foods to fill a low nutrient: the ones you eat (last 60 days, at the amount you really ate) and the app's
 // common foods (at their usual portion), ranked together; only meat-free or tuna / salmon / mackerel.
 const NOT_MY_DIET = /poulet|dinde|boeuf|bœuf|porc|jambon|lardon|bacon|saucisse|veau|agneau|canard|steak|merguez|chorizo|salami|cabillaud|colin|merlu|lieu|sardine|crevette|gambas|moule|poisson blanc|oeufs? (durs?|poch|coque|mollet)|œufs? (durs?|poch|coque|mollet)/i;
+// food family of a name: "Filets maquereaux moutarde" and "Maquereau en conserve" are both "maquereau"
+const FAM_SKIP = new Set("filet pave tranche morceau dos longe conserve boite bocal de du des la le les en au aux a l d".split(" "));
+function famKey(name) {
+  const ws = lc(name).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s*\(.*?\)/g, "").replace(/\s*·.*$/, "").split(/[^a-z0-9]+/).filter(Boolean)
+    .map(w => w.length > 3 ? w.replace(/(eaux|aux)$/, m => m === "eaux" ? "eau" : "al").replace(/[sx]$/, "") : w);
+  return ws.find(w => !FAM_SKIP.has(w)) || ws[0] || "";
+}
 function fixFoods(k, ref) {
   const today = TODAY(), from = addDays(today, -60), mine = new Map();
   const put = (name, g) => { if (!name || !(g > 0)) return; const key = lc(name).replace(/\s*\(.*?\)/g, "").trim(), v = microVal(name, k) * g / 100, o = mine.get(key); if (!o || v > o.v) mine.set(key, { name, v, g }); };
@@ -1424,7 +1433,7 @@ function fixFoods(k, ref) {
     .filter(x => x.v >= min && !seen.has(lc(x.name).replace(/\s*\(.*?\)/g, "").trim())).sort((a, b) => b.v - a.v);
   const out = [], w1 = new Set();
   // shown name: no "(…)" nor " · brand"
-  for (const x of [...pick, ...app].sort((a, b) => b.v - a.v)) { const n = x.name.replace(/\s*\(.*?\)/g, "").replace(/\s*·.*$/, "").trim(), w = lc(n).split(/[\s,'’-]+/)[0];
+  for (const x of [...pick, ...app].sort((a, b) => b.v - a.v)) { const n = x.name.replace(/\s*\(.*?\)/g, "").replace(/\s*·.*$/, "").trim(), w = famKey(n);
     if (!n || w1.has(w)) continue; w1.add(w); out.push({ n: n[0].toLowerCase() + n.slice(1), raw: x.name, g: x.g }); if (out.length === 3) break; }
   return out;
 }
@@ -1470,11 +1479,11 @@ function renderMicro() {
   // one line per food, with every low nutrient it helps (a food suggested for one may fill another too)
   // the 4 lowest only; each one gets at least its best food, then the foods that help the most of them
   const lows4 = lows.slice(0, 4), tips = new Map();
-  for (const r of lows4) for (const f of r.fix) { const key = lc(f.n); if (!tips.has(key)) tips.set(key, { ...f, ks: [] }); }
+  for (const r of lows4) for (const f of r.fix) { const key = famKey(f.n); if (!tips.has(key)) tips.set(key, { ...f, ks: [] }); }
   for (const t of tips.values()) for (const r of lows4) { const ref = refOf(r.k);
-    if (r.fix.some(f => lc(f.n) === lc(t.n)) || (r.k === "div" ? newPlant(t.raw) : microVal(t.raw, r.k) * num(t.g) / 100 >= ref * .15)) t.ks.push(r.k); }
+    if (r.fix.some(f => famKey(f.n) === famKey(t.n)) || (r.k === "div" ? newPlant(t.raw) : microVal(t.raw, r.k) * num(t.g) / 100 >= ref * .15)) t.ks.push(r.k); }
   const tipList = [];
-  for (const r of lows4) if (!tipList.some(t => t.ks.includes(r.k))) { const t = tips.get(lc(r.fix[0].n)); if (t) tipList.push(t); }
+  for (const r of lows4) if (!tipList.some(t => t.ks.includes(r.k))) { const t = tips.get(famKey(r.fix[0].n)); if (t) tipList.push(t); }
   for (const t of [...tips.values()].sort((a, b) => b.ks.length - a.ks.length)) { if (tipList.length >= 4) break; if (!tipList.includes(t)) tipList.push(t); }
   const short = l => l.replace(/^Vitamine /, "vit. ").replace(/^[A-ZÉ]/, c => c.toLowerCase());
   const lowOf = k => lows.find(r => r.k === k);
@@ -3240,6 +3249,7 @@ function offSearch(q) {
 // 15 % of the day's need, 🧂 when it brings a quarter of the salt maximum, plus sprouted and fermented.
 // A dish adds up its ingredients for the part eaten. 4 marks at most (the strongest), then "+N".
 const HT_MIN = .15, HT_SALT = .25, HT_MAX = 4;
+const HT_SHARE = .25; // an ingredient shows a dish icon when it brings ≥ 25 % of it
 const htagCache = new Map();
 function htagsOfName(name) {
   const n = String(name || ""); if (htagCache.has(n)) return htagCache.get(n);
@@ -3253,7 +3263,8 @@ const miById = () => miC || (queueMicrotask(() => { miC = null; }), miC = new Ma
 function entryHt(e) { const dsh = dishOfEntry(e), a = entryAmount(e);
   return dsh ? { dish: dsh, k: num(e.qty, 1) / Math.max(1, num(dsh.serv, 1)) } : { g: a ? a.g0 * num(e.qty, 1) : 0, mi: e.mi }; }
 // o: { g: grams eaten, mi: scanned values, src: base food id } or { dish, k: share of the dish eaten }
-function htags(name, o = {}) {
+// o.ctx: { tot, max } of the whole dish, for one of its ingredients: it shows the dish's icons it brings a good share of
+function htagTot(name, o = {}) {
   const tot = {}, fl = { germ: false, ferm: false };
   const add = (n, g, mi) => {
     const h = htagsOfName(n); fl.germ ||= h.germ; fl.ferm ||= h.ferm;
@@ -3265,15 +3276,20 @@ function htags(name, o = {}) {
     else add(n, num(o.g), o.mi || (o.src && miById().get(o.src))); };
   // o.parts: [[name, o], …] summed together (a whole meal)
   if (o.parts) for (const [n, po] of o.parts) one(n, po); else one(name, o);
-  const on = [];
-  for (const [k, label, , ref, icon, max] of MICRO) { const p = (tot[k] || 0) / ref;
-    if (max === "max") { if (p >= HT_SALT) on.push({ icon, label: "Très salé", s: 9 }); } else if (p >= HT_MIN) on.push({ icon, label, s: p }); }
+  return { tot, fl };
+}
+function htags(name, o = {}) {
+  const { tot, fl } = htagTot(name, o), c = o.ctx, on = [];
+  for (const [k, label, , ref, icon, max] of MICRO) { const v = tot[k] || 0, p = v / ref, lim = max === "max" ? HT_SALT : HT_MIN;
+    const ok = c ? (c.tot[k] || 0) / ref >= lim && v > 0 && (p >= lim || v >= c.tot[k] * HT_SHARE || v >= c.max[k]) : p >= lim;
+    if (ok) on.push(max === "max" ? { icon, label: "Très salé", s: 9 } : { icon, label, s: p }); }
   if (fl.ferm) on.push({ icon: "🫙", label: "Fermenté", s: .5 });
   if (fl.germ) on.push({ icon: "🌱", label: "Graines germées", s: .5 });
   if (!on.length) return "";
   on.sort((a, b) => b.s - a.s);
   const more = Math.max(0, on.length - HT_MAX), shown = on.slice(0, HT_MAX);
-  return `<span class="htags" role="img" aria-label="${esc(on.map(x => x.label).join(", "))}">${shown.map(x => x.icon).join("")}${more ? `<span class="htags-n">+${more}</span>` : ""}</span>`;
+  const lab = esc(on.map(x => x.label).join(", "));
+  return `<span class="htags" ${o.noTap ? `role="img"` : `role="button" tabindex="0" data-act="help" data-ht="${esc(on.map(x => x.icon + " " + x.label).join("|"))}"`} aria-label="${lab}">${shown.map(x => x.icon).join("")}${more ? `<span class="htags-n">+${more}</span>` : ""}</span>`;
 }
 function foodRow(f, K, add = true) {
   const k = kindOf(f, K), g0 = num(f.grams) || entryAmount(f)?.g0 || 0, ml = isMl(f.name, f.ml, f.unitSet) || /\d\s*ml\b/.test(f.portion || "");
@@ -3281,7 +3297,7 @@ function foodRow(f, K, add = true) {
   const amt = one ? `1 ${xu.n}` : q !== 1 ? (g0 ? fmtSize(g0 * q, ml) : xTxt(q, f)) : f.portion;
   const sub = (k.dish?.ings?.length ? `${k.dish.ings.length} ingrédients · ` : "") + amt;
   return `<div class="frow${k.dish ? " is-dish" : ""}${add ? "" : " no-add"}">
-    <button class="frow-m" data-act="pick" data-id="${esc(f.id)}">${foodAva(k)}<span class="frow-t"><span class="nm">${isFavF(f.name) ? `<span class="fav-s" aria-label="Favori">⭐</span> ` : ""}${esc(f.name)}${k.dish ? PLAT_TAG : ""}</span><span class="mac"><span class="mac-t">${esc(sub)}</span>${htags(f.name, k.dish ? { dish: k.dish, k: q / Math.max(1, num(k.dish.serv, 1)) } : { g: g0 ? g0 * q : 0, mi: f.mi, src: f.id })}</span></span><span class="k num">${r0(f.kcal * q)}<small> kcal</small></span></button>
+    <button class="frow-m" data-act="pick" data-id="${esc(f.id)}">${foodAva(k)}<span class="frow-t"><span class="nm">${isFavF(f.name) ? `<span class="fav-s" aria-label="Favori">⭐</span> ` : ""}${esc(f.name)}${k.dish ? PLAT_TAG : ""}</span><span class="mac"><span class="mac-t">${esc(sub)}</span>${htags(f.name, k.dish ? { noTap: 1, dish: k.dish, k: q / Math.max(1, num(k.dish.serv, 1)) } : { noTap: 1, g: g0 ? g0 * q : 0, mi: f.mi, src: f.id })}</span></span><span class="k num">${r0(f.kcal * q)}<small> kcal</small></span></button>
     ${add ? `<button class="frow-add" data-act="quick-add" data-id="${esc(f.id)}" aria-label="Ajouter ${esc(f.name)}">${PLUS_SVG}</button>` : `<span class="frow-ed" aria-hidden="true">›</span>`}</div>`;
 }
 function addCats(q) {
