@@ -1572,6 +1572,7 @@ button.vit-r[aria-expanded="true"] .vit-n b { color: var(--accent) }
 .w-badge { color: var(--accent); font-weight: 600 }
 /* health marks (polyphenols, sprouted, fermented): tiny, never wrap the row */
 .htags { display: inline-block; flex: 0 0 auto; font-size: .72rem; letter-spacing: -1px; margin-left: 6px; white-space: nowrap; vertical-align: 1px }
+.htags-n { font-size: .62rem; letter-spacing: normal; margin-left: 2px; color: var(--muted, #888); font-weight: 600; vertical-align: 1px; }
 .frow .mac { display: flex; align-items: center; min-width: 0 }
 .frow .mac-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .ms-sub { display: flex; align-items: center; gap: 2px; min-width: 0 }

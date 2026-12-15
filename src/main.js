@@ -23,7 +23,7 @@ function restoreDishDraft() {
 const aiMessage = async e => { try { return (await AI()).aiMessage(e); } catch (x) { return "Pas de connexion internet. Réessaie quand tu es en ligne."; } };
 import { canScanLive, startScanner, lookupBarcode, searchProducts, SPROUTS, BEAN_SPROUTS } from "./barcode.js";
 import { libraSupported, weighLibra, openLibra, LIBRA_STEPS, NAB } from "./libra.js";
-import { MICRO, microRef, microVal, plantsOf, isFermented, polyOf } from "./micro.js";
+import { MICRO, microRef, microVal, plantsOf, isFermented } from "./micro.js";
 import { hasToken, loadGis, gisReady, connect as watchConnect, revoke as watchRevoke, exercises as watchExercises, dayTotals as watchTotals, stepWindows as watchSteps } from "./watch.js";
 
 /* ---------- helpers ---------- */
@@ -777,7 +777,7 @@ function entryIngs(e) {
   return `<div class="ms-ings">${f.ings.map((it, i) => {
     const sc = { ...it, amount: num(it.amount) * k }, v = ingVals(sc), key = e.id + ":" + i, open = MS.ing === key, del = MS.ingDel === key && f.ings.length > 1;
     const row = `<button class="ms-ing" data-act="ms-ing" data-k="${key}" aria-expanded="${open}">
-      <span class="ms-ing-n">${esc(it.name)}${ingDots(f.ings, i)}</span><span class="muted small num ms-ing-a">${htags(it.name)}${esc(ingLabel(sc))}</span>
+      <span class="ms-ing-n">${esc(it.name)}${ingDots(f.ings, i)}</span><span class="muted small num ms-ing-a">${htags(it.name, { g: sc.unit === "g" ? sc.amount : 0, src: it.src })}${esc(ingLabel(sc))}</span>
       ${open ? `<span class="ms-ing-d"><b class="num">${r0(v.kcal)} kcal</b>${macLine(v.p, v.g, v.l)}</span>` : ""}</button>`
       + (open ? (q => `<div class="ms-ing-q"><span class="qty"><button data-act="ms-ing-q" data-k="${key}" data-d="-1" aria-label="Moins">−</button><input type="number" inputmode="decimal" min="0" step="any" class="num" data-k="${key}" value="${q.v}" aria-label="Quantité de ${esc(it.name)} dans ce repas"><button data-act="ms-ing-q" data-k="${key}" data-d="1" aria-label="Plus">+</button></span><span class="muted small">${q.u}</span></div>`)(ingEatQ(sc)) : "");
     return del ? `<div class="ms-ingr">${row}<button class="icobtn danger sm" data-act="ms-ing-del" data-k="${key}" aria-label="Retirer ${esc(it.name)} de ce repas" title="Retirer de ce repas">${TRASH_SVG}</button></div>` : row;
@@ -813,7 +813,7 @@ function renderMealSheet() {
       const dAmt = dsh ? `${e.qty === 1 && serv > 1 ? `1 part (1/${serv})` : `${fr(r1(e.qty))} part${e.qty > 1 ? "s" : ""}`}${(g => g ? " · " + fmtSize(g * e.qty, a?.ml) : "")(a?.g0 || dishPartWeight({ name: e.name })?.g0)}` : "";
       return `<div class="ms-e2${dsh ? " is-dish" : ""}${on ? " sel" : ""}">
         <div class="ms-row" role="button" tabindex="0" data-act="ms-tap" data-id="${e.id}" aria-label="${esc(e.name)}${sel ? (on ? ", sélectionné" : "") : dsh ? " : voir les ingrédients" : " : changer la quantité"}">${sel ? `<span class="ms-ck" aria-hidden="true">${on ? SVG('<path d="m6 12.5 4 4 8-9"/>') : ""}</span>` : foodAva(dsh ? { dish: dsh } : kindOf(e, K))}
-          <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}</b>${dsh && !sel ? `<span class="ms-sub"><button class="ms-qty num" data-act="ms-qty" data-id="${e.id}" aria-label="Changer la quantité : ${esc(dAmt)}">${esc(dAmt)}${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', "ico")}</button>${htags(e.name, dsh)}</span>` : `<span class="muted small num">${esc(dsh ? dAmt : amt)}${htags(e.name)}</span>`}</span></div>
+          <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}</b>${dsh && !sel ? `<span class="ms-sub"><button class="ms-qty num" data-act="ms-qty" data-id="${e.id}" aria-label="Changer la quantité : ${esc(dAmt)}">${esc(dAmt)}${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', "ico")}</button>${htags(e.name, { dish: dsh, k: e.qty / serv })}</span>` : `<span class="muted small num">${esc(dsh ? dAmt : amt)}${htags(e.name, dsh ? { dish: dsh, k: e.qty / serv } : { g: a ? a.g0 * e.qty : 0, mi: e.mi })}</span>`}</span></div>
         <div class="ms-ft" data-act="${sel || !dsh ? "ms-tap" : "ms-open"}" data-id="${e.id}"><b class="num ms-kc">${r0(e.kcal * e.qty)}<small>kcal</small></b>${macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty, true)}${dsh && !sel ? `<button class="ms-ingt" data-act="ms-open" data-id="${e.id}" aria-expanded="${MS.open === e.id}">${dsh.ings.length} ingrédients <span aria-hidden="true">${MS.open === e.id ? "▴" : "▾"}</span></button>` : ""}</div>
         ${MS.open === e.id && !sel ? entryIngs(e) + `<div class="ms-delr"><button class="icobtn danger ms-del" data-act="ms-del" data-id="${e.id}" aria-label="Retirer ${esc(e.name)} du repas" title="Retirer du repas">${TRASH_SVG}</button></div>` : ""}
       </div>`; }).join("") : `<p class="muted small">Rien pour l'instant.</p>`}</div>
@@ -1427,6 +1427,20 @@ function fixFoods(k, ref) {
     if (!n || w1.has(w)) continue; w1.add(w); out.push({ n: n[0].toLowerCase() + n.slice(1), raw: x.name, g: x.g }); if (out.length === 3) break; }
   return out;
 }
+// app foods that bring a plant not eaten this week, rarely eaten ones included; one plant per food first,
+// then in season, then those that also fill another low nutrient; the order turns with the day
+function divFoods(newPlant, lows, today) {
+  const mo = dateOf(today).getMonth() + 1, seed = [...today].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7);
+  const inSeason = n => SEASON.some(x => x.m.includes(mo) && lc(n).includes(lc(x.n).replace(/s$/, "")));
+  const sc = baseFoods().filter(f => num(f.grams) > 0 && !NOT_MY_DIET.test(f.name) && newPlant(f.name)).map((f, i) => {
+    const helps = lows.filter(r => microVal(f.name, r.k) * num(f.grams) / 100 >= MICRO.find(x => x[0] === r.k)[3] * .15).length;
+    return { f, s: (plantsOf(f.name).length === 1 ? 4 : 0) + (inSeason(f.name) ? 2 : 0) + helps * 1.5 + ((seed + i * 2654435761) >>> 0) % 100 / 50 };
+  }).sort((a, b) => b.s - a.s);
+  const out = [], w1 = new Set();
+  for (const { f } of sc) { const n = f.name.replace(/\s*\(.*?\)/g, "").replace(/\s*·.*$/, "").trim(), w = lc(n).split(/[\s,'’-]+/)[0];
+    if (!n || w1.has(w)) continue; w1.add(w); out.push({ n: n[0].toLowerCase() + n.slice(1), raw: f.name, g: num(f.grams) }); if (out.length === 3) break; }
+  return out;
+}
 const VIT = { k: null, last: null, all: false };
 // always the 7 finished days before today, whatever period the history shows
 const DIV_GOAL = 30;
@@ -1448,12 +1462,16 @@ function renderMicro() {
   // the nutrients well below their reference (not salt), lowest first, with foods to fill them
   const lows = rows.filter(r => MICRO.some(x => x[0] === r.k && x[5] !== "max") && r.pct < 70).sort((a, b) => a.pct - b.pct)
     .map(r => ({ ...r, fix: fixFoods(r.k, MICRO.find(x => x[0] === r.k)[3]) })).filter(r => r.fix.length);
+  // plant diversity: new plants for the week, even ones rarely eaten (in season and helping another low nutrient first)
+  const eaten = new Set(m.plants.map(p => p[0])), newPlant = name => plantsOf(name).some(p => p.q === 1 && !eaten.has(p.key));
+  if (dv < 70) { const fix = divFoods(newPlant, lows, today); if (fix.length) { lows.push({ ...rows.find(r => r.k === "div"), fix }); lows.sort((a, b) => a.pct - b.pct); } }
+  const refOf = k => MICRO.find(x => x[0] === k)?.[3];
   // one line per food, with every low nutrient it helps (a food suggested for one may fill another too)
   // the 4 lowest only; each one gets at least its best food, then the foods that help the most of them
   const lows4 = lows.slice(0, 4), tips = new Map();
   for (const r of lows4) for (const f of r.fix) { const key = lc(f.n); if (!tips.has(key)) tips.set(key, { ...f, ks: [] }); }
-  for (const t of tips.values()) for (const r of lows4) { const ref = MICRO.find(x => x[0] === r.k)[3];
-    if (r.fix.some(f => lc(f.n) === lc(t.n)) || microVal(t.raw, r.k) * num(t.g) / 100 >= ref * .15) t.ks.push(r.k); }
+  for (const t of tips.values()) for (const r of lows4) { const ref = refOf(r.k);
+    if (r.fix.some(f => lc(f.n) === lc(t.n)) || (r.k === "div" ? newPlant(t.raw) : microVal(t.raw, r.k) * num(t.g) / 100 >= ref * .15)) t.ks.push(r.k); }
   const tipList = [];
   for (const r of lows4) if (!tipList.some(t => t.ks.includes(r.k))) { const t = tips.get(lc(r.fix[0].n)); if (t) tipList.push(t); }
   for (const t of [...tips.values()].sort((a, b) => b.ks.length - a.ks.length)) { if (tipList.length >= 4) break; if (!tipList.includes(t)) tipList.push(t); }
@@ -1462,7 +1480,7 @@ function renderMicro() {
   const fixOf = k => lowOf(k)?.fix;
   const fixLine = k => fixOf(k) ? `<p class="vit-fix">💡 <b>Pour en avoir plus</b> : ${fixOf(k).map(f => esc(f.n)).join(", ")}</p>` : "";
   const detail = k => {
-    if (k === "div") return m.plants.length ? `<p class="vit-pl">${m.plants.map(([n, q]) => `<span class="vit-chip${q < 1 ? " q" : ""}">${esc(n)}</span>`).join("")}</p>` : `<p class="muted small">Aucune plante reconnue</p>`;
+    if (k === "div") return (m.plants.length ? `<p class="vit-pl">${m.plants.map(([n, q]) => `<span class="vit-chip${q < 1 ? " q" : ""}">${esc(n)}</span>`).join("")}</p>` : `<p class="muted small">Aucune plante reconnue</p>`) + fixLine(k);
     if (k === "ferm") return `<ol class="vit-src">${m.ferm.length ? m.ferm.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${t.days} jour${t.days > 1 ? "s" : ""}</span></div></li>`).join("") : `<li class="muted small">Aucun aliment fermenté noté</li>`}</ol>`;
     const u = MICRO.find(x => x[0] === k)[2], all = m.top(k), top = VIT.all ? all : all.slice(0, 15);
     return `<ol class="vit-src">${top.length ? top.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${fmt(t.v, u)}/j · ${Math.round(t.pct * 100)} %</span></div></li>`).join("") : `<li class="muted small">Aucune source reconnue</li>`}${all.length > top.length ? `<li class="vit-more"><button data-act="vit-all">Voir les ${all.length - top.length} autres</button></li>` : ""}</ol>` + fixLine(k);
@@ -3217,23 +3235,38 @@ function offSearch(q) {
   }, 550);
 }
 // one row: icon, name, usual portion, kcal; tapping the row opens the quantity, the round + adds right away
-// small health marks next to a food: rich in polyphenols, sprouted, fermented (a dish: from its ingredients)
-const HTAG = [["poly", "🫒", "Riche en polyphénols"], ["germ", "🌱", "Graines germées"], ["ferm", "🫙", "Fermenté"]];
-const POLY_RICH = 200; // mg per 100 g
+// small marks next to a food, the same icons as the vitamins panel: each nutrient the portion brings for at least
+// 15 % of the day's need, 🧂 when it brings a quarter of the salt maximum, plus sprouted and fermented.
+// A dish adds up its ingredients for the part eaten. 4 marks at most (the strongest), then "+N".
+const HT_MIN = .15, HT_SALT = .25, HT_MAX = 4;
 const htagCache = new Map();
 function htagsOfName(name) {
   const n = String(name || ""); if (htagCache.has(n)) return htagCache.get(n);
-  const t = new Set();
-  if (polyOf(n) >= POLY_RICH) t.add("poly");
-  if (SPROUTS.test(n) || BEAN_SPROUTS.test(n)) t.add("germ");
-  if (isFermented(n)) t.add("ferm");
+  const t = { germ: SPROUTS.test(n) || BEAN_SPROUTS.test(n), ferm: isFermented(n) };
   htagCache.set(n, t); return t;
 }
-function htags(name, dish) {
-  const t = new Set(htagsOfName(name));
-  for (const it of dish?.ings || []) for (const k of htagsOfName(it.name)) t.add(k);
-  const on = HTAG.filter(([k]) => t.has(k));
-  return on.length ? `<span class="htags" role="img" aria-label="${on.map(x => x[2]).join(", ")}">${on.map(x => x[1]).join("")}</span>` : "";
+// Open Food Facts values of the base foods, by id; rebuilt once per render
+let miC = null;
+const miById = () => miC || (queueMicrotask(() => { miC = null; }), miC = new Map(baseFoods(true).filter(f => f.mi).map(f => [f.id, f.mi])));
+// o: { g: grams eaten, mi: scanned values, src: base food id } or { dish, k: share of the dish eaten }
+function htags(name, o = {}) {
+  const tot = {}, fl = { ...htagsOfName(name) };
+  const add = (n, g, mi) => {
+    const h = htagsOfName(n); fl.germ ||= h.germ; fl.ferm ||= h.ferm;
+    if (!(g > 0)) return; const r = microRef(n), v = mi ? { ...(r || {}), ...mi } : r; if (!v) return;
+    for (const [k] of MICRO) tot[k] = (tot[k] || 0) + num(v[k]) * g / 100;
+  };
+  if (o.dish?.ings?.length) for (const it of o.dish.ings) add(it.name, it.unit === "g" ? num(it.amount) * num(o.k, 1) : 0, it.src && miById().get(it.src));
+  else add(name, num(o.g), o.mi || (o.src && miById().get(o.src)));
+  const on = [];
+  for (const [k, label, , ref, icon, max] of MICRO) { const p = (tot[k] || 0) / ref;
+    if (max === "max") { if (p >= HT_SALT) on.push({ icon, label: "Très salé", s: 9 }); } else if (p >= HT_MIN) on.push({ icon, label, s: p }); }
+  if (fl.ferm) on.push({ icon: "🫙", label: "Fermenté", s: .5 });
+  if (fl.germ) on.push({ icon: "🌱", label: "Graines germées", s: .5 });
+  if (!on.length) return "";
+  on.sort((a, b) => b.s - a.s);
+  const more = Math.max(0, on.length - HT_MAX), shown = on.slice(0, HT_MAX);
+  return `<span class="htags" role="img" aria-label="${esc(on.map(x => x.label).join(", "))}">${shown.map(x => x.icon).join("")}${more ? `<span class="htags-n">+${more}</span>` : ""}</span>`;
 }
 function foodRow(f, K, add = true) {
   const k = kindOf(f, K), g0 = num(f.grams) || entryAmount(f)?.g0 || 0, ml = isMl(f.name, f.ml, f.unitSet) || /\d\s*ml\b/.test(f.portion || "");
@@ -3241,7 +3274,7 @@ function foodRow(f, K, add = true) {
   const amt = one ? `1 ${xu.n}` : q !== 1 ? (g0 ? fmtSize(g0 * q, ml) : xTxt(q, f)) : f.portion;
   const sub = (k.dish?.ings?.length ? `${k.dish.ings.length} ingrédients · ` : "") + amt;
   return `<div class="frow${k.dish ? " is-dish" : ""}${add ? "" : " no-add"}">
-    <button class="frow-m" data-act="pick" data-id="${esc(f.id)}">${foodAva(k)}<span class="frow-t"><span class="nm">${isFavF(f.name) ? `<span class="fav-s" aria-label="Favori">⭐</span> ` : ""}${esc(f.name)}${k.dish ? PLAT_TAG : ""}</span><span class="mac"><span class="mac-t">${esc(sub)}</span>${htags(f.name, k.dish)}</span></span><span class="k num">${r0(f.kcal * q)}<small> kcal</small></span></button>
+    <button class="frow-m" data-act="pick" data-id="${esc(f.id)}">${foodAva(k)}<span class="frow-t"><span class="nm">${isFavF(f.name) ? `<span class="fav-s" aria-label="Favori">⭐</span> ` : ""}${esc(f.name)}${k.dish ? PLAT_TAG : ""}</span><span class="mac"><span class="mac-t">${esc(sub)}</span>${htags(f.name, k.dish ? { dish: k.dish, k: q / Math.max(1, num(k.dish.serv, 1)) } : { g: g0 ? g0 * q : 0, mi: f.mi, src: f.id })}</span></span><span class="k num">${r0(f.kcal * q)}<small> kcal</small></span></button>
     ${add ? `<button class="frow-add" data-act="quick-add" data-id="${esc(f.id)}" aria-label="Ajouter ${esc(f.name)}">${PLUS_SVG}</button>` : `<span class="frow-ed" aria-hidden="true">›</span>`}</div>`;
 }
 function addCats(q) {
