@@ -81,7 +81,7 @@ export async function lookupBarcode(code) {
 }
 
 // sprouted seeds (Germ'line, alfalfa…): eaten by the handful, in grams, whatever the database says
-export const SPROUTS = { test: n => /germ['’]?\s?line|germ(e|é|ée)s?(?![a-z])|graines? (à|a) germer|alfalfa|luzerne|pousses? de (radis|brocoli|poireau|moutarde|tournesol|alfalfa|luzerne)/i.test(n) && !/flocon|farine|poudre|huile|pain/i.test(n) };
+export const SPROUTS = { test: n => /germ['’]?\s?line|germ(e|é|ée)s?(?![a-z])|graines? (à|a) germer|alfalfa|luzerne|pousses? de (radis|brocoli|poireau|moutarde|tournesol|alfalfa|luzerne|soja|haricots? mungo|fenugrec|lentilles?|pois)/i.test(n) && !/flocon|farine|poudre|huile|pain|germes? de bl[eé]/i.test(n) };
 
 const asSprout = r => r && !r.sprout && SPROUTS.test(r.name || "") ? { ...r, portion: 20, sq: 0, serving: { n: "poignée", g: 20 }, prepared: false, liquid: false, sprout: true } : r;
 

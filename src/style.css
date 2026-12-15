@@ -1176,6 +1176,10 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .ing-m .ing-n { flex: 1 1 auto }
 .ing-m .ing-k { flex: 0 0 auto; font-weight: 700; font-size: .9rem }
 .ing-m:active { background: var(--sunk); border-radius: 12px }
+.dd-src { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 14px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); text-decoration: none; font-weight: 600 }
+.dd-src > span:first-of-type { flex: 1 1 auto; display: grid }
+.dd-src .muted { font-weight: 400 }
+.aai-ph .btn { flex: 1 1 0 }
 .dd-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; margin-top: 8px }
 .dd-share { display: inline-flex; align-items: center; gap: 2px }
 .dd-links .linkbtn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px }
@@ -1547,6 +1551,9 @@ button.vit-r[aria-expanded="true"] .vit-n b { color: var(--accent) }
 .vit-src { min-width: 0; grid-template-columns: minmax(0, 1fr); margin: -2px 0 4px 38px; padding: 8px 12px; list-style: decimal; display: grid; gap: 6px; background: color-mix(in srgb, var(--ink) 4%, transparent); border-radius: 12px; font-size: .9rem }
 .vit-src li { margin-left: 16px; min-width: 0 }
 .vit-sl { display: flex; align-items: baseline; gap: 8px }
+.vit-pl { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 4px 38px; padding: 10px 12px; background: color-mix(in srgb, var(--ink) 4%, transparent); border-radius: 12px }
+.vit-chip { padding: 3px 10px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: .85rem }
+.vit-chip.q { opacity: .75; font-size: .8rem }
 .vit-sl > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .vit-sl > span:last-child { white-space: nowrap }
 

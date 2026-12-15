@@ -75,3 +75,14 @@ export async function dayTotals(from, to) {
   const [c, s] = await Promise.all([call("/dataTypes/total-calories/dataPoints:rollUp", body), call("/dataTypes/steps/dataPoints:rollUp", body)]);
   return { kcal: Math.round(sum(c, p => p.totalCalories?.kcalSum)), steps: Math.round(sum(s, p => p.steps?.countSum)) };
 }
+// steps by 5-minute windows between two moments: [{ t (window start, ms), n }], windows with no data left out
+export async function stepWindows(from, to) {
+  const body = { range: { startTime: new Date(from).toISOString(), endTime: new Date(to).toISOString() }, windowSize: "300s", pageSize: 2000 };
+  const out = []; let page = "";
+  for (let i = 0; i < 5; i++) {
+    const j = await call("/dataTypes/steps/dataPoints:rollUp", page ? { ...body, pageToken: page } : body);
+    for (const p of j.rollupDataPoints || []) { const n = Number(p.steps?.countSum) || 0, t = Date.parse(p.startTime); if (n > 0 && t) out.push({ t, n }); }
+    page = j.nextPageToken; if (!page) break;
+  }
+  return out.sort((a, b) => a.t - b.t);
+}

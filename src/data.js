@@ -103,6 +103,7 @@ FOODS.push(
   G("concombre", "Concombre", "½ (150 g)", 150, 13, 0.6, 2, 0.1, "veg", V),
   G("epinards", "Épinards", "150 g", 150, 23, 2.9, 1.4, 0.4, "veg", V),
   G("laitue", "Salade verte (sans sauce)", "50 g", 50, 15, 1.3, 1.5, 0.2, "veg", V),
+  G("germees", "Graines germées (alfalfa, radis, brocoli…)", "1 poignée (20 g)", 20, 30, 3.8, 2.5, 0.7, "veg", 5),
   G("champi", "Champignons de Paris", "125 g", 125, 22, 3, 0.6, 0.3, "veg", V),
   G("poireau", "Poireau", "1 (150 g)", 150, 30, 1.5, 4.5, 0.3, "veg", V),
   G("oignon", "Oignon", "1 moyen (100 g)", 100, 40, 1.1, 7.5, 0.1, "veg", V),
@@ -419,6 +420,10 @@ for (const x of IDEAS) { if (x.m.includes("c")) x.m = x.m.replace("c", ""), x.c 
 // Activities you can log. met = [douce, modérée, soutenue]. renfo = counts as a strength day.
 export const ACTS = [
   { id: "marche", name: "Marche", icon: "🚶‍♀️", met: [2.8, 3.5, 4.5], renfo: false, min: 30 },
+  // outdoor bike: Compendium of Physical Activities (leisure < 16 km/h = 4 ; 16-19 km/h = 6,8 ; 19-22 km/h = 8)
+  { id: "velodehors", name: "Vélo", icon: "🚲", met: [4, 6.8, 8], renfo: false, min: 30, hint: [["Balade", "moins de 16 km/h"], ["Bon rythme", "16 à 19 km/h"], ["Rapide", "19 km/h et plus, ou côtes"]] },
+  // e-bike: measured at about 2/3 of the same ride on a regular bike (Compendium 2024, Bourne et al. 2018)
+  { id: "veloelec", name: "Vélo électrique", icon: "⚡", met: [3.5, 4.5, 6], renfo: false, min: 30, hint: [["Assistance forte", "tu pédales sans forcer"], ["Assistance moyenne", "tu pédales franchement"], ["Assistance faible", "ou côtes : tu es essoufflée"]] },
   { id: "velo", name: "Vélo d'appartement", icon: "🚴‍♀️", met: [3.5, 5.5, 7], renfo: false, min: 30 },
   { id: "natation", name: "Natation", icon: "🏊‍♀️", met: [5, 6, 8], renfo: false, min: 30 },
   { id: "danse", name: "Danse", icon: "💃", met: [3.5, 5, 6.5], renfo: false, min: 10 },

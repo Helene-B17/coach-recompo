@@ -23,8 +23,8 @@ function restoreDishDraft() {
 const aiMessage = async e => { try { return (await AI()).aiMessage(e); } catch (x) { return "Pas de connexion internet. Réessaie quand tu es en ligne."; } };
 import { canScanLive, startScanner, lookupBarcode, searchProducts, SPROUTS } from "./barcode.js";
 import { libraSupported, weighLibra, openLibra, LIBRA_STEPS, NAB } from "./libra.js";
-import { MICRO, microRef } from "./micro.js";
-import { hasToken, loadGis, gisReady, connect as watchConnect, revoke as watchRevoke, exercises as watchExercises, dayTotals as watchTotals } from "./watch.js";
+import { MICRO, microRef, plantsOf, isFermented } from "./micro.js";
+import { hasToken, loadGis, gisReady, connect as watchConnect, revoke as watchRevoke, exercises as watchExercises, dayTotals as watchTotals, stepWindows as watchSteps } from "./watch.js";
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -149,13 +149,24 @@ const fvCount = e => { const v = (e.fv || 0) * num(e.qty, 1); return v < 0.1 ? 0
 // nuts now count (a 20 g handful = 1 portion): entries noted before keep their old 0, so fill them in once
 const NUT_RX = /^(amandes?|noix|noix de cajou|noisettes?|pistaches?|noix de p[eé]can|noix du br[eé]sil|noix de macadamia)\b(?! de coco)/i;
 // sprouted seeds (Germ'line…) once saved in ml or by 100 g: a portion is a 20 g handful
+// and a 20 g handful counts as 1 portion of vegetables (version 3): foods, past entries and dish ingredients are filled in once
+const SPROUT_FV = 0.05; // portions per gram
 function migrateSprouts() {
-  if (S.settings.sproutFix >= 2) return; S.settings.sproutFix = 2;
-  for (const [id, b] of Object.entries(S.base || {})) {
+  if (S.settings.sproutFix >= 3) return;
+  if (!(S.settings.sproutFix >= 2)) for (const [id, b] of Object.entries(S.base || {})) {
     if (!b?.name || !SPROUTS.test(b.name) || (!b.ml && num(b.grams) > 0 && num(b.grams) <= 50)) continue;
     const g0 = num(b.grams) || 100, k = 20 / g0;
     S.base[id] = { ...b, grams: 20, portion: "1 poignée (20 g)", unitSet: true, kcal: r0(num(b.kcal) * k), p: r1(num(b.p) * k), g: r1(num(b.g) * k), l: r1(num(b.l) * k), fv: r1(num(b.fv) * k) };
     delete S.base[id].ml;
+  }
+  S.settings.sproutFix = 3;
+  for (const b of Object.values(S.base || {})) if (b?.name && SPROUTS.test(b.name) && num(b.grams) > 0) b.fv = r1(num(b.grams) * SPROUT_FV);
+  const ings = l => { for (const it of l || []) if (it?.b && SPROUTS.test(it.name || "")) it.b.fv = SPROUT_FV; };
+  for (const f of Object.values(S.foods)) ings(f.ings);
+  for (const d of Object.values(S.days)) for (const e of d.entries || []) {
+    ings(e.dish?.ings);
+    if (!SPROUTS.test(e.name || "")) continue;
+    const a = entryAmount(e); if (a && !a.ml) e.fv = r1(a.g0 * SPROUT_FV);
   }
 }
 function migrateNuts() {
@@ -287,7 +298,7 @@ function logAct(name, min, met, type, actId) {
 const WS = { busy: false, err: "" };
 const watchOn = () => !!S.settings.watch?.on;
 // the watch's workout types → the app's activities
-const W_TYPE = [[/WALK|HIK/, "marche"], [/BIK|CYCL|SPINNING/, "velo"], [/SWIM/, "natation"], [/DANC|ZUMBA/, "danse"], [/STRENGTH|WEIGHT|CALISTHEN|CIRCUIT|CROSSFIT/, "halteres"], [/PILATES|YOGA/, "pilates"]];
+const W_TYPE = [[/WALK|HIK/, "marche"], [/SPINNING|STATIONARY|INDOOR/, "velo"], [/E_?BIK|ELECTRIC/, "veloelec"], [/BIK|CYCL/, "velodehors"], [/SWIM/, "natation"], [/DANC|ZUMBA/, "danse"], [/STRENGTH|WEIGHT|CALISTHEN|CIRCUIT|CROSSFIT/, "halteres"], [/PILATES|YOGA/, "pilates"]];
 const wActId = t => (W_TYPE.find(([rx]) => rx.test(t)) || [, "autre"])[1];
 // same kind of activity, for spotting one noted by hand that the watch also measured
 const actFam = a => isRenfo(a) ? "renfo" : /marche/.test(a.actId) ? "marche" : /velo|aquabike|rpm/.test(a.actId) ? "velo" : /natation/.test(a.actId) ? "nage" : a.actId || a.name;
@@ -296,12 +307,35 @@ function watchAddWorkout(x) {
   const dd = ensureDay(x.day);
   if (dd.acts.some(a => a.wid === x.wid) || (dd.watchGone || []).includes(x.wid)) return null;
   const ac = ACTS.find(a => a.id === wActId(x.type)), renfo = !!ac.renfo;
-  const rec = { id: uid(), src: "watch", wid: x.wid, start: x.start, actId: ac.id, name: x.name || ac.name, detail: "", min: x.min, intensity: 1, kcal: Math.max(0, x.kcal), kcalMode: "watch", renfo, type: renfo ? "muscle" : "cardio" };
+  const rec = { id: uid(), src: "watch", wid: x.wid, start: x.start, actId: ac.id, name: x.name || ac.name, detail: x.detail || "", min: x.min, intensity: x.intensity ?? 1, kcal: Math.max(0, x.kcal), kcalMode: "watch", renfo, type: renfo ? "muscle" : "cardio" };
   // the watch wins over the same activity noted by hand
   const dup = dd.acts.find(a => !a.src && sameAct(a, rec));
   if (dup) dd.acts = dd.acts.filter(a => a !== dup);
   dd.acts.push(rec);
   return dup ? `${dup.detail || dup.name} notée à la main remplacée par celle de la montre ⌚` : null;
+}
+// walks the watch did not record as a workout (detected on its own, not started): found in the steps, 5 minutes at a time.
+// A walk = at least 15 minutes at 80 steps a minute or more (one slower window allowed inside), outside any workout.
+const WALK_WIN = 400, WALK_GAP = 150, WALK_MIN = 3;
+function stepWalks(k, wins, until) {
+  const busy = (ensureDay(k).acts || []).filter(a => a.src === "watch" && a.start && !String(a.wid).startsWith("pas-")).map(a => [a.start, a.start + a.min * 60e3]);
+  const out = []; let run = null;
+  const close = () => {
+    if (!run) return; const r = run; run = null;
+    while (r.w.length && r.w.at(-1).n < WALK_WIN) r.w.pop();
+    const good = r.w.filter(x => x.n >= WALK_WIN).length, st = r.w[0]?.t, en = st + r.w.length * 300e3;
+    if (good < WALK_MIN || en > until - 600e3 || busy.some(([a, b]) => st < b && en > a)) return; // still walking, or inside a workout
+    const steps = r.w.reduce((a, x) => a + x.n, 0), min = r.w.length * 5, spm = steps / min, i = spm < 95 ? 0 : spm < 115 ? 1 : 2;
+    out.push({ wid: "pas-" + st, day: k, start: st, type: "WALKING", name: "Marche", detail: `${Math.round(steps / 100) * 100} pas, détectée par la montre`, intensity: i, min, kcal: actKcal(ACTS.find(a => a.id === "marche").met[i], min) });
+  };
+  for (const x of wins) {
+    const next = run && x.t === run.w.at(-1).t + 300e3;
+    if (x.n >= WALK_WIN) { if (!next) { close(); run = { w: [] }; } run.w.push(x); }
+    else if (next && x.n >= WALK_GAP && run.w.at(-1).n >= WALK_WIN) run.w.push(x);
+    else close();
+  }
+  close();
+  return out;
 }
 async function watchSync(silent) {
   if (!watchOn() || WS.busy) return;
@@ -309,15 +343,16 @@ async function watchSync(silent) {
   WS.busy = true; WS.err = ""; renderMove();
   try {
     const w = S.settings.watch, today = TODAY(), now = Date.now();
-    let from = w.last ? addDays(w.last, -1) : w.since; if (from < w.since) from = w.since; if (from < addDays(today, -6)) from = addDays(today, -6);
+    let from = w.last && w.stepsV ? addDays(w.last, -1) : addDays(today, -6); if (from < w.since) from = w.since; if (from < addDays(today, -6)) from = addDays(today, -6);
     const msgs = [];
     for (const x of await watchExercises(from, addDays(today, 1))) { if (x.day < w.since) continue; const m = watchAddWorkout(x); if (m) msgs.push(m); }
     for (let k = from; k <= today; k = addDays(k, 1)) {
       const st = dateOf(k).getTime(), en = Math.min(now, dateOf(addDays(k, 1)).getTime());
       const t = await watchTotals(st, en);
       if (t.kcal || t.steps || S.days[k]) ensureDay(k).watch = { kcal: t.kcal, steps: t.steps, to: en };
+      if (t.steps >= 1500) try { for (const x of stepWalks(k, await watchSteps(st, en), en)) { const m = watchAddWorkout(x); if (m) msgs.push(m); } } catch (e) { if (e.code === "expired") throw e; /* no 5-minute steps: workouts only */ }
     }
-    w.last = today; w.at = now; save(); renderAll();
+    w.last = today; w.stepsV = 1; w.at = now; save(); renderAll();
     if (msgs.length) toast(msgs[0]); else if (!silent) toast("Montre synchronisée ⌚");
     return msgs.length;
   } catch (e) {
@@ -451,14 +486,14 @@ const HELP = {
   sess: "Touche une séance pour voir chaque exercice expliqué. ▶ démarre le minuteur : la consigne s'affiche pendant l'effort, le prochain exercice pendant la pause, et un bip marque chaque changement. <b>✓ Fait</b> note une séance faite sans minuteur, et ＋ la note une fois de plus si tu la refais : ses calories s'ajoutent à ta journée, et ses minutes de renfo comptent pour ta semaine (25 min dans la journée = un jour de renfo).",
   mweek: () => `${MWEEK_TXT ? MWEEK_TXT + "<br><br>" : ""}Chaque barre : tes minutes d'activité de la journée (marche, vélo, renfo, ménage…). La ligne pointillée marque ton objectif de ${S.settings.moveGoal || 30} min par jour ; une barre qui l'atteint passe en bleu foncé. En haut, le total de la semaine sur le repère de 150 min de l'OMS.`,
   movetoday: () => `L'anneau : tes minutes d'activité aujourd'hui sur ton objectif de ${S.settings.moveGoal || 30} min. À côté : les calories dépensées, le nombre d'activités notées et tes minutes de renfo (${RENFO_MIN} min dans la journée = un jour de renfo)${watchOn() ? ", puis tes pas comptés par la montre" : ""}.${S.settings.sportOn !== false ? watchOn() ? " Avec la montre, ton objectif sur l'Assiette suit ta dépense de toute la journée (voir le ? de la montre)." : ` Une part de ces calories (${S.settings.actShare} %) s'ajoute à ton objectif sur l'Assiette.` : ""} Touche une activité pour la modifier ou la supprimer.`,
-  watch: () => watchOn() ? `Tes séances de la Pixel Watch arrivent toutes seules dans ta journée (⌚), avec les calories mesurées par la montre, et tes pas s'affichent à côté de l'anneau. La synchro se fait à l'ouverture de l'app. Google demande de te reconnecter au bout d'une heure : touche alors « Toucher pour synchroniser ».<br><br>${S.settings.sportOn !== false ? `Ton objectif sur l'Assiette suit ce que la montre a vraiment dépensé dans la journée, comparé à une journée habituelle (métabolisme × ${fr(S.settings.factor)}) ; ${S.settings.actShare} % de l'écart s'ajoute ou se retire. Pour les heures à venir, l'app compte une journée habituelle. Un jour sans montre (moins de 500 pas), le calcul habituel reprend.` : "L'option sport est décochée : ton objectif ne bouge pas avec la montre."}<br><br><b>＋ Enregistrer une activité</b> sert aux moments où tu ne portais pas la montre : elle s'ajoute à ce que la montre a compté. Si tu notes une activité que la montre a aussi mesurée, celle de la montre est gardée. Une séance supprimée ne revient pas. ⚙️ pour déconnecter.`
+  watch: () => watchOn() ? `Tes séances de la Pixel Watch arrivent toutes seules dans ta journée (⌚), avec les calories mesurées par la montre, et tes pas s'affichent à côté de l'anneau. Une marche que tu n'as pas lancée sur la montre est retrouvée dans tes pas : au moins 15 minutes à 80 pas par minute ou plus, hors séance. Elle arrive une fois terminée. La synchro se fait à l'ouverture de l'app. Google demande de te reconnecter au bout d'une heure : touche alors « Toucher pour synchroniser ».<br><br>${S.settings.sportOn !== false ? `Ton objectif sur l'Assiette suit ce que la montre a vraiment dépensé dans la journée, comparé à une journée habituelle (métabolisme × ${fr(S.settings.factor)}) ; ${S.settings.actShare} % de l'écart s'ajoute ou se retire. Pour les heures à venir, l'app compte une journée habituelle. Un jour sans montre (moins de 500 pas), le calcul habituel reprend.` : "L'option sport est décochée : ton objectif ne bouge pas avec la montre."}<br><br><b>＋ Enregistrer une activité</b> sert aux moments où tu ne portais pas la montre : elle s'ajoute à ce que la montre a compté. Si tu notes une activité que la montre a aussi mesurée, celle de la montre est gardée. Une séance supprimée ne revient pas. ⚙️ pour déconnecter.`
     : "Relie ta Pixel Watch : tes séances, tes pas et tes calories dépensées arrivent tout seuls dans l'app, et ton objectif suit ta vraie dépense. Il faut te connecter avec ton compte Google (celui de l'app Fitbit).",
   watchk: "Les calories actives de la séance, mesurées par ta montre avec ton cœur. Tu peux corriger le chiffre.",
   actk: "Calculé selon ton poids, la durée et l'intensité (valeurs MET de référence). Tu peux corriger le chiffre, ou demander une estimation à Claude.",
   favs: "Coche « ⭐ Favori » en bas de cet écran quand tu enregistres une activité, ou touche ⭐ sur une mini-séance : elle apparaît ici.<br><br>▶ ouvre une séance ; une activité s'ajoute à ta journée en un toucher. ⚙️ permet de retirer un favori ou de changer l'ordre.",
   exlib: "Tous les exercices de l'app, rangés selon le matériel : sans matériel, cardio, assise (discret, au bureau), haltères de 2 kg, élastique jaune (résistance légère), tube de résistance à poignées, mini-bandes à passer autour des cuisses, kettlebells de 6, 8 et 12 kg, sangles de suspension fixées en haut d'une porte. Le matériel choisi dans les filtres des mini-séances filtre aussi cette liste ; sur « Tout », chaque matériel a son groupe à déplier. Touche un exercice pour voir comment le faire, le poids conseillé et les mini-séances qui l'utilisent. <b>✓ Fait</b> le note dans ta journée avec les minutes que tu choisis ; ＋ le note encore une fois.",
   pantry: "Ce que tu as déjà chez toi, rangé par endroit (frigo, placard, épices…). <b>＋ Ajouter</b> : cherche un produit (« Dans mes plats » montre les ingrédients de tes recettes), scanne son code-barres, ou touche <b>Décrire</b> pour écrire tes produits en vrac et/ou photographier ton frigo : Claude fait la liste. Le rangement est deviné. Touche un produit pour le renommer, le ranger ailleurs, noter une <b>date limite</b> (l'Assiette te prévient 2 jours avant) ou le marquer <b>🔸 bientôt fini</b> (il passe dans la liste de courses). Dans le Menu, la <b>liste de courses</b> surligne en vert ce que tu as déjà, et ce que tu coches entre dans ton garde-manger. <b>🍳 Que cuisiner ?</b> (ici ou dans Menu) classe tes plats selon ce que tu as ; dans Mes plats, chaque plat indique s'il te manque des ingrédients, et le tri « Faisables » les range.",
-  base: "Les aliments simples qu'on retrouve en ajoutant un repas, rangés par catégorie. <b>＋ Ajouter</b> ouvre la même fenêtre que pour un repas : cherche un produit (Open Food Facts), scanne son code-barres, photographie son étiquette ou décris-le à Claude ; le + le range ici avec sa portion habituelle. Tu peux aussi le saisir à la main. Touche un aliment pour corriger ses valeurs, sa portion ou la taille de son paquet, ou pour le masquer.",
+  base: "Les aliments simples qu'on retrouve en ajoutant un repas, rangés par catégorie. <b>＋ Ajouter</b> ouvre la même fenêtre que pour un repas : cherche un produit (Open Food Facts), scanne son code-barres, ou touche <b>Décrire</b> pour l’écrire, le prendre en photo ou photographier son étiquette ; le + le range ici avec sa portion habituelle. Tu peux aussi le saisir à la main. Touche un aliment pour corriger ses valeurs, sa portion ou la taille de son paquet, ou pour le masquer.",
   dishes: "Tes recettes : des assemblages d'aliments de base. Touche un plat pour le modifier, ou ＋ pour l'ajouter à un repas. Pour une variation, <b>Dupliquer</b> (en bas d'un plat) ou un appui long sur un plat de la liste en ouvre une copie à modifier, photo comprise. Tes plats sont rangés par catégories : touche une tuile pour l'ouvrir. Un plat peut être dans plusieurs catégories : coche-les dans le plat, ou ＋ dans la catégorie. « Protéiné » se remplit seul avec les plats à 20 g de protéines ou plus par part. ⚙️ change le nom et l'emoji d'une catégorie, « Nouvelle catégorie » en crée une. Dans une catégorie, le tri ↕ range la liste. <b>Importer</b> ajoute une recette depuis un lien ou un fichier.",
   fvset: "Repère officiel français : au moins 5 portions de 80 à 100 g par jour. Les portions sont comptées toutes seules à partir de tes repas ; pour tes plats maison, elles viennent des ingrédients.",
   needs: () => { const s = S.settings, tg = targets(day());
@@ -475,8 +510,9 @@ const HELP = {
     <p>La <b>clé Claude n'est jamais incluse</b>. C'est le fichier à garder pour changer de téléphone.</p>`; },
   expdish: () => { const c = backupCounts(); return `<p><b>Exporter mes plats</b> crée un fichier <b>coach-recompo-plats-…json</b> avec seulement tes ${c.dishes} plats (ingrédients, parts, types, photos, liens, astuces) et les aliments de base que tu as ajoutés ou modifiés (ils servent d'ingrédients).</p>
     <p>Ni historique, ni profil, ni bilans. Pratique pour partager tes recettes ou les copier sur un autre téléphone sans écraser ses données.</p>`; },
-  dishshare: `<p><b>Partager</b> crée un lien vers ce plat : ingrédients, parts, catégories, astuces et lien de la recette.</p>
-    <p>Envoie-le par message. La personne qui l'ouvre sur son téléphone voit le plat dans Nabooru, peut le vérifier puis l'enregistrer dans ses plats.</p>
+  dishshare: `<p><b>Partager</b> envoie la recette en texte (ingrédients, quantités, calories par part, lien de la recette d'origine), lisible partout, puis un lien « Ouvrir dans Nabooru ».</p>
+    <p>La personne qui ouvre ce lien sur son téléphone voit le plat dans Nabooru, peut le vérifier puis l'enregistrer dans ses plats.</p>
+    <p>Pour une très longue recette, le lien Nabooru est retiré : Discord refuse les messages de plus de 2 000 caractères. Le texte suffit alors pour la refaire.</p>
     <p>Les photos prises avec ton téléphone ne sont pas dans le lien.</p>`,
   expmd: `<p>Crée un fichier <b>recettes-recompo-….md</b> au format du modèle d'import : chaque plat avec ses infos, ses astuces et son tableau d'ingrédients (valeurs pour 100 g).</p>
     <p>Tu peux l'ouvrir sur ton ordinateur, le relire, le donner à Claude pour corriger ou ajouter des recettes, puis le réimporter (Mes plats → Importer → 📂 Un fichier). Les photos prises avec le téléphone n'y sont pas, seuls leurs liens web le sont.</p>`,
@@ -487,8 +523,12 @@ const HELP = {
   backup: "Tes données restent sur ce téléphone. Fais une sauvegarde de temps en temps : elle te permet de tout récupérer si tu changes de téléphone ou vides Chrome.",
   ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Quand ton petit-déj, ton déjeuner et ton dîner sont notés, seuls de petits compléments (laitage, graines, whey neutre ou protéine de pois glissée dans une soupe, une compote, un lait…) sont proposés, pas un repas de plus ; ils s'ajoutent au repas du moment (le dîner le soir). Elles changent chaque jour, et 🔄 en propose d'autres.<br><br><b>✨ Idées de Claude</b> : Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (« Tout réafficher » les fait revenir). <b>＋ Mon idée</b> crée les tiennes.`,
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>. Un jour se coche dès que tu cumules <b>25 minutes de renfo</b> : mini-séances « renfo » (bouton <b>✓ Fait</b> ou minuteur), renforcement, pilates, cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). Les mini-séances du jour s'additionnent ; un chiffre sous le jour montre où tu en es. La marche et le vélo comptent dans tes minutes mais pas ici.`,
-  micro: "Moyenne par jour noté (jours terminés de la période affichée) des nutriments qui comptent le plus en mangeant végétarien et poisson. Le pourcentage compare à l'apport recommandé par l'ANSES pour une femme adulte : fer 11 mg, calcium 950 mg, magnésium 300 mg, zinc 9,3 mg, vitamine B12 4 µg, vitamine D 15 µg, oméga-3 2,5 g, fibres 30 g. Le sel est un maximum (6 g) : mieux vaut rester en dessous. Les valeurs viennent d'une table de référence (proche de la table Ciqual) reconnue par le nom de l'aliment, ou d'Open Food Facts pour un produit scanné. Les aliments non reconnus ne comptent pas : la dernière ligne dit quelle part de ce que tu as mangé est calculée. Le chiffre à côté du titre compte les nutriments atteints (sous le maximum pour le sel). Touche un nutriment pour voir tes 15 principales sources : quantité apportée par jour en moyenne et part du total. La vitamine D vient surtout du soleil : un chiffre bas en hiver est courant, parles-en à ton médecin.",
-  hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, activité, fruits et légumes) sur les jours terminés ; aujourd'hui n'ajoute que les objectifs déjà atteints, jamais de pénalité. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail. La comparaison avec la période d'avant porte sur le même nombre de jours terminés. Les jours à venir que tu as déjà remplis s'affichent en clair ; « Prévu » donne le score si tu suis ce que tu as prévu.",
+  micro: `<p><b>Période</b> : toujours les <b>7 derniers jours terminés</b> (hier et les 6 jours d'avant), quelle que soit la semaine affichée. Aujourd'hui compte à partir de demain. Moyenne par jour noté : un jour sans rien de noté ne baisse pas la moyenne.</p>
+    <p>Le pourcentage compare à l'apport recommandé par l'ANSES pour une femme adulte : fer 11 mg, calcium 950 mg, magnésium 300 mg, zinc 9,3 mg, vitamine B12 4 µg, vitamine D 15 µg, oméga-3 2,5 g, fibres 30 g, vitamine C 110 mg, folates 330 µg, iode 150 µg, potassium 3 500 mg. Le sel est un maximum (6 g).</p>
+    <p><b>Polyphénols</b> : les antioxydants des plantes (huile d'olive vierge, fruits rouges, thé, café, cacao, noix, épices, oignon…). Il n'y a pas d'apport officiel : le repère de 1 000 mg par jour est celui d'une alimentation riche en végétaux. Valeurs de la base Phenol-Explorer.</p>
+    <p><b>Diversité végétale</b> : le nombre de plantes différentes sur les 7 jours (légumes, fruits, céréales, légumineuses, noix, graines, huile d'olive, cacao, café, thé…), chaque plante une seule fois. Herbes et épices comptent ¼. Viser 30 par semaine nourrit un microbiote plus varié. Touche la ligne pour voir la liste.</p>
+    <p><b>Aliments fermentés</b> : les jours avec au moins un aliment fermenté encore vivant (yaourt, kéfir, skyr, fromage blanc, légumes lacto-fermentés, choucroute crue, kimchi, miso, kombucha). L'idéal : un peu chaque jour.</p>
+    <p>Les valeurs viennent d'une table de référence (proche de la table Ciqual) reconnue par le nom de l'aliment, ou d'Open Food Facts pour un produit scanné. Les aliments non reconnus ne comptent pas : la dernière ligne dit quelle part de ce que tu as mangé est calculée. Touche un nutriment pour voir tes 15 principales sources. La vitamine D vient surtout du soleil : un chiffre bas en hiver est courant, parles-en à ton médecin.</p>`,  hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, activité, fruits et légumes) sur les jours terminés ; aujourd'hui n'ajoute que les objectifs déjà atteints, jamais de pénalité. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail. La comparaison avec la période d'avant porte sur le même nombre de jours terminés. Les jours à venir que tu as déjà remplis s'affichent en clair ; « Prévu » donne le score si tu suis ce que tu as prévu.",
   lbprof: "Les profils enregistrés dans ta balance, avec leur année de naissance. « Nabooru » est celui que Nabooru utilise pour tes pesées (nom NAB). « sur 8 » : le nombre de profils que la balance accepte au maximum.<br><br>✕ supprime un profil de la balance, avec les pesées qu'elle gardait pour lui. Tes mesures dans Nabooru ne changent pas. Si tu supprimes celui de Nabooru, il est recréé à la prochaine pesée.",
   meas: "Ton poids se note en un geste sur la ligne ⚖️. <b>Bouton Bluetooth</b> (Chrome sur Android) : pèse-toi avec ta balance Runtastic Libra. Tapote la balance pour l'allumer, touche le bouton et choisis-la vite dans la liste (elle s'éteint au bout de quelques secondes), puis monte dessus pieds nus. Si ça coupe : ferme l'appli Runtastic Libra et openScale (elles peuvent prendre la balance avant Nabooru), puis touche Réessayer : poids, gras, eau, muscle (%) et os sont notés tout seuls pour aujourd'hui. La première fois, Nabooru crée son profil « NAB » dans la balance avec ton sexe, ton âge et ta taille. <b>＋ Autres mesures</b> : masse grasse, muscle et tour de taille, à noter toutes les 4 à 6 semaines (balance impédancemètre, mètre ruban) ; choisir une date déjà mesurée permet de la corriger. Les boutons sous la ligne (Poids, Gras, Muscle…) changent la courbe : ils apparaissent dès qu'une mesure existe. « Muscle » vient de ton bilan InBody (kg), « Muscle % » de la balance. <b>Historique</b> liste toutes tes mesures (★ = ton bilan de départ).",
   prof: "<b>Moi</b> : sexe, âge, taille. <b>Bilan de départ</b> : ton bilan InBody, ton point de départ. <b>Objectifs</b> : ce que tu vises et ton activité au quotidien ; tes besoins se recalculent dès que tu changes un choix. Ton poids se note dans « Mon évolution » : il sert aussi au calcul.",
@@ -505,7 +545,7 @@ const HELP = {
   rec: "Ouvre un site, choisis une recette, puis <b>Partager → Nabooru</b> (ou copie son lien ici). L'app lit la page, Claude prépare le plat avec ses ingrédients : tu vérifies, puis tu enregistres.<br><br>Nabooru n'apparaît pas dans Partager ? Il faut l'app <b>installée</b> depuis Chrome (menu ⋮ → <b>Installer l'application</b>, pas « Ajouter un raccourci »). Si elle était déjà installée, désinstalle-la puis réinstalle-la : Android ne découvre le partage qu'à l'installation. Tes données restent dans Chrome, mais fais une sauvegarde avant, par sécurité.",
   ddai: "Écris la recette en vrac (ingrédients, quantités, nombre de parts) ou joins une photo : une recette, une page de livre ou l'assiette. Claude fait la liste des ingrédients quand tu touches « Créer la liste ». Vérifie les quantités, puis enregistre.",
   ddai2: "Écris ce qui change (« j'ajoute 100 g de feta », « 3 œufs au lieu de 4 ») ou joins une photo : Claude ajuste la liste des ingrédients quand tu touches « Appliquer ».",
-  baseai: "Écris l'aliment et la portion (« 1 pot de skyr Siggi's 140 g », « 100 g de pois chiches cuits »), Claude donne les valeurs.",
+  baseai: "Écris l'aliment et la portion (« 1 pot de skyr Siggi's 140 g », « 100 g de pois chiches cuits ») et/ou prends-le en <b>photo</b> : Claude donne les valeurs. <b>Étiquette</b> : photographie le tableau nutritionnel d'un paquet, Claude recopie ses valeurs (plus juste qu'une estimation).",
   pnuse: "Ce que tu viens de noter contient des produits de ton garde-manger. Touche un produit pour le garder ou non (les épices sont décochées d'office), puis <b>Retirer</b> : chacun perd une unité (×2 → ×1). Le dernier disparaît du garde-manger et va dans la liste de courses.",
   imp: "Claude garde tous les aliments de ton repas et propose 1 à 3 petites astuces, d'abord des versions plus complètes ou plus protéinées des mêmes aliments (brioche complète, pain complet, chocolat chaud au lait plutôt qu'à l'eau…), et au plus un petit complément à ajouter. En même temps, l'app cherche dans <b>Open Food Facts</b> le même produit d'une autre marque, nettement plus protéiné pour autant de calories (🏷️ Marque, pour les aliments notés en grammes). Deux astuces sur le même aliment ne peuvent pas être cochées ensemble. Décoche celles que tu ne veux pas : le bilan avant → après suit ton choix. <b>Appliquer</b> modifie ton repas avec les astuces cochées.",
   fv: `<p><b>1 portion = 80 à 100 g</b>, soit à peu près la taille d'un poing : une pomme, 2 clémentines, une poignée de fruits rouges, un bol de soupe (½ à 2 portions selon la taille), une assiette de crudités, une demi-assiette de légumes cuits.</p>
@@ -1000,7 +1040,7 @@ function openFavManage() {
 function renderFavManage() {
   const el = $("#favList"); if (!el) return;
   el.innerHTML = favs().length ? favs().map((f, i) => `<div class="arow" style="grid-template-columns:46px 1fr auto;cursor:default"><span class="mic">${actIcon(f)}</span>
-      <span class="mtx"><b>${esc(favLabel(f))}</b><span class="muted small num">${f.min} min · ${INTENSITY[f.intensity ?? 1][0].toLowerCase()}${f.renfo ? " · renfo" : ""}</span></span>
+      <span class="mtx"><b>${esc(favLabel(f))}</b><span class="muted small num">${f.min} min · ${(ACTS.find(a => a.id === f.actId)?.hint || INTENSITY)[f.intensity ?? 1][0].toLowerCase()}${f.renfo ? " · renfo" : ""}</span></span>
       <span class="row" style="flex-wrap:nowrap;gap:2px"><button class="btn ghost sm" data-act="fav-up" data-i="${i}" aria-label="Monter" ${i ? "" : "disabled"}>↑</button><button class="btn ghost sm danger" data-act="fav-del" data-id="${f.id}" aria-label="Retirer">✕</button></span></div>`).join("")
     : `<p class="muted small">Aucun favori.</p>`;
 }
@@ -1209,7 +1249,7 @@ function renderLog() {
     <div class="field"><label for="lgMin">Durée (minutes)</label>
       <div class="row"><div class="chips">${[15, 30, 45, 60].map(m => `<button class="chip num" data-act="lg-min" data-min="${m}" aria-pressed="${LG.min === m}">${m}</button>`).join("")}</div>
       <input type="number" id="lgMin" value="${LG.min}" min="1" max="600" inputmode="numeric" style="flex:0 1 90px"></div></div>
-    <div class="field"><label>Intensité</label><div class="seg">${INTENSITY.map(([l, h], i) => `<button data-act="lg-int" data-i="${i}" aria-pressed="${LG.intensity === i}"><b>${l}</b><span>${h}</span></button>`).join("")}</div></div>
+    <div class="field"><label>Intensité</label><div class="seg">${(ACTS.find(a => a.id === LG.actId)?.hint || INTENSITY).map(([l, h], i) => `<button data-act="lg-int" data-i="${i}" aria-pressed="${LG.intensity === i}"><b>${l}</b><span>${h}</span></button>`).join("")}</div></div>
     <div class="kbox">
       <div class="field"><label for="lgK">Calories dépensées</label><input type="number" id="lgK" value="${LG.kcal}" min="0" inputmode="numeric"></div>
       <span class="muted small" id="lgKsrc">${LG.kcalMode === "auto" ? `Calcul automatique${helpQ("actk")}` : LG.kcalMode === "watch" ? `Mesuré par ta montre ⌚${helpQ("watchk")}` : LG.kcalMode === "claude" ? "Estimation de Claude." : "Chiffre saisi par toi."}${LG.kcalMode !== "auto" ? ` <button class="linkbtn" data-act="lg-auto">Revenir au calcul auto (${autoKcal()} kcal)</button>` : ""}</span>
@@ -1327,37 +1367,59 @@ function microDays(sts) {
   const sum = Object.fromEntries(MICRO.map(([k]) => [k, 0]));
   let kcal = 0, known = 0;
   const src = new Map(); // ingredient (grouped by name) → amount of each nutrient over the period
-  const add = (v, grams, kc, name) => { kcal += kc; if (!v || !(grams > 0)) return; known += kc;
+  const plants = new Map(), ferm = new Map(); let fdays = 0, fday = false; // plant → its weight (1, ¼ for herbs and spices) ; fermented food → days
+  const seen = (name, grams) => {
+    if (!(grams > 0) && grams !== null) return;
+    for (const p of plantsOf(name)) if (!plants.has(p.key)) plants.set(p.key, p.q);
+    if (isFermented(name)) { fday = true; const key = lc(name).trim(), r = ferm.get(key) || ferm.set(key, { name, days: new Set() }).get(key); r.days.add(cur); }
+  };
+  let cur = "";
+  const add = (v, grams, kc, name) => { seen(name, grams || null); kcal += kc; if (!v || !(grams > 0)) return; known += kc;
     const key = lc(name || "").trim(), row = src.get(key) || src.set(key, { name: name || "?", v: {} }).get(key);
     for (const [k] of MICRO) { const x = num(v[k]) * grams / 100; sum[k] += x; row.v[k] = (row.v[k] || 0) + x; } };
-  for (const s of sts) for (const e of s.d.entries || []) {
+  for (const s of sts) { cur = s.k; fday = false; for (const e of s.d.entries || []) {
     const q = num(e.qty, 1), dsh = dishOfEntry(e);
     if (dsh?.ings?.length) {
       const k = q / Math.max(1, num(dsh.serv, 1));
       for (const it of dsh.ings) add(per100(it.name, byId.get(it.src)), it.unit === "g" ? num(it.amount) * k : 0, ingVals(it).kcal * k, it.name);
     } else { const a = entryAmount(e); add(per100(e.name, e.mi || byName.get(lc(e.name))), a ? a.g0 * q : 0, num(e.kcal) * q, e.name); }
-  }
+  } if (fday) fdays++; }
   const n = sts.length || 1;
   const top = k => [...src.values()].filter(r => r.v[k] > 0).sort((a, b) => b.v[k] - a.v[k]).slice(0, 15).map(r => ({ name: r.name, v: r.v[k] / n, pct: sum[k] ? r.v[k] / sum[k] : 0 }));
-  return { avg: Object.fromEntries(MICRO.map(([k]) => [k, sum[k] / n])), top, cover: kcal ? known / kcal : 0, n: sts.length };
+  return { avg: Object.fromEntries(MICRO.map(([k]) => [k, sum[k] / n])), top, cover: kcal ? known / kcal : 0, n: sts.length,
+    plants: [...plants].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), div: [...plants.values()].reduce((a, q) => a + q, 0),
+    fdays, ferm: [...ferm.values()].map(r => ({ name: r.name, days: r.days.size })).sort((a, b) => b.days - a.days) };
 }
 const VIT = { k: null, last: null };
-function renderMicro(sts, today) {
+// always the 7 finished days before today, whatever period the history shows
+const DIV_GOAL = 30;
+function renderMicro() {
   const el = $("#histMicro"); if (!el) return;
-  if (sts) VIT.last = [sts, today]; else [sts, today] = VIT.last || [[], ""];
-  const days = sts.filter(s => s.k < today && s.logged);
+  const today = TODAY(), keys = Array.from({ length: 7 }, (_, i) => addDays(today, i - 7));
+  const days = keys.map(k => ({ k, d: day(k) })).filter(s => s.d.entries.length);
   if (!days.length) { el.hidden = true; return; }
   const m = microDays(days), fmt = (v, u) => (u === "g" ? fr(r1(v)) : v >= 100 ? nf(v) : fr(r1(v))) + " " + u, open = !!S.settings.vitOpen;
-  const rows = MICRO.map(([k, label, u, ref, icon, max]) => { const v = m.avg[k], pct = v / ref * 100; return { k, label, u, ref, icon, max, v, pct, ok: max ? pct <= 100 : pct >= 100, cls: max ? (pct > 100 ? "warn" : "ok") : pct >= 100 ? "ok" : pct >= 70 ? "mid" : "low" }; });
+  const dm = k => dateOf(k).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }), span = `${dm(keys[0])} – ${dm(keys[6])}`;
+  const cls = (pct, max) => max === "max" ? (pct > 100 ? "warn" : "ok") : pct >= 100 ? "ok" : pct >= 70 ? "mid" : "low";
+  const rows = MICRO.map(([k, label, u, ref, icon, max]) => { const v = m.avg[k], pct = v / ref * 100; return { k, label, icon, pct, ok: max === "max" ? pct <= 100 : pct >= 100, cls: cls(pct, max), val: `${fmt(v, u)} / ${max === "max" ? "max " : max === "rep" ? "repère " : ""}${fmt(ref, u)}` }; });
+  const dv = m.div / DIV_GOAL * 100, fp = m.fdays / m.n * 100;
+  rows.push({ k: "div", label: "Diversité végétale", icon: "🌈", pct: dv, ok: dv >= 100, cls: cls(dv), val: `${fr(r1(m.div))} plante${m.div >= 2 ? "s" : ""} / ${DIV_GOAL}` },
+    { k: "ferm", label: "Aliments fermentés", icon: "🫙", pct: fp, ok: fp >= 100, cls: cls(fp), val: `${m.fdays} jour${m.fdays > 1 ? "s" : ""} / ${m.n}` });
   const nOk = rows.filter(r => r.ok).length;
+  const detail = k => {
+    if (k === "div") return m.plants.length ? `<p class="vit-pl">${m.plants.map(([n, q]) => `<span class="vit-chip${q < 1 ? " q" : ""}">${esc(n)}</span>`).join("")}</p>` : `<p class="muted small">Aucune plante reconnue</p>`;
+    if (k === "ferm") return `<ol class="vit-src">${m.ferm.length ? m.ferm.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${t.days} jour${t.days > 1 ? "s" : ""}</span></div></li>`).join("") : `<li class="muted small">Aucun aliment fermenté noté</li>`}</ol>`;
+    const u = MICRO.find(x => x[0] === k)[2], top = m.top(k);
+    return `<ol class="vit-src">${top.length ? top.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${fmt(t.v, u)}/j · ${Math.round(t.pct * 100)} %</span></div></li>`).join("") : `<li class="muted small">Aucune source reconnue</li>`}</ol>`;
+  };
   el.hidden = false;
   el.innerHTML = `<div class="card-h vit-h"><button class="vit-tg" data-act="vit-tg" aria-expanded="${open}"><h2>Vitamines et minéraux</h2><span class="muted small num">${nOk}/${rows.length}</span><span class="vit-car" aria-hidden="true">${open ? "▴" : "▾"}</span></button>${helpQ("micro")}</div>
-    ${open ? `<p class="muted small">Moyenne par jour noté · ${m.n} jour${m.n > 1 ? "s" : ""}</p>
-    <div class="vit">${rows.map(({ k, label, u, ref, icon, max, v, pct, cls }) => {
-      const sel = VIT.k === k, top = sel ? m.top(k) : [];
-      return `<button class="vit-r" data-act="vit-src" data-k="${k}" aria-expanded="${sel}"><span class="vit-i" aria-hidden="true">${icon}</span><span class="vit-n"><b>${label}</b><span class="muted small num">${fmt(v, u)} / ${max ? "max " : ""}${fmt(ref, u)}</span></span>
-        <b class="vit-p num ${cls}">${Math.round(pct)} %</b><span class="vit-b" role="img" aria-label="${label} : ${Math.round(pct)} % ${max ? "du maximum" : "de l'apport recommandé"}"><i class="${cls}" style="width:${Math.min(100, pct).toFixed(0)}%"></i></span></button>
-        ${sel ? `<ol class="vit-src">${top.length ? top.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${fmt(t.v, u)}/j · ${Math.round(t.pct * 100)} %</span></div></li>`).join("") : `<li class="muted small">Aucune source reconnue</li>`}</ol>` : ""}`;
+    ${open ? `<p class="muted small">7 derniers jours · ${span} · ${m.n} jour${m.n > 1 ? "s" : ""} noté${m.n > 1 ? "s" : ""}</p>
+    <div class="vit">${rows.map(({ k, label, icon, pct, cls: c, val }) => {
+      const sel = VIT.k === k;
+      return `<button class="vit-r" data-act="vit-src" data-k="${k}" aria-expanded="${sel}"><span class="vit-i" aria-hidden="true">${icon}</span><span class="vit-n"><b>${label}</b><span class="muted small num">${val}</span></span>
+        <b class="vit-p num ${c}">${Math.round(pct)} %</b><span class="vit-b" role="img" aria-label="${label} : ${Math.round(pct)} %"><i class="${c}" style="width:${Math.min(100, pct).toFixed(0)}%"></i></span></button>
+        ${sel ? detail(k) : ""}`;
     }).join("")}</div>
     <p class="muted small">Calculé sur ${Math.round(m.cover * 100)} % de ce que tu as mangé</p>` : ""}`;
 }
@@ -1436,7 +1498,7 @@ function renderWeek() {
     ${goal("👟", `Bouger ${S.settings.moveGoal || 30} min`, past.filter(s => s.mOk).length, past.length, "var(--move)", "toutes activités confondues", s => s.mOk)}
     ${goal("💪", "Renforcement", renfoDays, renfoGoal, "var(--danger)", `objectif 3 jours par semaine`, isWeek ? null : s => s.renfo)}`;
 
-  renderMicro(sts, today);
+  renderMicro();
   renderBadges();
   renderHistCharts();
 }
@@ -2379,11 +2441,18 @@ async function dishLink(src) {
   const code = typeof CompressionStream === "function" ? "z" + b64u(await pipeBytes(raw, new CompressionStream("deflate-raw"))) : "j" + b64u(raw);
   return `${location.origin}${location.pathname}#plat=${code}`;
 }
+// the dish as plain text (readable anywhere), the Nabooru link at the end only when the message stays under
+// Discord's 2,000 characters (a longer message is refused there)
+const SHARE_MAX = 1950;
 async function shareDish() {
   if (!DD?.ings.length) return;
-  const name = DD.name.trim() || S.foods[DD.id]?.name || "Plat", url = await dishLink({ ...DD, name });
-  if (navigator.share) return navigator.share({ title: name, text: `${name} : ma recette Nabooru`, url }).catch(() => {});
-  try { await navigator.clipboard.writeText(url); toast("Lien du plat copié"); } catch { toast("Impossible de copier le lien."); }
+  const name = DD.name.trim() || S.foods[DD.id]?.name || "Plat", link = await dishLink({ ...DD, name }), v = per(ingTotal(DD.ings), Math.max(1, num(DD.serv, 1)));
+  const text = [`🍽️ ${name}${DD.serv > 1 ? ` (${DD.serv} parts)` : ""}`, `Par part : ${r0(v.kcal)} kcal · ${fr(r1(v.p))} g de protéines`, "",
+    "Ingrédients :", ...DD.ings.map(it => `• ${it.name} : ${ingLabel(it)}`),
+    ...(DD.url ? ["", `Recette d'origine : ${DD.url}`] : [])].join("\n");
+  const withLink = `${text}\n\nOuvrir dans Nabooru : ${link}`, msg = withLink.length <= SHARE_MAX ? withLink : text;
+  if (navigator.share) return navigator.share({ title: name, text: msg }).catch(() => {});
+  try { await navigator.clipboard.writeText(msg); toast(msg === text ? "Recette copiée (sans le lien Nabooru, trop long)" : "Recette copiée"); } catch { toast("Impossible de copier la recette."); }
 }
 async function sharedDish() {
   const m = location.hash.match(/^#plat=([jz])([A-Za-z0-9_-]+)$/); if (!m) return;
@@ -3034,7 +3103,7 @@ function openAdd(target, keep) {
   const dayTxt = S.date === TODAY() ? "" : " · " + (S.date === addDays(TODAY(), -1) ? "hier" : S.date === addDays(TODAY(), 1) ? "demain" : dateOf(S.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" }));
   const title = to === "meal" ? "Ajouter · " + mealLabel(meal) + dayTxt : to === "ing" ? "Ajouter un ingrédient" : to === "pn" ? "Ajouter au garde-manger" : "Ajouter un aliment";
   let html = sheet(title, `<div id="foodList" class="est"></div>`,
-    `<div class="amodes" role="group" aria-label="Façon d'ajouter">${ADD_MODES.filter(([k]) => (k !== "photo" || (to !== "meal" && to !== "pn")) && (k !== "cats" || to === "meal")).map(([k, l, d]) => `<button class="amode" data-act="add-mode" data-m="${k}" aria-pressed="${k === "search"}"><span class="amode-i">${SVG(d)}</span><span>${k === "photo" && to !== "meal" && to !== "pn" ? "Étiquette" : l}</span></button>`).join("")}</div>
+    `<div class="amodes" role="group" aria-label="Façon d'ajouter">${ADD_MODES.filter(([k]) => k !== "photo" && (k !== "cats" || to === "meal" || to === "ing")).map(([k, l, d]) => `<button class="amode" data-act="add-mode" data-m="${k}" aria-pressed="${k === "search"}"><span class="amode-i">${SVG(d)}</span><span>${l}</span></button>`).join("")}</div>
      <label class="asearch">${SVG(MODE_SVG("search"))}<input type="search" id="foodSearch" placeholder="${to === "ing" ? "Ingrédient, marque…" : to === "pn" ? "Œufs, lentilles, cumin…" : "Aliment, plat, marque…"}" autocomplete="off" aria-label="Chercher"></label><div class="cats" id="foodCats"></div>`,
     `<div class="adone"><span class="adone-n num" id="addN" aria-label="Ajoutés" ${n ? "" : "hidden"}>${n}</span><button class="btn primary adone-b" data-act="add-done">Terminé</button></div>`).replace('class="sheet has-f"', 'class="sheet has-f tall"');
   if (to === "ing") html = html.replace('data-act="close"', 'data-act="add-done"').replace('aria-label="Fermer">✕', 'aria-label="Retour au plat">' + BACK_SVG);
@@ -3059,7 +3128,7 @@ function offFood(r) {
   else { g = liq ? 200 : 100; label = liq ? `1 verre (200 ml)` : "100 g"; }
   const k = g / 100;
   return { id: "off:" + r.ean, ean: r.ean, name: r.title || r.name, brand: r.brand || "", plabel: label, portion: (r.brand ? r.brand + ", " : "") + label, grams: g, ml: liq, pack: r.pack || 0, units: r.serving ? [r.serving] : [],
-    kcal: r0(r.kcal * k), p: r1(r.p * k), g: r1(r.g * k), l: r1(r.l * k), fv: 0, cat: "off", ...(r.mi ? { mi: r.mi } : {}) };
+    kcal: r0(r.kcal * k), p: r1(r.p * k), g: r1(r.g * k), l: r1(r.l * k), fv: sprout ? r1(g * SPROUT_FV) : 0, cat: "off", ...(r.mi ? { mi: r.mi } : {}) };
 }
 // an Open Food Facts product kept in the base foods (same barcode = same food, updated); returns its id
 function offToBase(f, Q) {
@@ -3067,7 +3136,7 @@ function offToBase(f, Q) {
   const label = Q && !Q.x ? (qCount(Q) && Q.u.k !== "pack" ? `${fr(r1(qShown(Q)))} ${qShown(Q) > 1 ? plural(Q.u.n) : Q.u.n} (${g} ${U})` : `${g} ${U}`) : f.plabel || f.portion;
   const name = f.brand && !lc(f.name).includes(lc(f.brand)) ? `${f.name} (${f.brand})` : f.name;
   const ex = baseFoods(true).find(x => x.ean && x.ean === f.ean), id = ex?.id || "b" + uid(), isOrig = FOODS.some(x => x.id === id);
-  S.base[id] = { ...(S.base[id] || {}), name: name.slice(0, 120), portion: label.slice(0, 80), grams: g, cat: ex?.cat || "epi", kcal: r0(f.kcal * k), p: r1(f.p * k), g: r1(f.g * k), l: r1(f.l * k), fv: 0, ean: f.ean || "",
+  S.base[id] = { ...(S.base[id] || {}), name: name.slice(0, 120), portion: label.slice(0, 80), grams: g, cat: ex?.cat || "epi", kcal: r0(f.kcal * k), p: r1(f.p * k), g: r1(f.g * k), l: r1(f.l * k), fv: r1(num(f.fv) * k), ean: f.ean || "",
     ...(num(f.pack) ? { pack: r0(f.pack) } : {}), ...(f.units?.length ? { units: f.units } : {}), ...(f.ml ? { ml: true, unitSet: true } : {}), ...(f.mi ? { mi: f.mi } : {}), ...(isOrig ? {} : { custom: true }) };
   delete S.base[id].hidden;
   save(); renderBase(); return id;
@@ -3150,7 +3219,7 @@ function renderFoodList() {
 const CKIND = { food: ["food", "Aliments", "🥕"], dish: ["dish", "Recettes", "📖"] };
 const kindHead = k => `<div class="dcat-h"><button class="icobtn" data-act="add-ckind" data-c="" aria-label="Aliments ou recettes" title="Aliments ou recettes">${BACK_SVG}</button><span class="dcat-t"><span aria-hidden="true">${CKIND[k][2]}</span> ${CKIND[k][1]}</span></div>`;
 function renderAddCats() {
-  const A = addState, el = $("#foodList"), all = Object.entries(S.foods), foods = baseFoods().filter(f => !S.foods[f.id]);
+  const A = addState, el = $("#foodList"), all = Object.entries(S.foods).filter(([id]) => A.to !== "ing" || id !== DD?.id), foods = baseFoods().filter(f => !S.foods[f.id]);
   if (!A.ckind) {
     el.innerHTML = `<div class="ctiles ckinds">${ctile(CKIND.food, foods.length, "add-ckind", "aliment")}${ctile(CKIND.dish, all.length, "add-ckind", "recette")}</div>`;
     return;
@@ -3189,12 +3258,16 @@ function renderAddAi() {
     $("#aiPhoto").onchange = e => { C.files = [...e.target.files].slice(0, 4); renderAddAi(); };
     return;
   }
+  // ingredient or base food: a text, the label (read as a package) or a photo of the food itself, kept apart
   if (A.to !== "meal") {
-    el.innerHTML = `<div class="aai">${photo ? `<button class="aai-shot" data-act="add-label">${SVG(MODE_SVG("photo"))}<b>Photographier l'étiquette</b><span class="muted small">tableau nutritionnel du paquet</span></button>`
-      : `<textarea id="aiText" placeholder="${A.to === "ing" ? "Ex. 30 g de graines de courge" : "Ex. 1 yaourt grec 0 % (150 g)"}">${esc(C.text)}</textarea>
-      <div class="aai-r"><button class="btn primary" data-act="add-ai-go" ${C.busy ? "disabled" : ""}>${C.busy ? `<span class="spin" aria-hidden="true"></span> Claude cherche…` : A.to === "ing" ? "✨ Ajouter au plat" : "✨ Remplir avec Claude"}</button>${helpQ("baseai")}</div>`}
+    el.innerHTML = `<div class="aai">
+      <textarea id="aiText" placeholder="${A.to === "ing" ? "Ex. 30 g de graines de courge" : "Ex. 1 yaourt grec 0 % (150 g)"}">${esc(C.text)}</textarea>
+      <input type="file" id="aiPhoto" accept="image/*" capture="environment" hidden>
+      <div class="aai-r aai-ph"><button class="btn" data-act="add-label">${SVG(MODE_SVG("photo"))} Étiquette</button><label class="btn${C.file ? " soft" : ""}" for="aiPhoto">${SVG(MODE_SVG("photo"))} ${C.file ? "Aliment ✓" : "Aliment"}</label>${C.file ? `<button class="btn ghost sm" data-act="add-ai-nophoto" aria-label="Retirer la photo">✕</button>` : ""}</div>
+      <div class="aai-r"><button class="btn primary" data-act="add-ai-go" ${C.busy ? "disabled" : ""}>${C.busy ? `<span class="spin" aria-hidden="true"></span> Claude cherche…` : A.to === "ing" ? "✨ Ajouter au plat" : "✨ Remplir avec Claude"}</button>${helpQ("baseai")}</div>
       ${C.err ? `<p class="note">${esc(C.err)}</p>` : ""}</div>`;
-    const ta = $("#aiText"); if (ta) ta.oninput = e => { C.text = e.target.value; };
+    $("#aiText").oninput = e => { C.text = e.target.value; };
+    $("#aiPhoto").onchange = e => { C.file = e.target.files[0] || null; renderAddAi(); };
     return;
   }
   C.dishes ||= [];
@@ -3225,10 +3298,10 @@ async function addAiGo() {
       S.settings.pantry = list; save(); renderPantry(); if (n) bumpAdd(n);
       C.err = `${n} produit${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""}.${r.comment ? " " + r.comment : ""}`; C.text = ""; C.files = [];
     } else if (A.to === "ing") {
-      const r = await (await AI()).estimateIngredient(S.settings.apiKey, { text: C.text.trim() });
-      if (DD && addState === A) { DD.ings.push(ingFromClaude(r)); bumpAdd(); toast(r.name + " ajouté au plat"); C.text = ""; }
+      const r = await (await AI()).estimateIngredient(S.settings.apiKey, { text: C.text.trim(), files: C.file ? [C.file] : [] });
+      if (DD && addState === A) { DD.ings.push(ingFromClaude(r)); bumpAdd(); toast(r.name + " ajouté au plat"); C.text = ""; C.file = null; }
     } else if (A.to === "base") {
-      const r = await (await AI()).estimateFood(S.settings.apiKey, { text: C.text.trim(), cats: BASE_CATS });
+      const r = await (await AI()).estimateFood(S.settings.apiKey, { text: C.text.trim(), files: C.file ? [C.file] : [], cats: BASE_CATS });
       if (addState === A) { C.busy = false; return openBase(null, r); }
     } else {
       const r = await (await AI()).estimateMeal(S.settings.apiKey, { text: C.text.trim(), files: C.file ? [C.file] : [], prefs: S.settings.prefs });
@@ -3512,11 +3585,11 @@ function renderDishEd() {
       <button class="ing-add" data-act="dd-add-ing">＋ Ajouter un ingrédient</button></div>`}
     ${!isProduct && hasIngs ? aiBox(DD.aiOpen) : ""}
     ${DD.msg && !DD.top ? `<p class="note">${esc(DD.msg)}</p>` : ""}
-    ${DD.url ? `<a class="linkbtn" href="${esc(DD.url)}" target="_blank" rel="noopener">🔗 Voir la recette sur ${esc(hostOf(DD.url))}</a>` : ""}
     ${DD.note ? noteHtml(DD.note, true) : ""}
     ${DD.tips?.length && !DD.imp ? tipsHtml(DD.tips, true) : ""}
     ${!isProduct && (hasIngs || legacy) ? `<div class="boost">${DD.imp ? dishImpHtml() : `<div class="boost-h"><span class="boost-i">💪</span><span><b>Booster les protéines</b><br><span class="muted small">Claude garde ta recette et propose 1 à 3 astuces discrètes (graines, skyr, pain complet…).</span></span></div>
       <button class="btn boost-b" data-act="dd-imp">Voir les astuces de Claude</button>`}</div>` : ""}
+    ${DD.url ? `<a class="dd-src" href="${esc(DD.url)}" target="_blank" rel="noopener">🔗 <span>Recette d'origine<span class="muted small">${esc(hostOf(DD.url))}</span></span><span aria-hidden="true">↗</span></a>` : ""}
     ${DD.id ? `<div class="dd-links"><button class="linkbtn" data-act="dish-dup" data-id="${esc(DD.id)}">${SVG('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>')} Dupliquer</button>${hasIngs ? `<span class="dd-share"><button class="linkbtn" data-act="dish-share">${SVG('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>')} Partager</button>${helpQ("dishshare")}</span>` : ""}<button class="linkbtn danger" data-act="dish-del" data-id="${esc(DD.id)}">${TRASH_SVG} Supprimer</button></div>` : ""}
     ${DD.claude ? `<div class="dfoot dfoot-c"><label class="dd-keep"><input type="checkbox" id="ddKeep" ${DD.claude.save ? "checked" : ""}> Enregistrer dans mes plats</label><button class="btn primary" id="ddCOk" data-act="dd-claude-ok">${DD.claude.multi ? "OK" : `Ajouter au ${esc(mealLabel(DD.claude.meal).toLowerCase())} · ${r0(dishVals().kcal)} kcal`}</button></div>`
       : `<div class="dfoot"><button class="btn primary" data-act="dd-save">Enregistrer</button></div>`}`;
