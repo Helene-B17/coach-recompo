@@ -777,7 +777,7 @@ function entryIngs(e) {
   return `<div class="ms-ings">${f.ings.map((it, i) => {
     const sc = { ...it, amount: num(it.amount) * k }, v = ingVals(sc), key = e.id + ":" + i, open = MS.ing === key, del = MS.ingDel === key && f.ings.length > 1;
     const row = `<button class="ms-ing" data-act="ms-ing" data-k="${key}" aria-expanded="${open}">
-      <span class="ms-ing-n">${esc(it.name)}${ingDots(f.ings, i)}</span><span class="muted small num">${esc(ingLabel(sc))}${htags(it.name)}</span>
+      <span class="ms-ing-n">${esc(it.name)}${ingDots(f.ings, i)}</span><span class="muted small num ms-ing-a">${htags(it.name)}${esc(ingLabel(sc))}</span>
       ${open ? `<span class="ms-ing-d"><b class="num">${r0(v.kcal)} kcal</b>${macLine(v.p, v.g, v.l)}</span>` : ""}</button>`
       + (open ? (q => `<div class="ms-ing-q"><span class="qty"><button data-act="ms-ing-q" data-k="${key}" data-d="-1" aria-label="Moins">−</button><input type="number" inputmode="decimal" min="0" step="any" class="num" data-k="${key}" value="${q.v}" aria-label="Quantité de ${esc(it.name)} dans ce repas"><button data-act="ms-ing-q" data-k="${key}" data-d="1" aria-label="Plus">+</button></span><span class="muted small">${q.u}</span></div>`)(ingEatQ(sc)) : "");
     return del ? `<div class="ms-ingr">${row}<button class="icobtn danger sm" data-act="ms-ing-del" data-k="${key}" aria-label="Retirer ${esc(it.name)} de ce repas" title="Retirer de ce repas">${TRASH_SVG}</button></div>` : row;
@@ -1401,32 +1401,33 @@ function microDays(sts) {
     } else { const a = entryAmount(e); add(per100(e.name, e.mi || byName.get(lc(e.name))), a ? a.g0 * q : 0, num(e.kcal) * q, e.name); }
   } if (fday) fdays++; }
   const n = sts.length || 1;
-  const top = k => [...src.values()].filter(r => r.v[k] > 0).sort((a, b) => b.v[k] - a.v[k]).slice(0, 15).map(r => ({ name: r.name, v: r.v[k] / n, pct: sum[k] ? r.v[k] / sum[k] : 0 }));
+  const top = k => [...src.values()].filter(r => r.v[k] > 0).sort((a, b) => b.v[k] - a.v[k]).map(r => ({ name: r.name, v: r.v[k] / n, pct: sum[k] ? r.v[k] / sum[k] : 0 }));
   return { avg: Object.fromEntries(MICRO.map(([k]) => [k, sum[k] / n])), top, cover: kcal ? known / kcal : 0, n: sts.length,
     plants: [...plants].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), div: [...plants.values()].reduce((a, q) => a + q, 0),
     fdays, ferm: [...ferm.values()].map(r => ({ name: r.name, days: r.days.size })).sort((a, b) => b.days - a.days) };
 }
-// foods to fill a low nutrient: the ones you eat first (last 60 days), then the app's common foods.
-// Scored per usual portion; only meat-free or tuna / salmon / mackerel.
+// foods to fill a low nutrient: the ones you eat (last 60 days, at the amount you really ate) and the app's
+// common foods (at their usual portion), ranked together; only meat-free or tuna / salmon / mackerel.
 const NOT_MY_DIET = /poulet|dinde|boeuf|bœuf|porc|jambon|lardon|bacon|saucisse|veau|agneau|canard|steak|merguez|chorizo|salami|cabillaud|colin|merlu|lieu|sardine|crevette|gambas|moule|poisson blanc|oeufs? (durs?|poch|coque|mollet)|œufs? (durs?|poch|coque|mollet)/i;
 function fixFoods(k, ref) {
   const today = TODAY(), from = addDays(today, -60), mine = new Map();
   const put = (name, g) => { if (!name || !(g > 0)) return; const key = lc(name).replace(/\s*\(.*?\)/g, "").trim(), v = microVal(name, k) * g / 100, o = mine.get(key); if (!o || v > o.v) mine.set(key, { name, v, g }); };
   for (const [dk, d] of Object.entries(S.days)) { if (dk < from || dk > today) continue;
     for (const e of d.entries || []) { const dsh = dishOfEntry(e);
-      if (dsh?.ings?.length) { const sv = Math.max(1, num(dsh.serv, 1)); for (const it of dsh.ings) if (it.unit === "g") put(it.name, num(it.amount) / sv); }
-      else put(e.name, entryAmount(e)?.g0); } }
+      const q = num(e.qty, 1);
+      if (dsh?.ings?.length) { const sv = Math.max(1, num(dsh.serv, 1)); for (const it of dsh.ings) if (it.unit === "g") put(it.name, num(it.amount) * q / sv); }
+      else put(e.name, (entryAmount(e)?.g0 || 0) * q); } }
   const min = ref * .08, pick = [...mine.values()].filter(x => x.v >= min).sort((a, b) => b.v - a.v);
   const seen = new Set(pick.map(x => lc(x.name).replace(/\s*\(.*?\)/g, "").trim()));
   const app = baseFoods().filter(f => num(f.grams) > 0 && !NOT_MY_DIET.test(f.name)).map(f => ({ name: f.name, g: num(f.grams), v: microVal(f.name, k) * num(f.grams) / 100 }))
     .filter(x => x.v >= min && !seen.has(lc(x.name).replace(/\s*\(.*?\)/g, "").trim())).sort((a, b) => b.v - a.v);
   const out = [], w1 = new Set();
   // shown name: no "(…)" nor " · brand"
-  for (const x of [...pick.slice(0, 3), ...app]) { const n = x.name.replace(/\s*\(.*?\)/g, "").replace(/\s*·.*$/, "").trim(), w = lc(n).split(/[\s,'’-]+/)[0];
+  for (const x of [...pick, ...app].sort((a, b) => b.v - a.v)) { const n = x.name.replace(/\s*\(.*?\)/g, "").replace(/\s*·.*$/, "").trim(), w = lc(n).split(/[\s,'’-]+/)[0];
     if (!n || w1.has(w)) continue; w1.add(w); out.push({ n: n[0].toLowerCase() + n.slice(1), raw: x.name, g: x.g }); if (out.length === 3) break; }
   return out;
 }
-const VIT = { k: null, last: null };
+const VIT = { k: null, last: null, all: false };
 // always the 7 finished days before today, whatever period the history shows
 const DIV_GOAL = 30;
 // shown order: by family, the same every week
@@ -1463,8 +1464,8 @@ function renderMicro() {
   const detail = k => {
     if (k === "div") return m.plants.length ? `<p class="vit-pl">${m.plants.map(([n, q]) => `<span class="vit-chip${q < 1 ? " q" : ""}">${esc(n)}</span>`).join("")}</p>` : `<p class="muted small">Aucune plante reconnue</p>`;
     if (k === "ferm") return `<ol class="vit-src">${m.ferm.length ? m.ferm.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${t.days} jour${t.days > 1 ? "s" : ""}</span></div></li>`).join("") : `<li class="muted small">Aucun aliment fermenté noté</li>`}</ol>`;
-    const u = MICRO.find(x => x[0] === k)[2], top = m.top(k);
-    return `<ol class="vit-src">${top.length ? top.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${fmt(t.v, u)}/j · ${Math.round(t.pct * 100)} %</span></div></li>`).join("") : `<li class="muted small">Aucune source reconnue</li>`}</ol>` + fixLine(k);
+    const u = MICRO.find(x => x[0] === k)[2], all = m.top(k), top = VIT.all ? all : all.slice(0, 15);
+    return `<ol class="vit-src">${top.length ? top.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${fmt(t.v, u)}/j · ${Math.round(t.pct * 100)} %</span></div></li>`).join("") : `<li class="muted small">Aucune source reconnue</li>`}${all.length > top.length ? `<li class="vit-more"><button data-act="vit-all">Voir les ${all.length - top.length} autres</button></li>` : ""}</ol>` + fixLine(k);
   };
   el.hidden = false;
   el.innerHTML = `<div class="card-h vit-h"><button class="vit-tg" data-act="vit-tg" aria-expanded="${open}"><h2>Vitamines et minéraux</h2><span class="muted small num">${nOk}/${rows.length}</span><span class="vit-car" aria-hidden="true">${open ? "▴" : "▾"}</span></button>${helpQ("micro")}</div>
@@ -4438,7 +4439,8 @@ document.addEventListener("click", e => {
     case "hist-next": return shiftPeriod(1);
     case "hist-day": resetZoom(); return openHistDay(b.dataset.k);
     case "vit-tg": S.settings.vitOpen = !S.settings.vitOpen; save(); return renderMicro();
-    case "vit-src": VIT.k = VIT.k === b.dataset.k ? null : b.dataset.k; return renderMicro();
+    case "vit-src": VIT.k = VIT.k === b.dataset.k ? null : b.dataset.k; VIT.all = false; return renderMicro();
+    case "vit-all": VIT.all = true; return renderMicro();
     case "vit-go": VIT.k = b.dataset.k; renderMicro(); $(`#histMicro .vit-r[data-k="${b.dataset.k}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); return;
     case "hist-open": S.date = b.dataset.k; S.tab = "jour"; closeModal(); renderAll(); return window.scrollTo(0, 0);
     case "del-act": { const dd = ensureDay(); dd.acts = dd.acts.filter(x => x.id !== b.dataset.id); saveDay(); return renderAll(); }
