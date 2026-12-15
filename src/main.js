@@ -562,6 +562,7 @@ const HELP = {
   ddai: "Écris la recette en vrac (ingrédients, quantités, nombre de parts) ou joins une photo : une recette, une page de livre ou l'assiette. Claude fait la liste des ingrédients quand tu touches « Créer la liste ». Vérifie les quantités, puis enregistre.",
   ddai2: "Écris ce qui change (« j'ajoute 100 g de feta », « 3 œufs au lieu de 4 ») ou joins une photo : Claude ajuste la liste des ingrédients quand tu touches « Appliquer ».",
   baseai: "Écris l'aliment et la portion (« 1 pot de skyr Siggi's 140 g », « 100 g de pois chiches cuits ») et/ou prends-le en <b>photo</b> : Claude donne les valeurs. <b>Étiquette</b> : photographie le tableau nutritionnel d'un paquet, Claude recopie ses valeurs (plus juste qu'une estimation).",
+  partg: "Le poids d'une part, en grammes. Laisse vide pour le calcul auto (total des ingrédients ÷ parts, en gris). Il sert pour le poids affiché à côté de la part et quand tu notes le plat en grammes.",
   pnuse: "Ce que tu viens de noter contient des produits de ton garde-manger. Touche un produit pour le garder ou non (les épices sont décochées d'office), puis <b>Retirer</b> : chacun perd une unité (×2 → ×1). Le dernier disparaît du garde-manger et va dans la liste de courses.",
   imp: "Claude garde tous les aliments de ton repas et propose 1 à 3 petites astuces, d'abord des versions plus complètes ou plus protéinées des mêmes aliments (brioche complète, pain complet, chocolat chaud au lait plutôt qu'à l'eau…), et au plus un petit complément à ajouter. En même temps, l'app cherche dans <b>Open Food Facts</b> le même produit d'une autre marque, nettement plus protéiné pour autant de calories (🏷️ Marque, pour les aliments notés en grammes). Deux astuces sur le même aliment ne peuvent pas être cochées ensemble. Décoche celles que tu ne veux pas : le bilan avant → après suit ton choix. <b>Appliquer</b> modifie ton repas avec les astuces cochées.",
   fv: `<p><b>1 portion = 80 à 100 g</b>, soit à peu près la taille d'un poing : une pomme, 2 clémentines, une poignée de fruits rouges, un bol de soupe (½ à 2 portions selon la taille), une assiette de crudités, une demi-assiette de légumes cuits.</p>
@@ -694,7 +695,7 @@ function renderMeals() {
     return `<div class="mrow2${isDue ? " due" : ""}" data-act="open-meal" data-meal="${m}" role="button" tabindex="0" aria-label="Détail ${esc(label)}">
       <span class="mring">${ring}${top ? `<img class="mic mic-photo" src="${esc(photos.get(top.name.toLowerCase()))}" alt="">` : `<span class="mic" aria-hidden="true">${MEAL_ICON[m]}</span>`}</span>
       <span class="mtx"><b>${label}</b>
-        <span class="muted small num">${r0(sub.k)} / ${mk} kcal</span>
+        <span class="muted small num mkc">${r0(sub.k)} / ${mk} kcal${es.length ? htags("", { parts: es.map(e => [e.name, entryHt(e)]) }) : ""}</span>
         ${es.length ? `<span class="mmac" aria-label="Protéines ${r0(sub.p)} sur ${r0(tg.p * sh)} g, glucides ${r0(sub.g)} sur ${r0(tg.g * sh)} g, lipides ${r0(sub.l)} sur ${r0(tg.l * sh)} g">${mm("P", sub.p, tg.p * sh, "var(--prot)")}${mm("G", sub.g, tg.g * sh, "var(--carb)")}${mm("L", sub.l, tg.l * sh, "var(--fat)")}</span>` : ""}
         ${names ? `<span class="muted small mnames">${names}</span>` : ""}
         ${isDue ? `<span class="m-due"><span>Pas encore noté</span><button class="chip sm" data-act="nudge-skip" data-meal="${m}">Pas pris</button></span>` : skipped ? `<span class="muted small">Pas pris</span>` : ""}
@@ -3248,16 +3249,22 @@ function htagsOfName(name) {
 // Open Food Facts values of the base foods, by id; rebuilt once per render
 let miC = null;
 const miById = () => miC || (queueMicrotask(() => { miC = null; }), miC = new Map(baseFoods(true).filter(f => f.mi).map(f => [f.id, f.mi])));
+// what an eaten entry brings, for htags
+function entryHt(e) { const dsh = dishOfEntry(e), a = entryAmount(e);
+  return dsh ? { dish: dsh, k: num(e.qty, 1) / Math.max(1, num(dsh.serv, 1)) } : { g: a ? a.g0 * num(e.qty, 1) : 0, mi: e.mi }; }
 // o: { g: grams eaten, mi: scanned values, src: base food id } or { dish, k: share of the dish eaten }
 function htags(name, o = {}) {
-  const tot = {}, fl = { ...htagsOfName(name) };
+  const tot = {}, fl = { germ: false, ferm: false };
   const add = (n, g, mi) => {
     const h = htagsOfName(n); fl.germ ||= h.germ; fl.ferm ||= h.ferm;
     if (!(g > 0)) return; const r = microRef(n), v = mi ? { ...(r || {}), ...mi } : r; if (!v) return;
     for (const [k] of MICRO) tot[k] = (tot[k] || 0) + num(v[k]) * g / 100;
   };
-  if (o.dish?.ings?.length) for (const it of o.dish.ings) add(it.name, it.unit === "g" ? num(it.amount) * num(o.k, 1) : 0, it.src && miById().get(it.src));
-  else add(name, num(o.g), o.mi || (o.src && miById().get(o.src)));
+  const one = (n, o) => { const h = htagsOfName(n); fl.germ ||= h.germ; fl.ferm ||= h.ferm;
+    if (o.dish?.ings?.length) for (const it of o.dish.ings) add(it.name, it.unit === "g" ? num(it.amount) * num(o.k, 1) : 0, it.src && miById().get(it.src));
+    else add(n, num(o.g), o.mi || (o.src && miById().get(o.src))); };
+  // o.parts: [[name, o], …] summed together (a whole meal)
+  if (o.parts) for (const [n, po] of o.parts) one(n, po); else one(name, o);
   const on = [];
   for (const [k, label, , ref, icon, max] of MICRO) { const p = (tot[k] || 0) / ref;
     if (max === "max") { if (p >= HT_SALT) on.push({ icon, label: "Très salé", s: 9 }); } else if (p >= HT_MIN) on.push({ icon, label, s: p }); }
@@ -3434,8 +3441,8 @@ function openAiDish(i) {
 function backToAi(meal, C) { openAdd(meal); addState.mode = "ai"; addState.ai = C; renderFoodList(); }
 function addAiDish(meal, d) {
   const serv = Math.max(1, num(d.serv, 1));
-  const rec = dishRecord({ name: d.name, portion: d.portion || (serv === 1 ? "1 portion" : ""), serv, ings: d.ings, manual: {}, photo: d.photo, note: d.note, types: d.types, recipe: "" });
-  const w = d.ings.every(it => it.unit === "g") ? d.ings.reduce((a, it) => a + num(it.amount), 0) / serv : 0;
+  const rec = dishRecord({ name: d.name, portion: d.portion || (serv === 1 ? "1 portion" : ""), serv, ings: d.ings, manual: {}, photo: d.photo, note: d.note, types: d.types, recipe: "", partG: d.partG });
+  const w = num(d.partG) > 0 ? num(d.partG) : d.ings.every(it => it.unit === "g") ? d.ings.reduce((a, it) => a + num(it.amount), 0) / serv : 0;
   if (d.save) { const old = Object.entries(S.foods).find(([, f]) => lc(f.name) === lc(rec.name)); S.foods[old ? old[0] : "d" + uid()] = { ...(old ? old[1] : { created: Date.now() }), ...rec }; save(); }
   addEntry(meal, { ...rec, grams: w ? r0(w) : 0 }, 1);
   if (!d.save) { const en = day().entries.at(-1); en.dish = { name: rec.name, ings: clone(d.ings), serv, photo: rec.photo, note: rec.note }; saveDay(); renderAll(); }
@@ -3443,7 +3450,7 @@ function addAiDish(meal, d) {
 function claudeDishOk() {
   const c = DD.claude; if (!DD.name.trim()) { $("#dName").focus(); return; }
   const d = c.C.dishes[c.i];
-  Object.assign(d, { name: DD.name.trim(), ings: DD.ings, serv: DD.serv, photo: DD.photo, note: DD.note, portion: DD.portion, types: DD.types, save: !!$("#ddKeep")?.checked });
+  Object.assign(d, { name: DD.name.trim(), ings: DD.ings, serv: DD.serv, photo: DD.photo, note: DD.note, portion: DD.portion, partG: DD.partG, types: DD.types, save: !!$("#ddKeep")?.checked });
   DD = null; try { localStorage.removeItem("dishDraft"); } catch { /* blocked */ }
   if (c.multi) return backToAi(c.meal, c.C);
   addAiDish(c.meal, d); openAdd(c.meal); bumpAdd(); toast(d.name + (d.save ? " ajouté et gardé dans tes plats" : " ajouté"));
@@ -3452,7 +3459,7 @@ function claudeDishOk() {
 function pickState(f) {
   const bf = baseFoods(true).find(x => x.name.toLowerCase() === String(f.name).toLowerCase());
   const unitSet = f.unitSet || bf?.unitSet, mlSet = f.unitSet ? f.ml : bf?.unitSet ? bf.ml : f.ml;
-  const a = num(f.grams) > 0 ? { g0: num(f.grams), ml: unitSet ? !!mlSet : !!f.ml || /\d\s*(ml|cl|l)\b/i.test(f.portion || "") || LIQUID.test(f.name) || DRINKY.test(f.name) } : entryAmount({ portion: f.portion, name: f.name, ml: mlSet, unitSet }) || dishPartWeight(f);
+  const a = num(f.grams) > 0 ? { g0: num(f.grams), ml: unitSet ? !!mlSet : !!f.ml || /\d\s*(ml|cl|l)\b/i.test(f.portion || "") || LIQUID.test(f.name) || DRINKY.test(f.name) } : (dpw => dpw?.set ? dpw : entryAmount({ portion: f.portion, name: f.name, ml: mlSet, unitSet }) || dpw)(dishPartWeight(f));
   const lq = num(f.lastQ, 1) || 1;
   // counted by the piece ("2 fruits"): adding starts from one piece unless it was taken otherwise last time; editing keeps what was eaten
   if (!a) { const u = xUnit(f); return { f, x: true, amt: u.cnt && !f.edit && lq === 1 ? u.g : lq, u, units: [], per: { kcal: f.kcal, p: f.p, g: f.g, l: f.l, fv: f.fv || 0 } }; }
@@ -3475,9 +3482,14 @@ function pickState(f) {
 // weight of one part of a home dish, when every ingredient is in grams or ml
 function dishPartWeight(f) {
   const d = String(f.id || "").startsWith("mes:") ? S.foods[String(f.id).slice(4)] : Object.values(S.foods).find(x => lc(x.name) === lc(f.name));
-  if (!d?.ings?.length || d.ings.some(it => it.unit !== "g")) return null;
-  const w = d.ings.reduce((a, it) => a + num(it.amount), 0) / Math.max(1, num(d.serv, 1));
+  if (num(d?.partG) > 0) return { g0: num(d.partG), ml: false, part: true, set: true };
+  const w = dishAutoPart(d);
   return w > 0 ? { g0: r0(w), ml: false, part: true } : null;
+}
+// part weight from the ingredients (all in grams), else 0
+function dishAutoPart(d) {
+  if (!d?.ings?.length || d.ings.some(it => it.unit !== "g")) return 0;
+  return d.ings.reduce((a, it) => a + num(it.amount), 0) / Math.max(1, num(d.serv, 1));
 }
 // one entry in a meal from a quantity state
 function addFromQ(meal, Q) {
@@ -3595,7 +3607,7 @@ function dishVals() { return DD.ings.length ? per(ingTotal(DD.ings), Math.max(1,
 
 function dishState(id, presetName) {
   const f = id ? S.foods[id] : null;
-  return { id, name: f?.name || presetName || "", portion: f?.portion || "", serv: f?.serv || 1, ings: clone(f?.ings || []),
+  return { id, name: f?.name || presetName || "", portion: f?.portion || "", serv: f?.serv || 1, partG: f?.partG || "", ings: clone(f?.ings || []),
     manual: { kcal: f?.kcal || 0, p: f?.p || 0, g: f?.g || 0, l: f?.l || 0, fv: f?.fv || 0 }, ean: f?.ean || "", recipe: f?.recipe || "", photo: f?.photo || "", note: f?.note || "", url: f?.url || "", types: f ? typesOf(f) : [], tips: clone(f?.tips || []), msg: "", imp: null, aiOpen: !f };
 }
 function openDish(id, presetName) { DD = dishState(id, presetName); showDish(); }
@@ -3643,6 +3655,7 @@ function showDish() {
   renderDishEd();
 }
 function renderDishSum() {
+  const pg = $("#dPartG"); if (pg) pg.placeholder = (w => w > 0 ? String(r0(w)) : "")(dishAutoPart(DD));
   const el = $("#dishSum"); if (!el) return;
   const v = dishVals(), t = DD.ings.length ? ingTotal(DD.ings) : null;
   const m = (val, unit, lab, c) => `<span><b class="num" style="color:${c}">${fr(val)}${unit}</b><span class="muted">${lab}</span></span>`;
@@ -3674,6 +3687,7 @@ function renderDishEd() {
       <div class="tsel-list">${dishTypes().map(([t, l, i]) => `<label class="tsel-o"><input type="checkbox" data-type="${t}" ${DD.types.includes(t) ? "checked" : ""}><span>${i} ${l}</span></label>`).join("")}</div></details>`}
     <div class="ds-top">
       <div class="field"><label for="dPortion">Nom d'une part <span class="muted">(facultatif)</span></label><input type="text" id="dPortion" value="${esc(DD.portion)}" placeholder="${isProduct ? "1 pot (125 g)" : `1 part (1/${DD.serv})`}"></div>
+      ${isProduct ? "" : `<div class="field ds-pg"><label for="dPartG">Poids d'une part <span class="muted">(g)</span>${helpQ("partg")}</label><input type="number" id="dPartG" inputmode="decimal" min="0" step="1" value="${num(DD.partG) > 0 ? DD.partG : ""}" placeholder="${(w => w > 0 ? r0(w) : "")(dishAutoPart(DD))}"></div>`}
       ${isProduct ? "" : `<div class="field"><label>Parts</label><div class="stepper"><button data-act="dd-serv" data-d="-1" aria-label="Une part de moins">−</button><span class="num">${DD.serv}</span><button data-act="dd-serv" data-d="1" aria-label="Une part de plus">+</button></div></div>`}
     </div>
     <div class="dsum" id="dishSum" ${hasIngs || isProduct || legacy ? "" : "hidden"}></div>
@@ -3702,6 +3716,7 @@ function renderDishEd() {
       : `<div class="dfoot"><button class="btn primary" data-act="dd-save">Enregistrer</button></div>`}`;
   $("#dName").oninput = e => { DD.name = e.target.value; };
   $("#dPortion").oninput = e => { DD.portion = e.target.value; };
+  if ($("#dPartG")) $("#dPartG").oninput = e => { DD.partG = e.target.value; };
   $$("#dishEd [data-type]").forEach(cb => cb.onchange = () => { DD.types = dishTypes().map(([t]) => t).filter(t => t === cb.dataset.type ? cb.checked : DD.types.includes(t)); $("#tselTxt").innerHTML = typeSummary(); });
   const ts = $("#dishEd details.tsel"); if (ts) ts.ontoggle = () => { DD.typeOpen = ts.open; };
   $$("#dishEd [data-mk]").forEach(inp => inp.oninput = () => { DD.manual[inp.dataset.mk] = Math.max(0, num(inp.value)); renderDishSum(); });
@@ -3845,7 +3860,7 @@ const tipsHtml = (tips, del) => tips?.length ? `<div class="dtips"><div class="d
 function dishRecord(src) {
   const ings = src.ings, serv = Math.max(1, src.serv), v = ings.length ? per(ingTotal(ings), serv) : src.manual;
   return { name: src.name.trim().slice(0, 120), portion: (src.portion || "").trim().slice(0, 80) || (src.ean ? "1 portion" : `1 part (1/${serv})`), serv, ings,
-    kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), fv: r1(v.fv), recipe: ings.length ? ingsForClaude(ings).slice(0, 3000) : src.recipe, photo: src.photo || undefined, note: src.note || undefined, url: src.url || undefined, types: src.types?.length ? src.types : undefined, type: undefined, tips: src.tips?.length ? src.tips : undefined };
+    kcal: r0(v.kcal), p: r1(v.p), g: r1(v.g), l: r1(v.l), fv: r1(v.fv), recipe: ings.length ? ingsForClaude(ings).slice(0, 3000) : src.recipe, photo: src.photo || undefined, note: src.note || undefined, url: src.url || undefined, types: src.types?.length ? src.types : undefined, type: undefined, tips: src.tips?.length ? src.tips : undefined, partG: num(src.partG) > 0 ? r1(num(src.partG)) : undefined };
 }
 function saveDish() {
   if (!DD.name.trim() && DD.auto && S.foods[DD.id]) DD.name = S.foods[DD.id].name;

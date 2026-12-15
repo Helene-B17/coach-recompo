@@ -403,6 +403,8 @@ details.ai-box[open] summary::after { content: " ▴" }
 .dname { font-family: var(--display); font-size: 1.25rem !important; font-weight: 700; background: transparent !important; border: 0 !important; border-bottom: 2px solid var(--line) !important; border-radius: 0 !important; padding: 6px 2px !important }
 .dname:focus { border-bottom-color: var(--accent) !important; outline: none }
 .ds-top { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end }
+.ds-pg { grid-column: 1; grid-row: 2 }
+.ds-pg input { max-width: 9rem }
 .stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); height: 44px }
 .stepper button { width: 36px; height: 100%; border: 0; background: none; font-size: 1.15rem; font-weight: 700; color: var(--accent) }
 .stepper span { min-width: 26px; text-align: center; font-weight: 700 }
