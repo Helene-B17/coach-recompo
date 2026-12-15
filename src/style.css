@@ -1544,8 +1544,10 @@ a.linkbtn { text-decoration: none }
 .vit-n { display: grid; line-height: 1.25 }
 .vit-p { font-size: .9rem }
 .vit-p.ok { color: var(--ok) } .vit-p.mid { color: var(--accent) } .vit-p.low, .vit-p.warn { color: var(--warn) }
-.vit-b { grid-column: 2 / 4; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 9%, transparent); overflow: hidden }
-.vit-b i { display: block; height: 100%; border-radius: 99px; background: var(--accent) }
+.vit-b { grid-column: 2 / 4; display: flex; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 9%, transparent); overflow: hidden }
+.vit-b i { display: block; flex: none; height: 100%; border-radius: 99px; background: var(--accent) }
+.vit-b i.td { opacity: .4; border-radius: 0 99px 99px 0; margin-left: -3px; padding-left: 3px; box-sizing: content-box }
+.vit-was { font-weight: 400; color: var(--muted) }
 .vit-b i.ok { background: var(--ok) } .vit-b i.low, .vit-b i.warn { background: var(--warn) }
 .vit-h { align-items: center; flex-wrap: nowrap }
 .vit-tg { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer }

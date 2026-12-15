@@ -550,7 +550,8 @@ const HELP = {
   backup: "Tes données restent sur ce téléphone. Fais une sauvegarde de temps en temps : elle te permet de tout récupérer si tu changes de téléphone ou vides Chrome.",
   ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Quand ton petit-déj, ton déjeuner et ton dîner sont notés, seuls de petits compléments (laitage, graines, whey neutre ou protéine de pois glissée dans une soupe, une compote, un lait…) sont proposés, pas un repas de plus ; ils s'ajoutent au repas du moment (le dîner le soir). Elles changent chaque jour, et 🔄 en propose d'autres.<br><br><b>✨ Idées de Claude</b> : Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (« Tout réafficher » les fait revenir). <b>＋ Mon idée</b> crée les tiennes.`,
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>. Un jour se coche dès que tu cumules <b>25 minutes de renfo</b> : mini-séances « renfo » (bouton <b>✓ Fait</b> ou minuteur), renforcement, pilates, cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). Les mini-séances du jour s'additionnent ; un chiffre sous le jour montre où tu en es. La marche et le vélo comptent dans tes minutes mais pas ici.`,
-  micro: `<p><b>Période</b> : toujours les <b>7 derniers jours terminés</b> (hier et les 6 jours d'avant), quelle que soit la semaine affichée. Aujourd'hui compte à partir de demain. Moyenne par jour noté : un jour sans rien de noté ne baisse pas la moyenne.</p>
+  micro: `<p><b>Période</b> : toujours les <b>7 derniers jours terminés</b> (hier et les 6 jours d'avant), quelle que soit la semaine affichée. Moyenne par jour noté : un jour sans rien de noté ne baisse pas la moyenne.</p>
+    <p><b>Aujourd'hui</b> : ce que tu as déjà mangé s'ajoute en <b>partie plus claire</b> au bout de la barre (« 38 → 45 % »), sans faire baisser les autres. Les aliments notés aujourd'hui ne sont plus proposés dans « À ajouter ».</p>
     <p>Le pourcentage compare à l'apport recommandé par l'ANSES pour une femme adulte : fer 11 mg, calcium 950 mg, magnésium 300 mg, zinc 9,3 mg, vitamine B12 4 µg, vitamine D 15 µg, oméga-3 2,5 g, fibres 30 g, vitamine C 110 mg, folates 330 µg, iode 150 µg, potassium 3 500 mg. Le sel est un maximum (6 g).</p>
     <p><b>Polyphénols</b> : les antioxydants des plantes (huile d'olive vierge, fruits rouges, thé, café, cacao, noix, épices, oignon…). Il n'y a pas d'apport officiel : le repère de 1 000 mg par jour est celui d'une alimentation riche en végétaux. Valeurs de la base Phenol-Explorer.</p>
     <p><b>Diversité végétale</b> : le nombre de plantes différentes sur les 7 jours (légumes, fruits, céréales, légumineuses, noix, graines, huile d'olive, cacao, café, thé…), chaque plante une seule fois. Herbes et épices comptent ¼. Viser 30 par semaine nourrit un microbiote plus varié. Touche la ligne pour voir la liste.</p>
@@ -1393,7 +1394,7 @@ function scoreRing(pct, n) {
 }
 /* ---------- vitamins and minerals: average per finished day noted, from the foods' names (reference table)
    or the Open Food Facts values of a scanned product ---------- */
-function microDays(sts) {
+function microDays(sts, per) {
   const base = baseFoods(true), byId = new Map(base.filter(f => f.mi).map(f => [f.id, f.mi])), byName = new Map(base.filter(f => f.mi).map(f => [lc(f.name), f.mi]));
   const per100 = (name, mi) => { const r = microRef(name); return mi ? { ...(r || {}), ...mi } : r; };
   const sum = Object.fromEntries(MICRO.map(([k]) => [k, 0]));
@@ -1416,7 +1417,7 @@ function microDays(sts) {
       for (const it of dsh.ings) add(per100(it.name, byId.get(it.src)), it.unit === "g" ? num(it.amount) * k : 0, ingVals(it).kcal * k, it.name);
     } else { const a = entryAmount(e); add(per100(e.name, e.mi || byName.get(lc(e.name))), a ? a.g0 * q : 0, num(e.kcal) * q, e.name); }
   } if (fday) fdays++; }
-  const n = sts.length || 1;
+  const n = per || sts.length || 1;
   const top = k => [...src.values()].filter(r => r.v[k] > 0).sort((a, b) => b.v[k] - a.v[k]).map(r => ({ name: r.name, v: r.v[k] / n, pct: sum[k] ? r.v[k] / sum[k] : 0 }));
   return { avg: Object.fromEntries(MICRO.map(([k]) => [k, sum[k] / n])), top, cover: kcal ? known / kcal : 0, n: sts.length,
     plants: [...plants].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), div: [...plants.values()].reduce((a, q) => a + q, 0),
@@ -1432,7 +1433,7 @@ function famKey(name) {
     .map(w => w.length > 3 ? w.replace(/(eaux|aux)$/, m => m === "eaux" ? "eau" : "al").replace(/[sx]$/, "") : w);
   return ws.find(w => !FAM_SKIP.has(w)) || ws[0] || "";
 }
-function fixFoods(k, ref) {
+function fixFoods(k, ref, skip) {
   const today = TODAY(), from = addDays(today, -60), mine = new Map();
   const put = (name, g) => { if (!name || !(g > 0)) return; const key = lc(name).replace(/\s*\(.*?\)/g, "").trim(), v = microVal(name, k) * g / 100, o = mine.get(key); if (!o || v > o.v) mine.set(key, { name, v, g }); };
   for (const [dk, d] of Object.entries(S.days)) { if (dk < from || dk > today) continue;
@@ -1446,8 +1447,10 @@ function fixFoods(k, ref) {
     .filter(x => x.v >= min && !seen.has(lc(x.name).replace(/\s*\(.*?\)/g, "").trim())).sort((a, b) => b.v - a.v);
   const out = [], w1 = new Set();
   // shown name: no "(…)" nor " · brand"
-  for (const x of [...pick, ...app].sort((a, b) => b.v - a.v)) { const n = x.name.replace(/\s*\(.*?\)/g, "").replace(/\s*·.*$/, "").trim(), w = famKey(n);
-    if (!n || w1.has(w)) continue; w1.add(w); out.push({ n: n[0].toLowerCase() + n.slice(1), raw: x.name, g: x.g }); if (out.length === 3) break; }
+  // fruits and vegetables out of season come after every other food
+  const mo = dateOf(today).getMonth() + 1, fv = n => SEASON.filter(x => lc(n).includes(lc(x.n).replace(/s$/, ""))), off = n => { const l = fv(n); return l.length > 0 && !l.some(x => x.m.includes(mo)); };
+  for (const x of [...pick, ...app].sort((a, b) => off(a.name) - off(b.name) || b.v - a.v)) { const n = x.name.replace(/\s*\(.*?\)/g, "").replace(/\s*·.*$/, "").trim(), w = famKey(n);
+    if (!n || w1.has(w) || skip?.has(w)) continue; w1.add(w); out.push({ n: n[0].toLowerCase() + n.slice(1), raw: x.name, g: x.g }); if (out.length === 3) break; }
   return out;
 }
 // app foods that bring a plant not eaten this week, rarely eaten ones included; one plant per food first,
@@ -1473,20 +1476,24 @@ function renderMicro() {
   const el = $("#histMicro"); if (!el) return;
   const today = TODAY(), keys = Array.from({ length: 7 }, (_, i) => addDays(today, i - 7));
   const days = keys.map(k => ({ k, d: day(k) })).filter(s => s.d.entries.length);
-  if (!days.length) { el.hidden = true; return; }
-  const m = microDays(days), fmt = (v, u) => (u === "g" ? fr(r1(v)) : v >= 100 ? nf(v) : fr(r1(v))) + " " + u, open = !!S.settings.vitOpen;
+  const td = { k: today, d: day(today) }, hasTd = td.d.entries.length > 0;
+  if (!days.length && !hasTd) { el.hidden = true; return; }
+  // m: the 7 finished days; mt: the same plus what is noted today, still per finished day (a half-noted day lowers nothing)
+  const m = microDays(days), mt = hasTd ? microDays([...days, td], Math.max(1, days.length)) : m, fmt = (v, u) => (u === "g" ? fr(r1(v)) : v >= 100 ? nf(v) : fr(r1(v))) + " " + u, open = !!S.settings.vitOpen;
   const dm = k => dateOf(k).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }), span = `${dm(keys[0])} – ${dm(keys[6])}`;
   const cls = (pct, max) => max === "max" ? (pct > 100 ? "warn" : "ok") : pct >= 100 ? "ok" : pct >= 70 ? "mid" : "low";
-  const rows = MICRO.map(([k, label, u, ref, icon, max]) => { const v = m.avg[k], pct = v / ref * 100; return { k, label, icon, pct, ok: max === "max" ? pct <= 100 : pct >= 100, cls: cls(pct, max), val: `${fmt(v, u)} / ${max === "max" ? "max " : max === "rep" ? "repère " : ""}${fmt(ref, u)}` }; });
-  const dv = m.div / DIV_GOAL * 100, fp = m.fdays / m.n * 100;
-  rows.push({ k: "div", label: "Diversité végétale", icon: "🌈", pct: dv, ok: dv >= 100, cls: cls(dv), val: `${fr(r1(m.div))} plante${m.div >= 2 ? "s" : ""} / ${DIV_GOAL}` },
-    { k: "ferm", label: "Aliments fermentés", icon: "🫙", pct: fp, ok: fp >= 100, cls: cls(fp), val: `${m.fdays} jour${m.fdays > 1 ? "s" : ""} / ${m.n}` });
+  const rows = MICRO.map(([k, label, u, ref, icon, max]) => { const v = mt.avg[k], pct = v / ref * 100; return { k, label, icon, pct, base: m.avg[k] / ref * 100, ok: max === "max" ? pct <= 100 : pct >= 100, cls: cls(pct, max), val: `${fmt(v, u)} / ${max === "max" ? "max " : max === "rep" ? "repère " : ""}${fmt(ref, u)}` }; });
+  const dv = mt.div / DIV_GOAL * 100, fp = m.fdays / Math.max(1, m.n) * 100;
+  rows.push({ k: "div", label: "Diversité végétale", icon: "🌈", pct: dv, base: m.div / DIV_GOAL * 100, ok: dv >= 100, cls: cls(dv), val: `${fr(r1(mt.div))} plante${mt.div >= 2 ? "s" : ""} / ${DIV_GOAL}` },
+    { k: "ferm", label: "Aliments fermentés", icon: "🫙", pct: fp, base: fp, ok: fp >= 100, cls: cls(fp), val: `${m.fdays} jour${m.fdays > 1 ? "s" : ""} / ${m.n}` });
+  // foods noted today (and their dishes' ingredients): no longer suggested
+  const tdFams = new Set(); for (const e of td.d.entries) { tdFams.add(famKey(e.name || "")); for (const it of dishOfEntry(e)?.ings || []) tdFams.add(famKey(it.name || "")); }
   const nOk = rows.filter(r => r.ok).length;
   // the nutrients well below their reference (not salt), lowest first, with foods to fill them
   const lows = rows.filter(r => MICRO.some(x => x[0] === r.k && x[5] !== "max") && r.pct < 70).sort((a, b) => a.pct - b.pct)
-    .map(r => ({ ...r, fix: fixFoods(r.k, MICRO.find(x => x[0] === r.k)[3]) })).filter(r => r.fix.length);
+    .map(r => ({ ...r, fix: fixFoods(r.k, MICRO.find(x => x[0] === r.k)[3], tdFams) })).filter(r => r.fix.length);
   // plant diversity: new plants for the week, even ones rarely eaten (in season and helping another low nutrient first)
-  const eaten = new Set(m.plants.map(p => p[0])), newPlant = name => plantsOf(name).some(p => p.q === 1 && !eaten.has(p.key));
+  const eaten = new Set(mt.plants.map(p => p[0])), newPlant = name => plantsOf(name).some(p => p.q === 1 && !eaten.has(p.key));
   if (dv < 70) { const fix = divFoods(newPlant, lows, today); if (fix.length) { lows.push({ ...rows.find(r => r.k === "div"), fix }); lows.sort((a, b) => a.pct - b.pct); } }
   const refOf = k => MICRO.find(x => x[0] === k)?.[3];
   // one line per food, with every low nutrient it helps (a food suggested for one may fill another too)
@@ -1503,22 +1510,23 @@ function renderMicro() {
   const fixOf = k => lowOf(k)?.fix;
   const fixLine = k => fixOf(k) ? `<p class="vit-fix">💡 <b>Pour en avoir plus</b> : ${fixOf(k).map(f => esc(f.n)).join(", ")}</p>` : "";
   const detail = k => {
-    if (k === "div") return (m.plants.length ? `<p class="vit-pl">${m.plants.map(([n, q]) => `<span class="vit-chip${q < 1 ? " q" : ""}">${esc(n)}</span>`).join("")}</p>` : `<p class="muted small">Aucune plante reconnue</p>`) + fixLine(k);
+    if (k === "div") return (mt.plants.length ? `<p class="vit-pl">${mt.plants.map(([n, q]) => `<span class="vit-chip${q < 1 ? " q" : ""}">${esc(n)}</span>`).join("")}</p>` : `<p class="muted small">Aucune plante reconnue</p>`) + fixLine(k);
     if (k === "ferm") return `<ol class="vit-src">${m.ferm.length ? m.ferm.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${t.days} jour${t.days > 1 ? "s" : ""}</span></div></li>`).join("") : `<li class="muted small">Aucun aliment fermenté noté</li>`}</ol>`;
-    const u = MICRO.find(x => x[0] === k)[2], all = m.top(k), top = VIT.all ? all : all.slice(0, 15);
+    const u = MICRO.find(x => x[0] === k)[2], all = mt.top(k), top = VIT.all ? all : all.slice(0, 15);
     return `<ol class="vit-src">${top.length ? top.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${fmt(t.v, u)}/j · ${Math.round(t.pct * 100)} %</span></div></li>`).join("") : `<li class="muted small">Aucune source reconnue</li>`}${all.length > top.length ? `<li class="vit-more"><button data-act="vit-all">Voir les ${all.length - top.length} autres</button></li>` : ""}</ol>` + fixLine(k);
   };
   el.hidden = false;
   el.innerHTML = `<div class="card-h vit-h"><button class="vit-tg" data-act="vit-tg" aria-expanded="${open}"><h2>Vitamines et minéraux</h2><span class="muted small num">${nOk}/${rows.length}</span><span class="vit-car" aria-hidden="true">${open ? "▴" : "▾"}</span></button>${helpQ("micro")}</div>
-    ${open ? `<p class="muted small">7 derniers jours · ${span}</p>
+    ${open ? `<p class="muted small">7 derniers jours · ${span}${hasTd ? " + aujourd'hui" : ""}</p>
     ${tipList.length ? `<div class="vit-lows"><p class="vit-lows-h">💡 <b>À ajouter</b></p>${tipList.map(t => `<button class="vit-low" data-act="vit-go" data-k="${t.ks[0]}"><span class="vit-low-t">${esc(t.n[0].toUpperCase() + t.n.slice(1))}</span><span class="vit-low-k">${t.ks.map(k => `<span>${lowOf(k).icon} ${esc(short(lowOf(k).label))}</span>`).join("")}</span></button>`).join("")}</div>` : ""}
-    <div class="vit">${VIT_GROUPS.map(([gname, ks]) => `<h3 class="vit-g">${gname}</h3>` + ks.map(k => rows.find(r => r.k === k)).filter(Boolean).map(({ k, label, icon, pct, cls: c, val }) => {
+    <div class="vit">${VIT_GROUPS.map(([gname, ks]) => `<h3 class="vit-g">${gname}</h3>` + ks.map(k => rows.find(r => r.k === k)).filter(Boolean).map(({ k, label, icon, pct, base, cls: c, val }) => {
+      const up = Math.round(pct) > Math.round(base), wb = Math.min(100, base), wt = Math.min(100, pct);
       const sel = VIT.k === k;
       return `<button class="vit-r" data-act="vit-src" data-k="${k}" aria-expanded="${sel}"><span class="vit-i" aria-hidden="true">${icon}</span><span class="vit-n"><b>${label}</b><span class="muted small num">${val}</span></span>
-        <b class="vit-p num ${c}">${Math.round(pct)} %</b><span class="vit-b" role="img" aria-label="${label} : ${Math.round(pct)} %"><i class="${c}" style="width:${Math.min(100, pct).toFixed(0)}%"></i></span></button>
+        <b class="vit-p num ${c}">${up ? `<span class="vit-was">${Math.round(base)} → </span>` : ""}${Math.round(pct)} %</b><span class="vit-b" role="img" aria-label="${label} : ${up ? `${Math.round(base)} % sans aujourd'hui, ` : ""}${Math.round(pct)} %"><i class="${c}" style="width:${wb.toFixed(1)}%"></i>${up && wt > wb ? `<i class="${c} td" style="width:${(wt - wb).toFixed(1)}%"></i>` : ""}</span></button>
         ${sel ? detail(k) : ""}`;
     }).join("")).join("")}</div>
-    <p class="muted small">Calculé sur ${Math.round(m.cover * 100)} % de ce que tu as mangé</p>` : ""}`;
+    <p class="muted small">Calculé sur ${Math.round(mt.cover * 100)} % de ce que tu as mangé</p>` : ""}`;
 }
 function renderWeek() {
   const keys = periodKeys(), today = TODAY(), sts = keys.map(dayStats), past = sts.filter(s => s.k <= today);
