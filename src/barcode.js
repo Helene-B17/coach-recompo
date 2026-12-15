@@ -81,7 +81,9 @@ export async function lookupBarcode(code) {
 }
 
 // sprouted seeds (Germ'line, alfalfa…): eaten by the handful, in grams, whatever the database says
-export const SPROUTS = { test: n => /germ['’]?\s?line|germ(e|é|ée)s?(?![a-z])|graines? (à|a) germer|alfalfa|luzerne|pousses? de (radis|brocoli|poireau|moutarde|tournesol|alfalfa|luzerne|soja|haricots? mungo|fenugrec|lentilles?|pois)/i.test(n) && !/flocon|farine|poudre|huile|pain|germes? de bl[eé]/i.test(n) };
+export const SPROUTS = { test: n => /germ['’]?\s?line|germ(e|é|ée)s?(?![a-z])|graines? (à|a) germer|alfalfa|luzerne|pousses? de (radis|brocoli|poireau|moutarde|tournesol|alfalfa|luzerne|fenugrec|lentilles?|pois)/i.test(n) && !/flocon|farine|poudre|huile|pain|germes? de bl[eé]|soja|mungo/i.test(n) };
+// bean sprouts (soja, mungo) are eaten by the 100 g like any vegetable: 100 g = 1 portion, not the 20 g handful rule
+export const BEAN_SPROUTS = /(pousses?|germes?) de (soja|haricots? mungo)|soja germ|mungo germ/i;
 
 const asSprout = r => r && !r.sprout && SPROUTS.test(r.name || "") ? { ...r, portion: 20, sq: 0, serving: { n: "poignée", g: 20 }, prepared: false, liquid: false, sprout: true } : r;
 

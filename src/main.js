@@ -21,7 +21,7 @@ function restoreDishDraft() {
   } catch { /* bad draft */ }
 }
 const aiMessage = async e => { try { return (await AI()).aiMessage(e); } catch (x) { return "Pas de connexion internet. Réessaie quand tu es en ligne."; } };
-import { canScanLive, startScanner, lookupBarcode, searchProducts, SPROUTS } from "./barcode.js";
+import { canScanLive, startScanner, lookupBarcode, searchProducts, SPROUTS, BEAN_SPROUTS } from "./barcode.js";
 import { libraSupported, weighLibra, openLibra, LIBRA_STEPS, NAB } from "./libra.js";
 import { MICRO, microRef, plantsOf, isFermented } from "./micro.js";
 import { hasToken, loadGis, gisReady, connect as watchConnect, revoke as watchRevoke, exercises as watchExercises, dayTotals as watchTotals, stepWindows as watchSteps } from "./watch.js";
@@ -152,7 +152,8 @@ const NUT_RX = /^(amandes?|noix|noix de cajou|noisettes?|pistaches?|noix de p[e�
 // and a 20 g handful counts as 1 portion of vegetables (version 3): foods, past entries and dish ingredients are filled in once
 const SPROUT_FV = 0.05; // portions per gram
 function migrateSprouts() {
-  if (S.settings.sproutFix >= 3) return;
+  if (S.settings.sproutFix >= 4) return;
+  if (S.settings.sproutFix === 3) { fixBeanSprouts(); S.settings.sproutFix = 4; return; }
   if (!(S.settings.sproutFix >= 2)) for (const [id, b] of Object.entries(S.base || {})) {
     if (!b?.name || !SPROUTS.test(b.name) || (!b.ml && num(b.grams) > 0 && num(b.grams) <= 50)) continue;
     const g0 = num(b.grams) || 100, k = 20 / g0;
@@ -167,6 +168,19 @@ function migrateSprouts() {
     ings(e.dish?.ings);
     if (!SPROUTS.test(e.name || "")) continue;
     const a = entryAmount(e); if (a && !a.ml) e.fv = r1(a.g0 * SPROUT_FV);
+  }
+  S.settings.sproutFix = 4;
+}
+// version 3 counted bean sprouts (soja, mungo) like the small seeds: back to a vegetable, 100 g = 1 portion (1,1 per 100 g)
+const BEAN_FV = 0.011;
+function fixBeanSprouts() {
+  for (const b of Object.values(S.base || {})) if (b?.name && BEAN_SPROUTS.test(b.name) && num(b.grams) > 0) b.fv = r1(num(b.grams) * BEAN_FV);
+  const ings = l => { for (const it of l || []) if (it?.b && BEAN_SPROUTS.test(it.name || "")) it.b.fv = BEAN_FV; };
+  for (const f of Object.values(S.foods)) ings(f.ings);
+  for (const d of Object.values(S.days)) for (const e of d.entries || []) {
+    ings(e.dish?.ings);
+    if (!BEAN_SPROUTS.test(e.name || "")) continue;
+    const a = entryAmount(e); if (a && !a.ml) e.fv = r1(a.g0 * BEAN_FV);
   }
 }
 function migrateNuts() {
@@ -571,7 +585,7 @@ function showHelp(btn) {
   pop.style.left = left + "px"; pop.style.top = top + "px";
 }
 document.addEventListener("pointerdown", e => { if (helpBtn && !e.target.closest("#helpPop") && e.target.closest("[data-act=help]") !== helpBtn) closeHelp(); }, true);
-addEventListener("scroll", () => { if (helpBtn) closeHelp(); }, true);
+addEventListener("scroll", e => { if (helpBtn && !(e.target instanceof Element && e.target.closest("#helpPop"))) closeHelp(); }, true); // scrolling a long bubble keeps it open
 addEventListener("keydown", e => { if (e.key === "Escape") closeHelp(); });
 
 const FV_ICONS = ["🍎", "🥕", "🥦", "🍓", "🍅", "🍐", "🥒", "🍊", "🫐", "🥬"];

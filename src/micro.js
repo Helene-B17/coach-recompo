@@ -282,7 +282,7 @@ const PLANTS = [
 // the plants a food name brings (a dish name can name several: "salade de lentilles aux carottes")
 export function plantsOf(name) {
   const n = norm(name); if (/^(eau|tisane|infusion)\b|whey|proteine en poudre|sel\b/.test(n)) return [];
-  const sprout = PLANTS.find(p => p.key === "graines germées"); if (sprout.rx.test(n)) return [sprout]; // "(alfalfa, radis, brocoli…)" names the seeds, not vegetables
+  const sprout = PLANTS.find(p => p.key === "graines germées"); if (sprout.rx.test(n) && !/soja|mungo/.test(n)) return [sprout]; // "(alfalfa, radis, brocoli…)" names the seeds, not vegetables
   const out = [], seen = new Set();
   for (const p of PLANTS) if (p.rx.test(n) && !seen.has(p.key)) { seen.add(p.key); out.push(p); }
   return out;
