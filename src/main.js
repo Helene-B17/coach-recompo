@@ -542,7 +542,7 @@ const HELP = {
     <p><b>Polyphénols</b> : les antioxydants des plantes (huile d'olive vierge, fruits rouges, thé, café, cacao, noix, épices, oignon…). Il n'y a pas d'apport officiel : le repère de 1 000 mg par jour est celui d'une alimentation riche en végétaux. Valeurs de la base Phenol-Explorer.</p>
     <p><b>Diversité végétale</b> : le nombre de plantes différentes sur les 7 jours (légumes, fruits, céréales, légumineuses, noix, graines, huile d'olive, cacao, café, thé…), chaque plante une seule fois. Herbes et épices comptent ¼. Viser 30 par semaine nourrit un microbiote plus varié. Touche la ligne pour voir la liste.</p>
     <p><b>Aliments fermentés</b> : les jours avec au moins un aliment fermenté encore vivant (yaourt, kéfir, skyr, fromage blanc, légumes lacto-fermentés, choucroute crue, kimchi, miso, kombucha). L'idéal : un peu chaque jour.</p>
-    <p><b>Peu de…</b> : en haut, les 2 nutriments les plus bas (sous 70 %) avec 3 aliments pour en avoir plus : d'abord ceux que tu manges déjà, puis des aliments courants. Touche pour voir le détail.</p>
+    <p><b>À ajouter</b> : en haut, des aliments pour remonter les nutriments sous 70 % : d'abord ceux que tu manges déjà, puis des aliments courants. Chaque aliment liste les manques qu'il aide à combler, ceux qui en comblent le plus en premier. Touche pour voir le détail du nutriment.</p>
     <p><b>Petites icônes</b> à côté des aliments : 🫒 riche en polyphénols, 🌱 graines germées, 🫙 fermenté. Un plat les prend de ses ingrédients.</p>
     <p>Les valeurs viennent d'une table de référence (proche de la table Ciqual) reconnue par le nom de l'aliment, ou d'Open Food Facts pour un produit scanné. Les aliments non reconnus ne comptent pas : la dernière ligne dit quelle part de ce que tu as mangé est calculée. Touche un nutriment pour voir tes 15 principales sources. La vitamine D vient surtout du soleil : un chiffre bas en hiver est courant, parles-en à ton médecin.</p>`,  hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, activité, fruits et légumes) sur les jours terminés ; aujourd'hui n'ajoute que les objectifs déjà atteints, jamais de pénalité. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail. La comparaison avec la période d'avant porte sur le même nombre de jours terminés. Les jours à venir que tu as déjà remplis s'affichent en clair ; « Prévu » donne le score si tu suis ce que tu as prévu.",
   lbprof: "Les profils enregistrés dans ta balance, avec leur année de naissance. « Nabooru » est celui que Nabooru utilise pour tes pesées (nom NAB). « sur 8 » : le nombre de profils que la balance accepte au maximum.<br><br>✕ supprime un profil de la balance, avec les pesées qu'elle gardait pour lui. Tes mesures dans Nabooru ne changent pas. Si tu supprimes celui de Nabooru, il est recréé à la prochaine pesée.",
@@ -1411,18 +1411,19 @@ function microDays(sts) {
 const NOT_MY_DIET = /poulet|dinde|boeuf|bœuf|porc|jambon|lardon|bacon|saucisse|veau|agneau|canard|steak|merguez|chorizo|salami|cabillaud|colin|merlu|lieu|sardine|crevette|gambas|moule|poisson blanc|oeufs? (durs?|poch|coque|mollet)|œufs? (durs?|poch|coque|mollet)/i;
 function fixFoods(k, ref) {
   const today = TODAY(), from = addDays(today, -60), mine = new Map();
-  const put = (name, g) => { if (!name || !(g > 0)) return; const key = lc(name).replace(/\s*\(.*?\)/g, "").trim(), v = microVal(name, k) * g / 100, o = mine.get(key); if (!o || v > o.v) mine.set(key, { name, v }); };
+  const put = (name, g) => { if (!name || !(g > 0)) return; const key = lc(name).replace(/\s*\(.*?\)/g, "").trim(), v = microVal(name, k) * g / 100, o = mine.get(key); if (!o || v > o.v) mine.set(key, { name, v, g }); };
   for (const [dk, d] of Object.entries(S.days)) { if (dk < from || dk > today) continue;
     for (const e of d.entries || []) { const dsh = dishOfEntry(e);
       if (dsh?.ings?.length) { const sv = Math.max(1, num(dsh.serv, 1)); for (const it of dsh.ings) if (it.unit === "g") put(it.name, num(it.amount) / sv); }
       else put(e.name, entryAmount(e)?.g0); } }
   const min = ref * .08, pick = [...mine.values()].filter(x => x.v >= min).sort((a, b) => b.v - a.v);
   const seen = new Set(pick.map(x => lc(x.name).replace(/\s*\(.*?\)/g, "").trim()));
-  const app = baseFoods().filter(f => num(f.grams) > 0 && !NOT_MY_DIET.test(f.name)).map(f => ({ name: f.name, v: microVal(f.name, k) * num(f.grams) / 100 }))
+  const app = baseFoods().filter(f => num(f.grams) > 0 && !NOT_MY_DIET.test(f.name)).map(f => ({ name: f.name, g: num(f.grams), v: microVal(f.name, k) * num(f.grams) / 100 }))
     .filter(x => x.v >= min && !seen.has(lc(x.name).replace(/\s*\(.*?\)/g, "").trim())).sort((a, b) => b.v - a.v);
   const out = [], w1 = new Set();
-  for (const x of [...pick.slice(0, 3), ...app]) { const n = x.name.replace(/\s*\(.*?\)/g, "").trim(), w = lc(n).split(/[\s,'’-]+/)[0];
-    if (w1.has(w)) continue; w1.add(w); out.push(n[0].toLowerCase() + n.slice(1)); if (out.length === 3) break; }
+  // shown name: no "(…)" nor " · brand"
+  for (const x of [...pick.slice(0, 3), ...app]) { const n = x.name.replace(/\s*\(.*?\)/g, "").replace(/\s*·.*$/, "").trim(), w = lc(n).split(/[\s,'’-]+/)[0];
+    if (!n || w1.has(w)) continue; w1.add(w); out.push({ n: n[0].toLowerCase() + n.slice(1), raw: x.name, g: x.g }); if (out.length === 3) break; }
   return out;
 }
 const VIT = { k: null, last: null };
@@ -1444,9 +1445,19 @@ function renderMicro() {
   // the nutrients well below their reference (not salt), lowest first, with foods to fill them
   const lows = rows.filter(r => MICRO.some(x => x[0] === r.k && x[5] !== "max") && r.pct < 70).sort((a, b) => a.pct - b.pct)
     .map(r => ({ ...r, fix: fixFoods(r.k, MICRO.find(x => x[0] === r.k)[3]) })).filter(r => r.fix.length);
-  const peuDe = l => (/^[aeiouyéèêàâôîœ]/i.test(l) ? "Peu d'" : "Peu de ") + l[0].toLowerCase() + l.slice(1);
-  const fixOf = k => lows.find(r => r.k === k)?.fix;
-  const fixLine = k => fixOf(k) ? `<p class="vit-fix">💡 <b>Pour en avoir plus</b> : ${fixOf(k).map(esc).join(", ")}</p>` : "";
+  // one line per food, with every low nutrient it helps (a food suggested for one may fill another too)
+  // the 4 lowest only; each one gets at least its best food, then the foods that help the most of them
+  const lows4 = lows.slice(0, 4), tips = new Map();
+  for (const r of lows4) for (const f of r.fix) { const key = lc(f.n); if (!tips.has(key)) tips.set(key, { ...f, ks: [] }); }
+  for (const t of tips.values()) for (const r of lows4) { const ref = MICRO.find(x => x[0] === r.k)[3];
+    if (r.fix.some(f => lc(f.n) === lc(t.n)) || microVal(t.raw, r.k) * num(t.g) / 100 >= ref * .15) t.ks.push(r.k); }
+  const tipList = [];
+  for (const r of lows4) if (!tipList.some(t => t.ks.includes(r.k))) { const t = tips.get(lc(r.fix[0].n)); if (t) tipList.push(t); }
+  for (const t of [...tips.values()].sort((a, b) => b.ks.length - a.ks.length)) { if (tipList.length >= 4) break; if (!tipList.includes(t)) tipList.push(t); }
+  const short = l => l.replace(/^Vitamine /, "vit. ").replace(/^[A-ZÉ]/, c => c.toLowerCase());
+  const lowOf = k => lows.find(r => r.k === k);
+  const fixOf = k => lowOf(k)?.fix;
+  const fixLine = k => fixOf(k) ? `<p class="vit-fix">💡 <b>Pour en avoir plus</b> : ${fixOf(k).map(f => esc(f.n)).join(", ")}</p>` : "";
   const detail = k => {
     if (k === "div") return m.plants.length ? `<p class="vit-pl">${m.plants.map(([n, q]) => `<span class="vit-chip${q < 1 ? " q" : ""}">${esc(n)}</span>`).join("")}</p>` : `<p class="muted small">Aucune plante reconnue</p>`;
     if (k === "ferm") return `<ol class="vit-src">${m.ferm.length ? m.ferm.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${t.days} jour${t.days > 1 ? "s" : ""}</span></div></li>`).join("") : `<li class="muted small">Aucun aliment fermenté noté</li>`}</ol>`;
@@ -1455,8 +1466,8 @@ function renderMicro() {
   };
   el.hidden = false;
   el.innerHTML = `<div class="card-h vit-h"><button class="vit-tg" data-act="vit-tg" aria-expanded="${open}"><h2>Vitamines et minéraux</h2><span class="muted small num">${nOk}/${rows.length}</span><span class="vit-car" aria-hidden="true">${open ? "▴" : "▾"}</span></button>${helpQ("micro")}</div>
-    ${open ? `<p class="muted small">7 derniers jours · ${span} · ${m.n} jour${m.n > 1 ? "s" : ""} noté${m.n > 1 ? "s" : ""}</p>
-    ${lows.length ? `<div class="vit-lows">${lows.slice(0, 2).map(r => `<button class="vit-low" data-act="vit-go" data-k="${r.k}"><span aria-hidden="true">${r.icon}</span><span class="vit-low-t"><b>${peuDe(r.label)}</b> : ${r.fix.map(esc).join(", ")}</span></button>`).join("")}</div>` : ""}
+    ${open ? `<p class="muted small">7 derniers jours · ${span}</p>
+    ${tipList.length ? `<div class="vit-lows"><p class="vit-lows-h">💡 <b>À ajouter</b></p>${tipList.map(t => `<button class="vit-low" data-act="vit-go" data-k="${t.ks[0]}"><span class="vit-low-t">${esc(t.n[0].toUpperCase() + t.n.slice(1))}</span><span class="vit-low-k">${t.ks.map(k => `<span>${lowOf(k).icon} ${esc(short(lowOf(k).label))}</span>`).join("")}</span></button>`).join("")}</div>` : ""}
     <div class="vit">${rows.map(({ k, label, icon, pct, cls: c, val }) => {
       const sel = VIT.k === k;
       return `<button class="vit-r" data-act="vit-src" data-k="${k}" aria-expanded="${sel}"><span class="vit-i" aria-hidden="true">${icon}</span><span class="vit-n"><b>${label}</b><span class="muted small num">${val}</span></span>

@@ -1572,7 +1572,10 @@ button.vit-r[aria-expanded="true"] .vit-n b { color: var(--accent) }
 .ms-sub { display: flex; align-items: center; gap: 2px; min-width: 0 }
 .ms-sub .htags { margin-left: 8px }
 .ms-sub .ms-qty { justify-self: auto }
-.vit-lows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 2px 0 8px; min-width: 0 }
-.vit-low { min-width: 0; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--warn, #d97706) 35%, var(--line)); background: color-mix(in srgb, var(--warn, #d97706) 8%, var(--surface)); color: inherit; font: inherit; font-size: .88rem; text-align: left; cursor: pointer }
-.vit-low-t { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2 }
+.vit-lows { display: grid; grid-template-columns: minmax(0, 1fr); margin: 2px 0 8px; min-width: 0; padding: 4px 4px 4px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--warn, #d97706) 35%, var(--line)); background: color-mix(in srgb, var(--warn, #d97706) 8%, var(--surface)) }
+.vit-lows-h { margin: 4px 8px 2px; font-size: .88rem }
+.vit-low { min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; min-height: 44px; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: .88rem; text-align: left; cursor: pointer }
+.vit-low + .vit-low { border-top: 1px solid color-mix(in srgb, var(--warn, #d97706) 20%, transparent); border-radius: 0 }
+.vit-low-t { min-width: 0; overflow-wrap: anywhere }
+.vit-low-k { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: .78rem; color: var(--muted) }
 .vit-fix { margin: -2px 0 6px 38px; padding: 8px 12px; border-radius: 12px; background: var(--accent-soft); font-size: .88rem }
