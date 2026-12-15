@@ -1429,6 +1429,8 @@ function fixFoods(k, ref) {
 const VIT = { k: null, last: null };
 // always the 7 finished days before today, whatever period the history shows
 const DIV_GOAL = 30;
+// shown order: by family, the same every week
+const VIT_GROUPS = [["Vitamines", ["vc", "d", "b9", "b12"]], ["Minéraux", ["fe", "ca", "mg", "zn", "k", "iode", "sel"]], ["Autres", ["fib", "o3", "poly", "div", "ferm"]]];
 function renderMicro() {
   const el = $("#histMicro"); if (!el) return;
   const today = TODAY(), keys = Array.from({ length: 7 }, (_, i) => addDays(today, i - 7));
@@ -1468,12 +1470,12 @@ function renderMicro() {
   el.innerHTML = `<div class="card-h vit-h"><button class="vit-tg" data-act="vit-tg" aria-expanded="${open}"><h2>Vitamines et minéraux</h2><span class="muted small num">${nOk}/${rows.length}</span><span class="vit-car" aria-hidden="true">${open ? "▴" : "▾"}</span></button>${helpQ("micro")}</div>
     ${open ? `<p class="muted small">7 derniers jours · ${span}</p>
     ${tipList.length ? `<div class="vit-lows"><p class="vit-lows-h">💡 <b>À ajouter</b></p>${tipList.map(t => `<button class="vit-low" data-act="vit-go" data-k="${t.ks[0]}"><span class="vit-low-t">${esc(t.n[0].toUpperCase() + t.n.slice(1))}</span><span class="vit-low-k">${t.ks.map(k => `<span>${lowOf(k).icon} ${esc(short(lowOf(k).label))}</span>`).join("")}</span></button>`).join("")}</div>` : ""}
-    <div class="vit">${rows.map(({ k, label, icon, pct, cls: c, val }) => {
+    <div class="vit">${VIT_GROUPS.map(([gname, ks]) => `<h3 class="vit-g">${gname}</h3>` + ks.map(k => rows.find(r => r.k === k)).filter(Boolean).map(({ k, label, icon, pct, cls: c, val }) => {
       const sel = VIT.k === k;
       return `<button class="vit-r" data-act="vit-src" data-k="${k}" aria-expanded="${sel}"><span class="vit-i" aria-hidden="true">${icon}</span><span class="vit-n"><b>${label}</b><span class="muted small num">${val}</span></span>
         <b class="vit-p num ${c}">${Math.round(pct)} %</b><span class="vit-b" role="img" aria-label="${label} : ${Math.round(pct)} %"><i class="${c}" style="width:${Math.min(100, pct).toFixed(0)}%"></i></span></button>
         ${sel ? detail(k) : ""}`;
-    }).join("")}</div>
+    }).join("")).join("")}</div>
     <p class="muted small">Calculé sur ${Math.round(m.cover * 100)} % de ce que tu as mangé</p>` : ""}`;
 }
 function renderWeek() {

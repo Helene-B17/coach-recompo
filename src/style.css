@@ -1536,6 +1536,8 @@ a.linkbtn { text-decoration: none }
 .vit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 8px 0 }
 .vit-r { min-width: 0; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px }
 .vit-i { font-size: 1.2rem; text-align: center }
+.vit-g { margin: 8px 0 -2px; font-size: .78rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted) }
+.vit-g:first-child { margin-top: 0 }
 .vit-n { display: grid; line-height: 1.25 }
 .vit-p { font-size: .9rem }
 .vit-p.ok { color: var(--ok) } .vit-p.mid { color: var(--accent) } .vit-p.low, .vit-p.warn { color: var(--warn) }
