@@ -777,7 +777,7 @@ function entryIngs(e) {
   return `<div class="ms-ings">${f.ings.map((it, i) => {
     const sc = { ...it, amount: num(it.amount) * k }, v = ingVals(sc), key = e.id + ":" + i, open = MS.ing === key, del = MS.ingDel === key && f.ings.length > 1;
     const row = `<button class="ms-ing" data-act="ms-ing" data-k="${key}" aria-expanded="${open}">
-      <span class="ms-ing-n">${esc(it.name)}${ingDots(f.ings, i)}</span><span class="muted small num">${esc(ingLabel(sc))}</span>
+      <span class="ms-ing-n">${esc(it.name)}${ingDots(f.ings, i)}</span><span class="muted small num">${esc(ingLabel(sc))}${htags(it.name)}</span>
       ${open ? `<span class="ms-ing-d"><b class="num">${r0(v.kcal)} kcal</b>${macLine(v.p, v.g, v.l)}</span>` : ""}</button>`
       + (open ? (q => `<div class="ms-ing-q"><span class="qty"><button data-act="ms-ing-q" data-k="${key}" data-d="-1" aria-label="Moins">−</button><input type="number" inputmode="decimal" min="0" step="any" class="num" data-k="${key}" value="${q.v}" aria-label="Quantité de ${esc(it.name)} dans ce repas"><button data-act="ms-ing-q" data-k="${key}" data-d="1" aria-label="Plus">+</button></span><span class="muted small">${q.u}</span></div>`)(ingEatQ(sc)) : "");
     return del ? `<div class="ms-ingr">${row}<button class="icobtn danger sm" data-act="ms-ing-del" data-k="${key}" aria-label="Retirer ${esc(it.name)} de ce repas" title="Retirer de ce repas">${TRASH_SVG}</button></div>` : row;
@@ -813,7 +813,7 @@ function renderMealSheet() {
       const dAmt = dsh ? `${e.qty === 1 && serv > 1 ? `1 part (1/${serv})` : `${fr(r1(e.qty))} part${e.qty > 1 ? "s" : ""}`}${(g => g ? " · " + fmtSize(g * e.qty, a?.ml) : "")(a?.g0 || dishPartWeight({ name: e.name })?.g0)}` : "";
       return `<div class="ms-e2${dsh ? " is-dish" : ""}${on ? " sel" : ""}">
         <div class="ms-row" role="button" tabindex="0" data-act="ms-tap" data-id="${e.id}" aria-label="${esc(e.name)}${sel ? (on ? ", sélectionné" : "") : dsh ? " : voir les ingrédients" : " : changer la quantité"}">${sel ? `<span class="ms-ck" aria-hidden="true">${on ? SVG('<path d="m6 12.5 4 4 8-9"/>') : ""}</span>` : foodAva(dsh ? { dish: dsh } : kindOf(e, K))}
-          <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}</b>${dsh && !sel ? `<span class="ms-sub">${htags(e.name, dsh)}<button class="ms-qty num" data-act="ms-qty" data-id="${e.id}" aria-label="Changer la quantité : ${esc(dAmt)}">${esc(dAmt)}${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', "ico")}</button></span>` : `<span class="muted small num">${htags(e.name)}${esc(dsh ? dAmt : amt)}</span>`}</span></div>
+          <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}</b>${dsh && !sel ? `<span class="ms-sub"><button class="ms-qty num" data-act="ms-qty" data-id="${e.id}" aria-label="Changer la quantité : ${esc(dAmt)}">${esc(dAmt)}${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', "ico")}</button>${htags(e.name, dsh)}</span>` : `<span class="muted small num">${esc(dsh ? dAmt : amt)}${htags(e.name)}</span>`}</span></div>
         <div class="ms-ft" data-act="${sel || !dsh ? "ms-tap" : "ms-open"}" data-id="${e.id}"><b class="num ms-kc">${r0(e.kcal * e.qty)}<small>kcal</small></b>${macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty, true)}${dsh && !sel ? `<button class="ms-ingt" data-act="ms-open" data-id="${e.id}" aria-expanded="${MS.open === e.id}">${dsh.ings.length} ingrédients <span aria-hidden="true">${MS.open === e.id ? "▴" : "▾"}</span></button>` : ""}</div>
         ${MS.open === e.id && !sel ? entryIngs(e) + `<div class="ms-delr"><button class="icobtn danger ms-del" data-act="ms-del" data-id="${e.id}" aria-label="Retirer ${esc(e.name)} du repas" title="Retirer du repas">${TRASH_SVG}</button></div>` : ""}
       </div>`; }).join("") : `<p class="muted small">Rien pour l'instant.</p>`}</div>
@@ -3227,7 +3227,7 @@ function foodRow(f, K, add = true) {
   const amt = one ? `1 ${xu.n}` : q !== 1 ? (g0 ? fmtSize(g0 * q, ml) : xTxt(q, f)) : f.portion;
   const sub = (k.dish?.ings?.length ? `${k.dish.ings.length} ingrédients · ` : "") + amt;
   return `<div class="frow${k.dish ? " is-dish" : ""}${add ? "" : " no-add"}">
-    <button class="frow-m" data-act="pick" data-id="${esc(f.id)}">${foodAva(k)}<span class="frow-t"><span class="nm">${isFavF(f.name) ? `<span class="fav-s" aria-label="Favori">⭐</span> ` : ""}${esc(f.name)}${k.dish ? PLAT_TAG : ""}</span><span class="mac">${htags(f.name, k.dish)}${esc(sub)}</span></span><span class="k num">${r0(f.kcal * q)}<small> kcal</small></span></button>
+    <button class="frow-m" data-act="pick" data-id="${esc(f.id)}">${foodAva(k)}<span class="frow-t"><span class="nm">${isFavF(f.name) ? `<span class="fav-s" aria-label="Favori">⭐</span> ` : ""}${esc(f.name)}${k.dish ? PLAT_TAG : ""}</span><span class="mac"><span class="mac-t">${esc(sub)}</span>${htags(f.name, k.dish)}</span></span><span class="k num">${r0(f.kcal * q)}<small> kcal</small></span></button>
     ${add ? `<button class="frow-add" data-act="quick-add" data-id="${esc(f.id)}" aria-label="Ajouter ${esc(f.name)}">${PLUS_SVG}</button>` : `<span class="frow-ed" aria-hidden="true">›</span>`}</div>`;
 }
 function addCats(q) {

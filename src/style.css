@@ -1566,8 +1566,11 @@ button.vit-r[aria-expanded="true"] .vit-n b { color: var(--accent) }
 .w-sync:disabled { opacity: .6 }
 .w-badge { color: var(--accent); font-weight: 600 }
 /* health marks (polyphenols, sprouted, fermented): tiny, never wrap the row */
-.htags { display: inline-block; font-size: .72rem; letter-spacing: -1px; margin-right: 5px; white-space: nowrap; vertical-align: 1px }
+.htags { display: inline-block; flex: 0 0 auto; font-size: .72rem; letter-spacing: -1px; margin-left: 6px; white-space: nowrap; vertical-align: 1px }
+.frow .mac { display: flex; align-items: center; min-width: 0 }
+.frow .mac-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .ms-sub { display: flex; align-items: center; gap: 2px; min-width: 0 }
+.ms-sub .htags { margin-left: 8px }
 .ms-sub .ms-qty { justify-self: auto }
 .vit-lows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 2px 0 8px; min-width: 0 }
 .vit-low { min-width: 0; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--warn, #d97706) 35%, var(--line)); background: color-mix(in srgb, var(--warn, #d97706) 8%, var(--surface)); color: inherit; font: inherit; font-size: .88rem; text-align: left; cursor: pointer }
