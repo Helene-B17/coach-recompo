@@ -1433,8 +1433,8 @@ function microDays(sts, per) {
     fdays, ferm: [...ferm.values()].map(r => ({ name: r.name, days: r.days.size })).sort((a, b) => b.days - a.days) };
 }
 // foods to fill a low nutrient: the ones you eat (last 60 days, at the amount you really ate) and the app's
-// common foods (at their usual portion), ranked together; only meat-free or tuna / salmon / mackerel.
-const NOT_MY_DIET = /poulet|dinde|boeuf|bœuf|porc|jambon|lardon|bacon|saucisse|veau|agneau|canard|steak|merguez|chorizo|salami|cabillaud|colin|merlu|lieu|sardine|crevette|gambas|moule|poisson blanc|oeufs? (durs?|poch|coque|mollet)|œufs? (durs?|poch|coque|mollet)/i;
+// common foods (at their usual portion), ranked together; only meat-free or tuna / trout / mackerel.
+const NOT_MY_DIET = /poulet|dinde|boeuf|bœuf|porc|jambon|lardon|bacon|saucisse|veau|agneau|canard|steak(?!.*v[ée]g[ée]tal)|merguez|chorizo|salami|saumon|cabillaud|colin|merlu|lieu|sardine|hareng|anchois|huitre|huître|calamar|dorade|daurade|crevette|gambas|moule|surimi|poisson blanc|oeufs? (durs?|poch|coque|mollet)|œufs? (durs?|poch|coque|mollet)/i;
 // food family of a name: "Filets maquereaux moutarde" and "Maquereau en conserve" are both "maquereau"
 const FAM_SKIP = new Set("filet pave tranche morceau dos longe conserve boite bocal de du des la le les en au aux a l d".split(" "));
 function famKey(name) {
@@ -2750,7 +2750,7 @@ const PN_GUESS = [
   ["conserve", /conserve|bocal|boite|\b(pois chiches|haricots (rouges|blancs)|flageolets|thon|maquereaux?|sardines?|tomates? (concassees?|pelees?)|coulis|mais doux|lentilles cuites)\b/],
   ["sucre", /\b(sucre|miel|confiture|chocolat|cacao|cereales|biscuits?|cafe|the|tisane|sirop|muesli|granola|beurre de cacahuete|puree d'amande)\b/],
   ["epices", /\b(sel|poivre|epices?|curry|cumin|paprika|curcuma|herbes|origan|thym|romarin|cannelle|moutarde|sauce|vinaigre|huile|bouillon|levure|piment|muscade|tahini?|ketchup|mayonnaise|pesto|ras el hanout|garam masala|zaatar|gomasio)\b/],
-  ["frigo", /\b(oeufs?|lait|yaourts?|skyr|fromages?|beurre|creme|tofu|tempeh|saumon|houmous|compote|feta|mozzarella|ricotta|cottage|kefir|parmesan|emmental|comte|chevre|faisselle|petits? suisses?|seitan|fromage blanc|graines germees|germ.?line|alfalfa|luzerne)\b/],
+  ["frigo", /\b(oeufs?|lait|yaourts?|skyr|fromages?|beurre|creme|tofu|tempeh|saumon|houmous|compote|feta|mozzarella|ricotta|cottage|kefir|parmesan|emmental|comte|chevre|faisselle|petits?.suisses?|seitan|fromage blanc|graines germees|germ.?line|alfalfa|luzerne)\b/],
   ["placard", /\b(pates|riz|quinoa|semoule|boulgour|flocons|avoine|farine|lentilles|pois casses|haricots secs|pain|couscous|polenta|sarrasin|nouilles|pst|proteines de soja|graines|noix|amandes?|noisettes|cajou|chia|lin|sesame|tournesol)\b/],
 ];
 const CAT2PN = { veg: "fl", fruit: "fl", lait: "frigo", prot: "frigo", leg: "placard", fec: "placard", epi: "epices", gras: "placard", graine: "placard", pdj: "sucre", snack: "sucre", boisson: "autre", plat: "frigo" };
@@ -3039,7 +3039,7 @@ function kindOf(f, K = kindMaps()) {
 const NAME_ICON = [
   [/\b(whey|proteine en poudre|isolat)\b/, "💪"], [/\b(saumon|thon|maquereaux?|sardines?|poissons?|cabillaud|truite|colin|merlu)\b/, "🐟"], [/\b(crevettes?|gambas)\b/, "🦐"],
   [/\b(oeufs?|omelette)\b/, "🥚"], [/\b(tofu|tempeh|seitan|soja)\b/, "🫛"], [/\b(poulet|dinde|jambon|boeuf|steak|viande|porc|saucisses?|knacki|lardons?)\b/, "🍗"],
-  [/\b(fromages?|emmental|comte|feta|mozzarella|parmesan|chevre|ricotta|cheddar|camembert|raclette)\b/, "🧀"], [/\b(yaourts?|skyr|fromage blanc|faisselle|petits? suisses?|cottage|kefir)\b/, "🥛"], [/\b(lait|creme)\b/, "🥛"], [/\b(beurre de cacahuetes?|puree d'amandes?)\b/, "🥜"], [/\bbeurre\b/, "🧈"],
+  [/\b(fromages?|emmental|comte|feta|mozzarella|parmesan|chevre|ricotta|cheddar|camembert|raclette)\b/, "🧀"], [/\b(yaourts?|skyr|fromage blanc|faisselle|petits?.suisses?|cottage|kefir)\b/, "🥛"], [/\b(lait|creme)\b/, "🥛"], [/\b(beurre de cacahuetes?|puree d'amandes?)\b/, "🥜"], [/\bbeurre\b/, "🧈"],
   [/\b(lentilles?|pois chiches?|haricots?|flageolets?|feves?|houmous|pois casses)\b/, "🫘"], [/\b(riz|risotto)\b/, "🍚"], [/\b(pates?|spaghetti|tagliatelles?|penne|fusilli|nouilles?|lasagnes?|ravioli)\b/, "🍝"],
   [/\b(croissant|viennoiseries?|pain au chocolat)\b/, "🥐"], [/\b(pain|baguette|tartines?|brioche|biscottes?|wrap|tortilla)\b/, "🍞"], [/\b(flocons|avoine|muesli|granola|cereales|porridge)\b/, "🥣"], [/\b(pizza)\b/, "🍕"],
   [/\b(patates? douces?)\b/, "🍠"], [/\b(pommes? de terre|patates?|frites|puree)\b/, "🥔"], [/\b(quinoa|boulgour|semoule|couscous|sarrasin|polenta)\b/, "🌾"],
