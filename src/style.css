@@ -127,6 +127,8 @@ section.panel { display: grid; gap: 16px }
 
 /* forms */
 textarea, input[type="text"], input[type="password"], input[type="number"], input[type="date"], input[type="search"], select { width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 10px 12px; font-size: 16px }
+/* Text field shown as dots: hides the API key without Chrome taking it for a password to save. */
+input.masked { -webkit-text-security: disc; text-security: disc }
 textarea { resize: vertical; min-height: 70px }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
 .row > * { flex: 1 1 140px; min-width: 0 }
