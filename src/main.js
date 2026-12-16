@@ -219,7 +219,9 @@ function targets(d) {
   const p = r0(s.protPerKg * s.weight);
   const mac = k => { const l = r0(k * s.fatPct / 100 / 9); return { l, g: Math.max(0, r0((k - p * 4 - l * 9) / 4)) }; };
   const { g, l } = mac(kcal), b = mac(base);
-  return { kcal, p, g, l, base, act, sport, shift, bonus: { kcal: kcal - base, g: g - b.g, l: l - b.l } };
+  // "Brûlées": with the watch, what you burned above a usual day (never below 0); otherwise the activities noted
+  const burn = shift == null ? act : Math.max(0, shift);
+  return { kcal, p, g, l, base, act, burn, sport, shift, bonus: { kcal: kcal - base, g: g - b.g, l: l - b.l } };
 }
 function defaultMeal() { const h = new Date().getHours(); return h < 10 ? "pdj" : h < 15 ? "dej" : h < 18 ? "gouter" : "diner"; }
 const mealLabel = m => MEALS.find(x => x[0] === m)[1];
@@ -314,8 +316,10 @@ function pnUseApply() {
   PNU.ids = []; PNU.off = new Set(); save(); renderPnUse(); renderPantry();
   toast(gone.length ? `Garde-manger mis à jour. Fini${gone.length > 1 ? "s" : ""}, ajouté${gone.length > 1 ? "s" : ""} aux courses : ${gone.join(", ")}` : "Garde-manger mis à jour");
 }
+// a new activity noted by hand: the watch was on the wrist by default (its calories are then already counted)
+const wornDefault = () => watchOn() && !(S.date < S.settings.watch.since);
 function logAct(name, min, met, type, actId) {
-  ensureDay().acts.push({ id: uid(), actId, name, min, kcal: actKcal(met, min), kcalMode: "auto", type, renfo: type === "muscle" });
+  ensureDay().acts.push({ id: uid(), actId, name, min, kcal: actKcal(met, min), kcalMode: "auto", type, renfo: type === "muscle", ...(wornDefault() ? { worn: true } : {}) });
   saveDay(); renderAll();
 }
 
@@ -415,7 +419,7 @@ function watchShift(d) {
   if (w.steps < 500) return null; // not worn this day (yet): the usual calculation
   const end = dateOf(addDays(d.date, 1)).getTime();
   const projected = w.kcal + usualKcal(Math.min(w.to, end), end); // the hours to come: like a usual day
-  const byHand = (d.acts || []).filter(a => a.src !== "watch").reduce((a, x) => a + (x.kcal || 0), 0); // moments without the watch
+  const byHand = (d.acts || []).filter(a => a.src !== "watch" && !a.worn).reduce((a, x) => a + (x.kcal || 0), 0); // moments without the watch
   return r0(projected + byHand - s.bmr * s.factor);
 }
 // the watch already has this activity (same day, same kind): offer to undo the one noted by hand
@@ -467,7 +471,7 @@ function renderSum() {
         ${kcalArcs(75, 62, 11, tg.kcal ? t.kcal / tg.kcal : 0)}</svg>
         ${sb ? `<div class="c"><span class="big num" style="color:var(--move)">+${bk}</span><span class="muted small">kcal grâce<br>au sport</span></div>` : `<div class="c"><span class="big num">${Math.abs(left)}</span><span class="muted small">${left >= 0 ? "restantes" : "en trop"}</span></div>`}
       </div>
-      <div class="yz-side"><b class="num">${tg.act}</b><span>Brûlées</span>${!tg.sport && tg.act ? `<span class="yz-off">non comptée</span>` : ""}</div>
+      <div class="yz-side"><b class="num">${tg.burn}</b><span>Brûlées</span>${!tg.sport && tg.burn ? `<span class="yz-off">non comptée</span>` : ""}</div>
     </div>
     <div class="yz-macros">
       ${col("Protéines", t.p, tg.p, "var(--prot)", 0, false)}
@@ -515,6 +519,7 @@ const HELP = {
   movetoday: () => `L'anneau : tes minutes d'activité aujourd'hui sur ton objectif de ${S.settings.moveGoal || 30} min. À côté : les calories dépensées, le nombre d'activités notées et tes minutes de renfo (${RENFO_MIN} min dans la journée = un jour de renfo)${watchOn() ? ", puis tes pas comptés par la montre" : ""}.${S.settings.sportOn !== false ? watchOn() ? " Avec la montre, ton objectif sur l'Assiette suit ta dépense de toute la journée (voir le ? de la montre)." : ` Une part de ces calories (${S.settings.actShare} %) s'ajoute à ton objectif sur l'Assiette.` : ""} Touche une activité pour la modifier ou la supprimer.`,
   watch: () => watchOn() ? `Tes séances de la Pixel Watch arrivent toutes seules dans ta journée (⌚), avec les calories mesurées par la montre, et tes pas s'affichent à côté de l'anneau. Une marche que tu n'as pas lancée sur la montre est retrouvée dans tes pas : au moins 15 minutes à 80 pas par minute ou plus, hors séance. Elle arrive une fois terminée. La synchro se fait à l'ouverture de l'app. Google demande de te reconnecter au bout d'une heure : touche alors « Toucher pour synchroniser ».<br><br>${S.settings.sportOn !== false ? `Ton objectif sur l'Assiette suit ce que la montre a vraiment dépensé dans la journée, comparé à une journée habituelle (métabolisme × ${fr(S.settings.factor)}) ; ${S.settings.actShare} % de l'écart s'ajoute ou se retire. Pour les heures à venir, l'app compte une journée habituelle. Un jour sans montre (moins de 500 pas), le calcul habituel reprend.` : "L'option sport est décochée : ton objectif ne bouge pas avec la montre."}<br><br><b>＋ Enregistrer une activité</b> sert aux moments où tu ne portais pas la montre : elle s'ajoute à ce que la montre a compté. Si tu notes une activité que la montre a aussi mesurée, celle de la montre est gardée. Une séance supprimée ne revient pas. ⚙️ pour déconnecter.`
     : "Relie ta Pixel Watch : tes séances, tes pas et tes calories dépensées arrivent tout seuls dans l'app, et ton objectif suit ta vraie dépense. Il faut te connecter avec ton compte Google (celui de l'app Fitbit).",
+  worn: "Coché : ta montre a mesuré cette activité avec le reste de ta journée, ses calories sont déjà comptées. L'activité compte dans tes minutes et ton renfo, mais ses calories ne s'ajoutent pas une deuxième fois.<br><br>Décoche si tu ne portais pas ta montre : ses calories s'ajoutent alors à celles de la montre.",
   watchk: "Les calories actives de la séance, mesurées par ta montre avec ton cœur. Tu peux corriger le chiffre.",
   actk: "Calculé selon ton poids, la durée et l'intensité (valeurs MET de référence). Tu peux corriger le chiffre, ou demander une estimation à Claude.",
   favs: "Coche « ⭐ Favori » en bas de cet écran quand tu enregistres une activité, ou touche ⭐ sur une mini-séance : elle apparaît ici.<br><br>▶ ouvre une séance ; une activité s'ajoute à ta journée en un toucher. ⚙️ permet de retirer un favori ou de changer l'ordre.",
@@ -525,7 +530,7 @@ const HELP = {
   fvset: "Repère officiel français : au moins 5 portions de 80 à 100 g par jour. Les portions sont comptées toutes seules à partir de tes repas ; pour tes plats maison, elles viennent des ingrédients.",
   needs: () => { const s = S.settings, tg = targets(day());
     return `Calories = métabolisme de base (${r0(s.bmr)} kcal${s.inbody?.bmr ? ", de ton bilan" : ", calculé avec ton sexe, ton âge, ta taille et ton poids"}) × ${fr(s.factor)} pour ton quotidien − ${r0(s.deficit)} kcal pour ton objectif = <b>${tg.base} kcal</b>${s.sportOn !== false ? tg.shift != null ? `, ${tg.shift >= 0 ? "plus" : "moins"} ${s.actShare} % de l'écart entre ta dépense mesurée par la montre et une journée habituelle (${tg.shift >= 0 ? "+" : "−"}${Math.abs(tg.shift)} kcal)` : `, plus ${s.actShare} % des calories de ton sport du jour` : ""}.<br><br>Protéines = ${fr(s.protPerKg)} g × ${fr(s.weight)} kg (ton dernier poids) = <b>${tg.p} g</b>. Lipides : ${s.fatPct} % des calories ; les glucides complètent. Protéines, lipides et sport se changent dans « Réglages fins ».`; },
-  sport: () => S.settings.sportOn !== false ? `Coché : ${watchOn() ? `ton objectif suit ta dépense mesurée par la montre : ${S.settings.actShare} % de ce que tu dépenses en plus (ou en moins) qu'une journée habituelle s'ajoute (ou se retire)` : `les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif`}, et les glucides et lipides permis bougent avec. Les protéines restent fixes.`
+  sport: () => S.settings.sportOn !== false ? `Coché : ${watchOn() ? `ton objectif suit ta dépense mesurée par la montre, pas compris : ${S.settings.actShare} % de ce que tu dépenses en plus (ou en moins) qu'une journée habituelle s'ajoute (ou se retire). « Brûlées », sur l'Assiette, montre cette dépense en plus` : `les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif`}, et les glucides et lipides permis bougent avec. Les protéines restent fixes.`
     : "Décoché : ton objectif reste le même que tu bouges ou non. Le sport creuse ton déficit au lieu de t'autoriser à manger plus.",
   key: "Sert à « Décrire » (repas, aliments, garde-manger), à la lecture d'étiquettes, aux recettes importées, aux astuces et aux idées de repas. Crée une clé sur openrouter.ai (menu Keys, après avoir ajouté quelques dollars de crédit) et colle-la ici. Elle commence par sk-or-. Elle reste sur ce téléphone et n'est jamais incluse dans les sauvegardes.",
   expall: () => { const c = backupCounts(); return `<p><b>Tout exporter</b> crée un fichier <b>coach-recompo-tout-…json</b> avec :</p>
@@ -1063,6 +1068,7 @@ function logFav(f) {
   const ac = ACTS.find(x => x.id === f.actId) || ACTS.find(x => x.id === "autre");
   const kcal = f.kcalMode === "auto" ? actKcal(ac.met[f.intensity ?? 1], f.min) : f.kcal;
   const dd = ensureDay(), rec = { id: uid(), actId: ac.id, name: ac.name, detail: f.detail || "", min: f.min, intensity: f.intensity ?? 1, kcal, kcalMode: f.kcalMode, renfo: f.renfo, type: f.renfo ? "muscle" : "cardio" };
+  if (wornDefault()) rec.worn = true;
   dd.acts.push(rec);
   saveDay(); renderAll(); if (!warnWatchDup(dd, rec)) toast(`${favLabel(f)} · ${f.min} min noté`);
 }
@@ -1255,7 +1261,7 @@ function openLog(existing, preset) {
   const base = existing || preset;
   LG = base ? { id: existing?.id || null, actId: base.actId && ACTS.some(x => x.id === base.actId) ? base.actId : "autre", detail: base.detail || (base.actId && ACTS.some(x => x.id === base.actId) ? "" : base.name), min: base.min, intensity: base.intensity ?? 1, kcal: base.kcal, kcalMode: existing ? (base.kcalMode || "manual") : (base.kcalMode === "auto" ? "auto" : "manual"), renfo: isRenfo(base), comment: "" }
     : { id: null, actId: "marche", detail: "", min: 30, intensity: 1, kcal: 0, kcalMode: "auto", renfo: false, comment: "" };
-  LG.aquaOpen = false; LG.fav = false;
+  LG.aquaOpen = false; LG.fav = false; LG.fromWatch = existing?.src === "watch"; LG.worn = existing ? !!existing.worn : wornDefault();
   curMinDefault = existing ? -1 : LG.min;
   if (LG.kcalMode === "auto") LG.kcal = autoKcal();
   openModal(sheet(existing ? "Modifier l'activité" : "Enregistrer une activité", `<div id="logBody" class="logbody"></div>`), () => { LG = null; });
@@ -1289,6 +1295,7 @@ function renderLog() {
       <button class="btn soft sm" data-act="lg-claude">Demander à Claude</button>
       ${LG.comment ? `<p class="note">${esc(LG.comment)}</p>` : ""}
     </div>
+    ${watchOn() && !LG.fromWatch ? `<div class="row pf-sport"><label class="switch"><input type="checkbox" id="lgWorn" ${LG.worn ? "checked" : ""}><span>⌚ Montre au poignet</span></label>${helpQ("worn")}</div>` : ""}
     <label class="switch"><input type="checkbox" id="lgRenfo" ${LG.renfo ? "checked" : ""}><span>Compte comme renforcement musculaire</span></label>
     <label class="switch"><input type="checkbox" id="lgFav" ${LG.fav ? "checked" : ""}><span>⭐ Favori</span></label>
     <div class="actions"><button class="btn primary" data-act="lg-save">${LG.id ? "Enregistrer" : "Ajouter à ma journée"}</button>${LG.id ? `<button class="btn ghost danger" data-act="lg-del">Supprimer</button>` : ""}</div>`;
@@ -1296,6 +1303,7 @@ function renderLog() {
   $("#lgMin").oninput = e => { LG.min = Math.max(0, r0(num(e.target.value))); $$("[data-act=lg-min]").forEach(c => c.setAttribute("aria-pressed", String(num(c.dataset.min) === LG.min))); if (LG.kcalMode === "auto") { LG.kcal = autoKcal(); $("#lgK").value = LG.kcal; } };
   $("#lgK").oninput = e => { LG.kcal = Math.max(0, r0(num(e.target.value))); if (LG.kcalMode !== "manual") { LG.kcalMode = "manual"; $("#lgKsrc").textContent = "Chiffre saisi par toi."; } };
   $("#lgRenfo").onchange = e => { LG.renfo = e.target.checked; };
+  const wn = $("#lgWorn"); if (wn) wn.onchange = e => { LG.worn = e.target.checked; };
   $("#lgFav").onchange = e => { LG.fav = e.target.checked; };
 }
 function logChange(fn) { fn(); if (LG.kcalMode === "auto") LG.kcal = autoKcal(); renderLog(); }
@@ -1313,6 +1321,7 @@ function saveLog() {
   const ac = ACTS.find(x => x.id === LG.actId), old = LG.id ? day().acts.find(x => x.id === LG.id) : null;
   const wf = old?.src === "watch" ? { src: "watch", wid: old.wid, start: old.start } : {};
   const rec = { id: LG.id || uid(), ...wf, actId: LG.actId, name: wf.src && old.actId === LG.actId ? old.name : ac.name, detail: LG.detail.trim().slice(0, 80), min: LG.min, intensity: LG.intensity, kcal: r0(LG.kcal), kcalMode: LG.kcalMode, renfo: LG.renfo, type: LG.renfo ? "muscle" : "cardio" };
+  if (!wf.src && watchOn() && LG.worn) rec.worn = true; // the watch already counts these calories
   const dd = ensureDay(), i = dd.acts.findIndex(x => x.id === rec.id);
   if (i >= 0) dd.acts[i] = rec; else dd.acts.push(rec);
   const k = favKey(LG), has = favs().some(f => favKey(f) === k);
