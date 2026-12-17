@@ -513,7 +513,7 @@ const HELP = {
   start: "Ton bilan InBody de départ : il sert de référence pour suivre ton évolution (★ dans l'historique de « Mon évolution »), et son métabolisme de base sert à calculer tes besoins. Ton poids actuel se note dans « Mon évolution ».",
   cible: () => { const c = cible(), tg = targets(day());
     return `Ce que tu vises, d'après ton bilan : par exemple 7,8 kg de gras en moins et 7,9 kg de muscle en plus.${c.mg || c.muscle ? `<br><br>L'objectif n'est pas de maigrir mais de <b>changer la composition</b> : <b>−${esc(fr(num(c.mg)))} kg de gras et +${esc(fr(num(c.muscle)))} kg de muscle</b>. Trois leviers : <b>des protéines tous les jours (${tg.p} g)</b>, <b>du renforcement 3 fois par semaine</b> même court, et un déficit calorique léger seulement.` : ""}`; },
-  meal: "Écris (ou dicte avec le micro du clavier) comme tu parlerais : « une grosse assiette de pâtes au pesto avec du parmesan et une pomme ». Tu peux aussi joindre une photo de l'assiette : Claude se sert des deux quand tu touches « Estimer ». Un plat cuisiné arrive avec ses ingrédients : touche-le pour en ajouter, changer une quantité ou en retirer, et coche « Enregistrer dans mes plats » pour le retrouver plus tard. Les aliments simples (une pomme, un yaourt) restent à part.",
+  meal: "Écris (ou dicte avec le micro du clavier) comme tu parlerais : « une grosse assiette de pâtes au pesto avec du parmesan et une pomme ». Tu peux aussi joindre une photo de l'assiette, prise sur le moment ou choisie dans ta galerie : Claude se sert des deux quand tu touches « Estimer ». Un plat cuisiné arrive avec ses ingrédients : touche-le pour en ajouter, changer une quantité ou en retirer, et coche « Enregistrer dans mes plats » pour le retrouver plus tard. Les aliments simples (une pomme, un yaourt) restent à part.",
   sess: "Touche une séance pour voir chaque exercice expliqué. ▶ démarre le minuteur : la consigne s'affiche pendant l'effort, le prochain exercice pendant la pause, et un bip marque chaque changement. <b>✓ Fait</b> note une séance faite sans minuteur, et ＋ la note une fois de plus si tu la refais : ses calories s'ajoutent à ta journée, et ses minutes de renfo comptent pour ta semaine (25 min dans la journée = un jour de renfo).",
   mweek: () => `${MWEEK_TXT ? MWEEK_TXT + "<br><br>" : ""}Chaque barre : tes minutes d'activité de la journée (marche, vélo, renfo, ménage…). La ligne pointillée marque ton objectif de ${S.settings.moveGoal || 30} min par jour ; une barre qui l'atteint passe en bleu foncé. En haut, le total de la semaine sur le repère de 150 min de l'OMS.`,
   movetoday: () => `L'anneau : tes minutes d'activité aujourd'hui sur ton objectif de ${S.settings.moveGoal || 30} min. À côté : les calories dépensées, le nombre d'activités notées et tes minutes de renfo (${RENFO_MIN} min dans la journée = un jour de renfo)${watchOn() ? ", puis tes pas comptés par la montre" : ""}.${S.settings.sportOn !== false ? watchOn() ? " Avec la montre, ton objectif sur l'Assiette suit ta dépense de toute la journée (voir le ? de la montre)." : ` Une part de ces calories (${S.settings.actShare} %) s'ajoute à ton objectif sur l'Assiette.` : ""} Touche une activité pour la modifier ou la supprimer.`,
@@ -3422,12 +3422,13 @@ function renderAddAi() {
   if (A.to !== "meal") {
     el.innerHTML = `<div class="aai">
       <textarea id="aiText" placeholder="${A.to === "ing" ? "Ex. 30 g de graines de courge" : "Ex. 1 yaourt grec 0 % (150 g)"}">${esc(C.text)}</textarea>
-      <input type="file" id="aiPhoto" accept="image/*" capture="environment" hidden>
-      <div class="aai-r aai-ph"><button class="btn" data-act="add-label">${SVG(MODE_SVG("photo"))} Étiquette</button><label class="btn${C.file ? " soft" : ""}" for="aiPhoto">${SVG(MODE_SVG("photo"))} ${C.file ? "Aliment ✓" : "Aliment"}</label>${C.file ? `<button class="btn ghost sm" data-act="add-ai-nophoto" aria-label="Retirer la photo">✕</button>` : ""}</div>
+      ${aiPhotoInputs()}
+      <div class="aai-r aai-ph"><button class="btn" data-act="add-label">${SVG(MODE_SVG("photo"))} Étiquette</button><button class="btn${C.file ? " soft" : ""}" data-act="add-ai-phmenu" aria-expanded="${!!C.phMenu}">${SVG(MODE_SVG("photo"))} ${C.file ? "Aliment ✓" : "Aliment"}</button>${C.file ? `<button class="btn ghost sm" data-act="add-ai-nophoto" aria-label="Retirer la photo">✕</button>` : ""}</div>
+      ${aiPhotoMenu(C)}
       <div class="aai-r"><button class="btn primary" data-act="add-ai-go" ${C.busy ? "disabled" : ""}>${C.busy ? `<span class="spin" aria-hidden="true"></span> Claude cherche…` : A.to === "ing" ? "✨ Ajouter au plat" : "✨ Remplir avec Claude"}</button>${helpQ("baseai")}</div>
       ${C.err ? `<p class="note">${esc(C.err)}</p>` : ""}</div>`;
     $("#aiText").oninput = e => { C.text = e.target.value; };
-    $("#aiPhoto").onchange = e => { C.file = e.target.files[0] || null; renderAddAi(); };
+    bindAiPhoto(C);
     return;
   }
   C.dishes ||= [];
@@ -3435,16 +3436,23 @@ function renderAddAi() {
   const t = [...C.items, ...C.dishes.map(dv)].reduce((a, x) => ({ k: a.k + x.kcal, p: a.p + x.p }), { k: 0, p: 0 });
   el.innerHTML = `<div class="aai">
     <textarea id="aiText" placeholder="Ex. une assiette de pâtes au pesto avec du parmesan, une pomme">${esc(C.text)}</textarea>
-    <input type="file" id="aiPhoto" accept="image/*" capture="environment" hidden>
-    <div class="aai-r"><label class="btn${C.file ? " soft" : ""}" for="aiPhoto">${SVG(MODE_SVG("photo"))} ${C.file ? "Photo ✓" : "Photo"}</label>${C.file ? `<button class="btn ghost sm" data-act="add-ai-nophoto" aria-label="Retirer la photo">✕</button>` : ""}
+    ${aiPhotoInputs()}
+    <div class="aai-r"><button class="btn${C.file ? " soft" : ""}" data-act="add-ai-phmenu" aria-expanded="${!!C.phMenu}">${SVG(MODE_SVG("photo"))} ${C.file ? "Photo ✓" : "Photo"}</button>${C.file ? `<button class="btn ghost sm" data-act="add-ai-nophoto" aria-label="Retirer la photo">✕</button>` : ""}
       <button class="btn primary" data-act="add-ai-go" ${C.busy ? "disabled" : ""}>${C.busy ? `<span class="spin" aria-hidden="true"></span> Claude estime…` : "✨ Estimer"}</button>${helpQ("meal")}</div>
+    ${aiPhotoMenu(C)}
     ${C.err ? `<p class="note">${esc(C.err)}</p>` : ""}
     ${C.items.length || C.dishes.length ? `<div class="est">${C.dishes.map((d, i) => { const v = dv(d); return `<div class="est-item est-dish"><button class="est-open" data-act="add-ai-dish" data-i="${i}" aria-label="Voir et modifier ${esc(d.name)}"><b>${esc(d.name)}</b><span class="muted small">${d.ings.length} ingrédient${d.ings.length > 1 ? "s" : ""}${d.save ? " · gardé dans mes plats" : ""} · <u>modifier</u></span></button><span class="num small">${r0(v.kcal)} kcal · <b style="color:var(--prot)">${fr(r1(v.p))} g P</b></span><button class="btn ghost sm" data-act="add-ai-ddel" data-i="${i}" aria-label="Retirer ${esc(d.name)}">✕</button></div>`; }).join("")}
       ${C.items.map((x, i) => `<div class="est-item"><span><b>${esc(x.name)}</b><br><span class="muted small">${esc(x.portion)}</span></span><span class="num small">${x.kcal} kcal · <b style="color:var(--prot)">${fr(x.p)} g P</b></span><button class="btn ghost sm" data-act="add-ai-del" data-i="${i}" aria-label="Retirer ${esc(x.name)}">✕</button></div>`).join("")}
       ${C.comment ? `<p class="note">${esc(C.comment)}</p>` : ""}
       <button class="btn primary big" data-act="add-ai-add">Ajouter au ${esc(mealLabel(A.meal).toLowerCase())} · ${r0(t.k)} kcal</button></div>` : ""}</div>`;
   $("#aiText").oninput = e => { C.text = e.target.value; };
-  $("#aiPhoto").onchange = e => { C.file = e.target.files[0] || null; renderAddAi(); };
+  bindAiPhoto(C);
+}
+// one photo for "Décrire": taken now or picked from the gallery (same mini-menu as a dish's photo)
+const aiPhotoInputs = () => `<input type="file" id="aiPhoto" accept="image/*" hidden><input type="file" id="aiPhotoCam" accept="image/*" capture="environment" hidden>`;
+const aiPhotoMenu = C => C.phMenu ? `<div class="dphoto-adds"><label class="dphoto-add" for="aiPhotoCam">📷 Prendre une photo</label><label class="dphoto-add" for="aiPhoto">🖼️ Galerie</label></div>` : "";
+function bindAiPhoto(C) {
+  $("#aiPhoto").onchange = $("#aiPhotoCam").onchange = e => { const f = e.target.files[0]; if (f) { C.file = f; C.phMenu = false; } renderAddAi(); };
 }
 async function addAiGo() {
   const A = addState, C = A.ai; if (!C || C.busy) return;
@@ -4386,7 +4394,7 @@ document.addEventListener("click", e => {
       if (m === "scan") return openScan(to === "meal" ? addState.meal : to);
       addState.mode = m; addState.sel = null; if (m === "cats") Object.assign(addState, { ckind: null, ccat: null, fcat: null }); renderFoodList();
       if (m === "photo" && to === "pn") { if (!addState.ai?.files?.length) $("#aiPhoto")?.click(); }
-      else if (m === "photo") to === "meal" ? (!addState.ai?.file && $("#aiPhoto")?.click()) : (openScan(to), openLabelPhoto(to));
+      else if (m === "photo") to === "meal" ? (!addState.ai?.file && $("#aiPhotoCam")?.click()) : (openScan(to), openLabelPhoto(to));
       else if (m === "ai") $("#aiText")?.focus(); else if (m === "search") $("#foodSearch")?.focus();
       return;
     }
@@ -4395,6 +4403,7 @@ document.addEventListener("click", e => {
     case "add-ai-go": return addAiGo();
     case "add-ai-del": addState.ai.items.splice(num(b.dataset.i), 1); return renderAddAi();
     case "add-ai-nophoto": { const C = addState.ai; if (C) { C.file = null; C.files = []; } return renderAddAi(); }
+    case "add-ai-phmenu": { const C = addState.ai; if (C) C.phMenu = !C.phMenu; return renderAddAi(); }
     case "add-ai-dish": return openAiDish(num(b.dataset.i));
     case "add-ai-ddel": addState.ai.dishes.splice(num(b.dataset.i), 1); return renderAddAi();
     case "dd-claude-ok": return claudeDishOk();
