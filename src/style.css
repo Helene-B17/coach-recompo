@@ -1593,3 +1593,7 @@ button.vit-r[aria-expanded="true"] .vit-n b { color: var(--accent) }
 .vit-fix { margin: -2px 0 6px 38px; padding: 8px 12px; border-radius: 12px; background: var(--accent-soft); font-size: .88rem }
 .htags[data-act] { cursor: pointer; padding: 4px 2px; margin-top: -4px; margin-bottom: -4px }
 .ht-list { display: grid; gap: 4px; font-size: .9rem }
+
+/* long-press menu of a dish */
+.dmenu { display: grid; gap: 10px }
+.dmenu .btn { display: flex; align-items: center; justify-content: center; gap: 8px }

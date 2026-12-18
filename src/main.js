@@ -526,7 +526,7 @@ const HELP = {
   exlib: "Tous les exercices de l'app, rangés selon le matériel : sans matériel, cardio, assise (discret, au bureau), haltères de 2 kg, élastique jaune (résistance légère), tube de résistance à poignées, mini-bandes à passer autour des cuisses, kettlebells de 6, 8 et 12 kg, sangles de suspension fixées en haut d'une porte. Le matériel choisi dans les filtres des mini-séances filtre aussi cette liste ; sur « Tout », chaque matériel a son groupe à déplier. Touche un exercice pour voir comment le faire, le poids conseillé et les mini-séances qui l'utilisent. <b>✓ Fait</b> le note dans ta journée avec les minutes que tu choisis ; ＋ le note encore une fois.",
   pantry: "Ce que tu as déjà chez toi, rangé par endroit (frigo, placard, épices…). <b>＋ Ajouter</b> : cherche un produit (« Dans mes plats » montre les ingrédients de tes recettes), scanne son code-barres, ou touche <b>Décrire</b> pour écrire tes produits en vrac et/ou photographier ton frigo : Claude fait la liste. Le rangement est deviné. Touche un produit pour le renommer, le ranger ailleurs, noter une <b>date limite</b> (l'Assiette te prévient 2 jours avant) ou le marquer <b>🔸 bientôt fini</b> (il passe dans la liste de courses). Dans le Menu, la <b>liste de courses</b> surligne en vert ce que tu as déjà, et ce que tu coches entre dans ton garde-manger. <b>🍳 Que cuisiner ?</b> (ici ou dans Menu) classe tes plats selon ce que tu as ; dans Mes plats, chaque plat indique s'il te manque des ingrédients, et le tri « Faisables » les range.",
   base: "Les aliments simples qu'on retrouve en ajoutant un repas, rangés par catégorie. <b>＋ Ajouter</b> ouvre la même fenêtre que pour un repas : cherche un produit (Open Food Facts), scanne son code-barres, ou touche <b>Décrire</b> pour l’écrire, le prendre en photo ou photographier son étiquette ; le + le range ici avec sa portion habituelle. Tu peux aussi le saisir à la main. Touche un aliment pour corriger ses valeurs, sa portion ou la taille de son paquet, ou pour le masquer.",
-  dishes: "Tes recettes : des assemblages d'aliments de base. Touche un plat pour le modifier, ou ＋ pour l'ajouter à un repas. Pour une variation, <b>Dupliquer</b> (en bas d'un plat) ou un appui long sur un plat de la liste en ouvre une copie à modifier, photo comprise. Tes plats sont rangés par catégories : touche une tuile pour l'ouvrir. Un plat peut être dans plusieurs catégories : coche-les dans le plat, ou ＋ dans la catégorie. « Protéiné » se remplit seul avec les plats à 20 g de protéines ou plus par part. ⚙️ change le nom et l'emoji d'une catégorie, « Nouvelle catégorie » en crée une. Dans une catégorie, le tri ↕ range la liste. <b>Importer</b> ajoute une recette depuis un lien ou un fichier.",
+  dishes: "Tes recettes : des assemblages d'aliments de base. Touche un plat pour le modifier, ou ＋ pour l'ajouter à un repas. Pour une variation, <b>Dupliquer</b> (en bas d'un plat) ou un appui long sur un plat de la liste, puis <b>Dupliquer</b>, en ouvre une copie à modifier, photo comprise. Le même appui long permet de <b>Supprimer</b> un plat ; les jours où tu l'as noté ne changent pas. Tes plats sont rangés par catégories : touche une tuile pour l'ouvrir. Un plat peut être dans plusieurs catégories : coche-les dans le plat, ou ＋ dans la catégorie. « Protéiné » se remplit seul avec les plats à 20 g de protéines ou plus par part. ⚙️ change le nom et l'emoji d'une catégorie, « Nouvelle catégorie » en crée une. Dans une catégorie, le tri ↕ range la liste. <b>Importer</b> ajoute une recette depuis un lien ou un fichier.",
   fvset: "Repère officiel français : au moins 5 portions de 80 à 100 g par jour. Les portions sont comptées toutes seules à partir de tes repas ; pour tes plats maison, elles viennent des ingrédients.",
   needs: () => { const s = S.settings, tg = targets(day());
     return `Calories = métabolisme de base (${r0(s.bmr)} kcal${s.inbody?.bmr ? ", de ton bilan" : ", calculé avec ton sexe, ton âge, ta taille et ton poids"}) × ${fr(s.factor)} pour ton quotidien − ${r0(s.deficit)} kcal pour ton objectif = <b>${tg.base} kcal</b>${s.sportOn !== false ? tg.shift != null ? `, ${tg.shift >= 0 ? "plus" : "moins"} ${s.actShare} % de l'écart entre ta dépense mesurée par la montre et une journée habituelle (${tg.shift >= 0 ? "+" : "−"}${Math.abs(tg.shift)} kcal)` : `, plus ${s.actShare} % des calories de ton sport du jour` : ""}.<br><br>Protéines = ${fr(s.protPerKg)} g × ${fr(s.weight)} kg (ton dernier poids) = <b>${tg.p} g</b>. Lipides : ${s.fatPct} % des calories ; les glucides complètent. Protéines, lipides et sport se changent dans « Réglages fins ».`; },
@@ -2377,16 +2377,22 @@ function renderDishes() {
       <span class="drow-r">${foodStar(f.name)}<button class="plus" data-act="dish-to-meal" data-id="${esc(id)}" aria-label="Ajouter ${esc(f.name)} à un repas">+</button></span>
     </div>`).join("")
     : `<p class="muted small">${q ? "Aucun plat ne correspond." : DS.cat === "prot" ? `Aucun plat à ${PROT_MIN} g de protéines ou plus par part.` : "Aucun plat dans cette catégorie."}</p>`);
-  // long press on a dish: a copy to make a variation (not on its ⭐ and ＋ buttons)
+  // long press on a dish: a small menu, Dupliquer / Supprimer (not on its ⭐ and ＋ buttons)
   $$("#dishList .dish-row").forEach(r => {
     let t = 0;
     const stop = () => clearTimeout(t);
-    r.onpointerdown = e => { stop(); if (e.target.closest("button")) return; t = setTimeout(() => { DLP = true; setTimeout(() => { DLP = false; }, 700); navigator.vibrate?.(25); dupDish(r.dataset.id); }, 500); };
+    r.onpointerdown = e => { stop(); if (e.target.closest("button")) return; t = setTimeout(() => { DLP = true; setTimeout(() => { DLP = false; }, 700); navigator.vibrate?.(25); openDishMenu(r.dataset.id); }, 500); };
     r.onpointerup = r.onpointerleave = r.onpointercancel = stop;
     r.oncontextmenu = ev => ev.preventDefault();
   });
 }
-let DLP = false; // a long press just opened a copy: the click that ends it must not open the dish
+let DLP = false; // a long press just opened the menu: the click that ends it must not open the dish
+function openDishMenu(id) {
+  const f = S.foods[id]; if (!f) return;
+  openModal(sheet(f.name, `<div class="dmenu">
+    <button class="btn big" data-act="dish-dup" data-id="${esc(id)}">${SVG('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>')} Dupliquer</button>
+    <button class="btn big danger" data-act="dish-del" data-id="${esc(id)}">${TRASH_SVG} Supprimer</button></div>`));
+}
 // create or change a category: an emoji (phone keyboard) and a name
 function openCatEd(c, food) {
   const ci = c ? (food ? fcatInfo : catInfo)(c) : null;
