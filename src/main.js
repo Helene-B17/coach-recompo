@@ -562,6 +562,7 @@ const HELP = {
     <p><b>Diversité végétale</b> : le nombre de plantes différentes sur les 7 jours (légumes, fruits, céréales, légumineuses, noix, graines, huile d'olive, cacao, café, thé…), chaque plante une seule fois. Herbes et épices comptent ¼. Viser 30 par semaine nourrit un microbiote plus varié. Touche la ligne pour voir la liste.</p>
     <p><b>Aliments fermentés</b> : les jours avec au moins un aliment fermenté encore vivant (yaourt, kéfir, skyr, fromage blanc, légumes lacto-fermentés, choucroute crue, kimchi, miso, kombucha). L'idéal : un peu chaque jour.</p>
     <p><b>À ajouter</b> : en haut, des aliments pour remonter les nutriments sous 70 % : d'abord ceux que tu manges déjà, puis des aliments courants. Chaque aliment liste les manques qu'il aide à combler, ceux qui en comblent le plus en premier. Touche pour voir le détail du nutriment.</p>
+    <p><b>Pour en avoir plus</b> : quand tu touches un nutriment (sauf le sel), des aliments pour en manger davantage, même s'il est déjà bien rempli. Ceux notés aujourd'hui ne sont pas proposés.</p>
     <p><b>Petites icônes</b> à côté des aliments : 🫒 riche en polyphénols, 🌱 graines germées, 🫙 fermenté. Un plat les prend de ses ingrédients.</p>
     <p>Les valeurs viennent d'une table de référence (proche de la table Ciqual) reconnue par le nom de l'aliment, ou d'Open Food Facts pour un produit scanné. Les aliments non reconnus ne comptent pas : la dernière ligne dit quelle part de ce que tu as mangé est calculée. Touche un nutriment pour voir tes 15 principales sources. La vitamine D vient surtout du soleil : un chiffre bas en hiver est courant, parles-en à ton médecin.</p>`,  hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, activité, fruits et légumes) sur les jours terminés ; aujourd'hui n'ajoute que les objectifs déjà atteints, jamais de pénalité. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail. La comparaison avec la période d'avant porte sur le même nombre de jours terminés. Les jours à venir que tu as déjà remplis s'affichent en clair ; « Prévu » donne le score si tu suis ce que tu as prévu.",
   lbprof: "Les profils enregistrés dans ta balance, avec leur année de naissance. « Nabooru » est celui que Nabooru utilise pour tes pesées (nom NAB). « sur 8 » : le nombre de profils que la balance accepte au maximum.<br><br>✕ supprime un profil de la balance, avec les pesées qu'elle gardait pour lui. Tes mesures dans Nabooru ne changent pas. Si tu supprimes celui de Nabooru, il est recréé à la prochaine pesée.",
@@ -1516,8 +1517,11 @@ function renderMicro() {
   for (const t of [...tips.values()].sort((a, b) => b.ks.length - a.ks.length)) { if (tipList.length >= 4) break; if (!tipList.includes(t)) tipList.push(t); }
   const short = l => l.replace(/^Vitamine /, "vit. ").replace(/^[A-ZÉ]/, c => c.toLowerCase());
   const lowOf = k => lows.find(r => r.k === k);
-  const fixOf = k => lowOf(k)?.fix;
-  const fixLine = k => fixOf(k) ? `<p class="vit-fix">💡 <b>Pour en avoir plus</b> : ${fixOf(k).map(f => esc(f.n)).join(", ")}</p>` : "";
+  // a touched nutrient always gets foods, even above 70 % (not salt: no "more" for a max)
+  const fixOf = k => { const f = lowOf(k)?.fix; if (f) return f; const mi = MICRO.find(x => x[0] === k);
+    const out = k === "div" ? divFoods(newPlant, lows, today) : mi && mi[5] !== "max" ? fixFoods(k, mi[3], tdFams) : [];
+    return out.length ? out : null; };
+  const fixLine = k => { const f = fixOf(k); return f ? `<p class="vit-fix">💡 <b>Pour en avoir plus</b> : ${f.map(x => esc(x.n)).join(", ")}</p>` : ""; };
   const detail = k => {
     if (k === "div") return (mt.plants.length ? `<p class="vit-pl">${mt.plants.map(([n, q]) => `<span class="vit-chip${q < 1 ? " q" : ""}">${esc(n)}</span>`).join("")}</p>` : `<p class="muted small">Aucune plante reconnue</p>`) + fixLine(k);
     if (k === "ferm") return `<ol class="vit-src">${m.ferm.length ? m.ferm.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${t.days} jour${t.days > 1 ? "s" : ""}</span></div></li>`).join("") : `<li class="muted small">Aucun aliment fermenté noté</li>`}</ol>`;
