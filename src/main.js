@@ -471,7 +471,7 @@ function renderSum() {
         ${kcalArcs(75, 62, 11, tg.kcal ? t.kcal / tg.kcal : 0)}</svg>
         ${sb ? `<div class="c"><span class="big num" style="color:var(--move)">+${bk}</span><span class="muted small">kcal grâce<br>au sport</span></div>` : `<div class="c"><span class="big num">${Math.abs(left)}</span><span class="muted small">${left >= 0 ? "restantes" : "en trop"}</span></div>`}
       </div>
-      <div class="yz-side"><b class="num">${tg.burn}</b><span>Brûlées</span>${!tg.sport && tg.burn ? `<span class="yz-off">non comptée</span>` : ""}</div>
+      <div class="yz-side"><b class="num">${tg.burn}</b><span>${tg.shift != null ? "En plus" : "Brûlées"}</span>${!tg.sport && tg.burn ? `<span class="yz-off">non comptée</span>` : ""}</div>
     </div>
     <div class="yz-macros">
       ${col("Protéines", t.p, tg.p, "var(--prot)", 0, false)}
@@ -530,7 +530,7 @@ const HELP = {
   fvset: "Repère officiel français : au moins 5 portions de 80 à 100 g par jour. Les portions sont comptées toutes seules à partir de tes repas ; pour tes plats maison, elles viennent des ingrédients.",
   needs: () => { const s = S.settings, tg = targets(day());
     return `Calories = métabolisme de base (${r0(s.bmr)} kcal${s.inbody?.bmr ? ", de ton bilan" : ", calculé avec ton sexe, ton âge, ta taille et ton poids"}) × ${fr(s.factor)} pour ton quotidien − ${r0(s.deficit)} kcal pour ton objectif = <b>${tg.base} kcal</b>${s.sportOn !== false ? tg.shift != null ? `, ${tg.shift >= 0 ? "plus" : "moins"} ${s.actShare} % de l'écart entre ta dépense mesurée par la montre et une journée habituelle (${tg.shift >= 0 ? "+" : "−"}${Math.abs(tg.shift)} kcal)` : `, plus ${s.actShare} % des calories de ton sport du jour` : ""}.<br><br>Protéines = ${fr(s.protPerKg)} g × ${fr(s.weight)} kg (ton dernier poids) = <b>${tg.p} g</b>. Lipides : ${s.fatPct} % des calories ; les glucides complètent. Protéines, lipides et sport se changent dans « Réglages fins ».`; },
-  sport: () => S.settings.sportOn !== false ? `Coché : ${watchOn() ? `ton objectif suit ta dépense mesurée par la montre, pas compris : ${S.settings.actShare} % de ce que tu dépenses en plus (ou en moins) qu'une journée habituelle s'ajoute (ou se retire). « Brûlées », sur l'Assiette, montre cette dépense en plus` : `les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif`}, et les glucides et lipides permis bougent avec. Les protéines restent fixes.`
+  sport: () => S.settings.sportOn !== false ? `Coché : ${watchOn() ? `ton objectif suit ta dépense mesurée par la montre, pas compris : ${S.settings.actShare} % de ce que tu dépenses en plus (ou en moins) qu'une journée habituelle s'ajoute (ou se retire). « En plus », sur l'Assiette, montre cette dépense en plus : une séance y compte moins que ses calories si le reste de ta journée a été plus calme que d'habitude` : `les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif`}, et les glucides et lipides permis bougent avec. Les protéines restent fixes.`
     : "Décoché : ton objectif reste le même que tu bouges ou non. Le sport creuse ton déficit au lieu de t'autoriser à manger plus.",
   key: "Sert à « Décrire » (repas, aliments, garde-manger), à la lecture d'étiquettes, aux recettes importées, aux astuces et aux idées de repas. Crée une clé sur openrouter.ai (menu Keys, après avoir ajouté quelques dollars de crédit) et colle-la ici. Elle commence par sk-or-. Elle reste sur ce téléphone et n'est jamais incluse dans les sauvegardes.",
   expall: () => { const c = backupCounts(); return `<p><b>Tout exporter</b> crée un fichier <b>coach-recompo-tout-…json</b> avec :</p>
@@ -820,16 +820,12 @@ function renderMealSheet() {
   const y = S.days[addDays(S.date, -1)], yHas = y && y.entries.some(e => e.meal === m);
   if (MS.sel) for (const id of [...MS.sel]) if (!es.some(e => e.id === id)) MS.sel.delete(id);
   const sel = MS.sel;
+  const sh = el.closest(".sheet"), h0 = sh ? sh.offsetHeight : 0; // the sheet sits at the bottom: while selecting, it keeps its height so the rows stay put
   const mac = (k, v, c) => `<div class="ms-m"><b class="num" style="color:${c}">${r0(v)} g</b><span class="muted small">${k}</span></div>`;
   el.innerHTML = `
     <div class="ms-top"><div class="ms-m"><b class="num">${r0(sub.k)}</b><span class="muted small">kcal / ${r0(tg.kcal * MEAL_SHARE[m])}</span></div>
       ${mac("Protéines", sub.p, "var(--prot)")}${mac("Glucides", sub.g, "var(--carb)")}${mac("Lipides", sub.l, "var(--fat)")}</div>
     ${macroStack(sub.p, sub.g, sub.l)}
-    ${sel ? (() => { const one = sel.size === 1 ? es.find(e => sel.has(e.id)) : null;
-      return `<div class="msel"><div class="msel-h"><b class="num">${sel.size ? `${sel.size} sélectionné${sel.size > 1 ? "s" : ""}` : "Touche pour sélectionner"}</b><button class="linkbtn" data-act="ms-sel-off">Annuler</button></div>
-      <div class="msel-b">${one ? `<button class="btn${isDef(one) ? " soft" : ""}" data-act="ms-def" data-id="${one.id}" aria-pressed="${isDef(one)}">📌 ${isDef(one) ? "Noté chaque jour" : `Chaque jour au ${esc(mealLabel(m).toLowerCase())}`}</button>`
-        : sel.size > 1 ? `<button class="btn primary" data-act="ms-to-dish">${ic("pot")} Créer un plat</button>` : ""}
-        ${sel.size ? `<button class="btn danger" data-act="ms-sel-del">${TRASH_SVG} Retirer${sel.size > 1 ? ` (${sel.size})` : ""}</button>` : ""}</div></div>`; })() : ""}
     <div class="ms-list">${es.length ? es.map(e => {
       const a = entryAmount(e), dsh = dishOfEntry(e), on = !!sel?.has(e.id);
       const amt = a ? fmtSize(a.g0 * e.qty, a.ml) : xTxt(e.qty, e), serv = dsh ? Math.max(1, num(dsh.serv, 1)) : 1;
@@ -840,12 +836,18 @@ function renderMealSheet() {
         <div class="ms-ft" data-act="${sel || !dsh ? "ms-tap" : "ms-open"}" data-id="${e.id}"><b class="num ms-kc">${r0(e.kcal * e.qty)}<small>kcal</small></b>${macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty, true)}${dsh && !sel ? `<button class="ms-ingt" data-act="ms-open" data-id="${e.id}" aria-expanded="${MS.open === e.id}">${dsh.ings.length} ingrédients <span aria-hidden="true">${MS.open === e.id ? "▴" : "▾"}</span></button>` : ""}</div>
         ${MS.open === e.id && !sel ? entryIngs(e) + `<div class="ms-delr"><button class="icobtn danger ms-del" data-act="ms-del" data-id="${e.id}" aria-label="Retirer ${esc(e.name)} du repas" title="Retirer du repas">${TRASH_SVG}</button></div>` : ""}
       </div>`; }).join("") : `<p class="muted small">Rien pour l'instant.</p>`}</div>
+    ${sel ? (() => { const one = sel.size === 1 ? es.find(e => sel.has(e.id)) : null;
+      return `<div class="msel"><div class="msel-h"><b class="num">${sel.size ? `${sel.size} sélectionné${sel.size > 1 ? "s" : ""}` : "Touche pour sélectionner"}</b><button class="linkbtn" data-act="ms-sel-off">Annuler</button></div>
+      <div class="msel-b">${one ? `<button class="btn${isDef(one) ? " soft" : ""}" data-act="ms-def" data-id="${one.id}" aria-pressed="${isDef(one)}">📌 ${isDef(one) ? "Noté chaque jour" : `Chaque jour au ${esc(mealLabel(m).toLowerCase())}`}</button>`
+        : sel.size > 1 ? `<button class="btn primary" data-act="ms-to-dish">${ic("pot")} Créer un plat</button>` : ""}
+        ${sel.size ? `<button class="btn danger" data-act="ms-sel-del">${TRASH_SVG} Retirer${sel.size > 1 ? ` (${sel.size})` : ""}</button>` : ""}</div></div>`; })() : ""}
     ${sel ? "" : `<div class="ms-acts2"><button class="btn primary big" data-act="open-add" data-meal="${m}">${PLUS_SVG} Ajouter</button>
       ${yHas ? `<button class="btn" data-act="copy-y" data-meal="${m}">↺ Comme hier</button>` : ""}
       ${es.length > 1 ? `<button class="btn" data-act="ms-sel-on" aria-label="Sélectionner plusieurs aliments">${SVG('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8 12 3 3 5-6"/>')}</button>` : ""}</div>`}
     ${es.length && !sel ? `<div class="imp">
       ${IMP.meal === m && IMP.k === S.date ? renderImp() : `<div class="row" style="flex-wrap:nowrap;gap:8px"><button class="btn soft wide" data-act="imp-meal">✨ Améliorer mon repas avec Claude</button>${helpQ("imp")}</div>`}
     </div>` : ""}`;
+  if (sh) sh.style.minHeight = sel ? Math.max(h0, parseFloat(sh.style.minHeight) || 0) + "px" : "";
   // long press on a row starts the selection
   $$("#mealSheet .ms-row").forEach(r => {
     let t = 0;

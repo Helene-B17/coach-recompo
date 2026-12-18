@@ -1097,6 +1097,7 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 
 /* ===== meal detail: compact rows, tap to edit, hold to select ===== */
 .ms-e2 { border-top: 1px solid var(--line) }
+.ms-e2, .ms-ing, .dish-row { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
 .ms-row { display: grid; grid-template-columns: 42px 1fr auto; gap: 12px; align-items: center; width: 100%; padding: 12px 4px; border: 0; background: none; text-align: left; color: inherit; border-radius: 12px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
 .ms-row:active { background: var(--sunk) }
 .ms-e2.is-dish .ms-row { padding-left: 10px }
@@ -1110,7 +1111,7 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .ms-ck .ico { width: 18px; height: 18px; stroke-width: 3 }
 .ms-ingt { margin: -4px 0 8px 58px; border: 0; background: none; padding: 2px 0; color: var(--accent); font-weight: 700; font-size: .82rem }
 .ms-e2 .ms-ings { margin: 0 0 10px }
-.msel { position: sticky; top: -12px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; background: var(--ink); color: var(--bg) }
+.msel { position: sticky; bottom: 0; z-index: 2; margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; background: var(--ink); color: var(--bg) }
 .msel-b { display: flex; gap: 6px; flex-wrap: wrap }
 .msel .btn.ghost { color: var(--bg) }
 .msel .btn.danger { background: var(--surface) }
@@ -1533,8 +1534,10 @@ a.linkbtn { text-decoration: none }
 .lp-b { display: flex; gap: 6px; margin-left: auto }
 
 /* dish ingredient in a meal, after a long press: a trash to take it out of this meal only */
-.ms-ingr { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; border-bottom: 1px solid var(--line) }
-.ms-ingr .ms-ing { border-bottom: 0 }
+/* the trash shows over the row's right end: nothing moves */
+.ms-ingr { position: relative; border-bottom: 1px solid var(--line) }
+.ms-ingr > .icobtn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); box-shadow: 0 0 0 8px var(--sunk) }
+.ms-ingr .ms-ing { width: 100%; border-bottom: 0 }
 .ms-ingr:last-of-type { border-bottom: 0 }
 
 /* vitamins and minerals (Historique) */
@@ -1597,3 +1600,6 @@ button.vit-r[aria-expanded="true"] .vit-n b { color: var(--accent) }
 /* long-press menu of a dish */
 .dmenu { display: grid; gap: 10px }
 .dmenu .btn { display: flex; align-items: center; justify-content: center; gap: 8px }
+
+/* the tick takes exactly the room of the food icon: entering the selection moves nothing */
+.ms-row .ms-ck { margin-top: 8px; margin-bottom: 6px }
