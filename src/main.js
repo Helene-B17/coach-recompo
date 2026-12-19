@@ -561,7 +561,7 @@ const HELP = {
     <p><b>Polyphénols</b> : les antioxydants des plantes (huile d'olive vierge, fruits rouges, thé, café, cacao, noix, épices, oignon…). Il n'y a pas d'apport officiel : le repère de 1 000 mg par jour est celui d'une alimentation riche en végétaux. Valeurs de la base Phenol-Explorer.</p>
     <p><b>Diversité végétale</b> : le nombre de plantes différentes sur les 7 jours (légumes, fruits, céréales, légumineuses, noix, graines, huile d'olive, cacao, café, thé…), chaque plante une seule fois. Herbes et épices comptent ¼. Viser 30 par semaine nourrit un microbiote plus varié. Touche la ligne pour voir la liste.</p>
     <p><b>Aliments fermentés</b> : les jours avec au moins un aliment fermenté encore vivant (yaourt, kéfir, skyr, fromage blanc, légumes lacto-fermentés, choucroute crue, kimchi, miso, kombucha). L'idéal : un peu chaque jour.</p>
-    <p><b>À ajouter</b> : en haut, des aliments pour remonter les nutriments sous 70 % : d'abord ceux que tu manges déjà, puis des aliments courants. Chaque aliment liste les manques qu'il aide à combler, ceux qui en comblent le plus en premier. Touche pour voir le détail du nutriment.</p>
+    <p><b>À ajouter</b> : en haut, des aliments pour remonter les nutriments sous 70 % : les plus riches pour une portion, que tu en manges souvent ou non. Chaque aliment liste les manques qu'il aide à combler, ceux qui en comblent le plus en premier. Touche pour voir le détail du nutriment.</p>
     <p><b>Pour en avoir plus</b> : quand tu touches un nutriment (sauf le sel), des aliments pour en manger davantage, même s'il est déjà bien rempli. Ceux notés aujourd'hui ne sont pas proposés.</p>
     <p><b>Petites icônes</b> à côté des aliments : 🫒 riche en polyphénols, 🌱 graines germées, 🫙 fermenté. Un plat les prend de ses ingrédients.</p>
     <p>Les valeurs viennent d'une table de référence (proche de la table Ciqual) reconnue par le nom de l'aliment, ou d'Open Food Facts pour un produit scanné. Les aliments non reconnus ne comptent pas : la dernière ligne dit quelle part de ce que tu as mangé est calculée. Touche un nutriment pour voir tes 15 principales sources. La vitamine D vient surtout du soleil : un chiffre bas en hiver est courant, parles-en à ton médecin.</p>`,  hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, activité, fruits et légumes) sur les jours terminés ; aujourd'hui n'ajoute que les objectifs déjà atteints, jamais de pénalité. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail. La comparaison avec la période d'avant porte sur le même nombre de jours terminés. Les jours à venir que tu as déjà remplis s'affichent en clair ; « Prévu » donne le score si tu suis ce que tu as prévu.",
@@ -1435,8 +1435,9 @@ function microDays(sts, per) {
     plants: [...plants].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), div: [...plants.values()].reduce((a, q) => a + q, 0),
     fdays, ferm: [...ferm.values()].map(r => ({ name: r.name, days: r.days.size })).sort((a, b) => b.days - a.days) };
 }
-// foods to fill a low nutrient: the ones you eat (last 60 days, at the amount you really ate) and the app's
-// common foods (at their usual portion), ranked together; only meat-free or tuna / trout / mackerel.
+// foods to fill a low nutrient: the richest for one portion, whether you eat them or not. The app's common foods
+// at their usual portion (only meat-free or tuna / trout / mackerel), and yours (last 60 days) that the app
+// doesn't list, at the amount you usually take (median): no bonus for eating them often.
 const NOT_MY_DIET = /poulet|dinde|boeuf|bœuf|porc|jambon|lardon|bacon|saucisse|veau|agneau|canard|steak(?!.*v[ée]g[ée]tal)|merguez|chorizo|salami|saumon|cabillaud|colin|merlu|lieu|sardine|hareng|anchois|huitre|huître|calamar|dorade|daurade|crevette|gambas|moule|surimi|poisson blanc|oeufs? (durs?|poch|coque|mollet)|œufs? (durs?|poch|coque|mollet)/i;
 // food family of a name: "Filets maquereaux moutarde" and "Maquereau en conserve" are both "maquereau"
 const FAM_SKIP = new Set("filet pave tranche morceau dos longe conserve boite bocal de du des la le les en au aux a l d".split(" "));
@@ -1447,21 +1448,22 @@ function famKey(name) {
 }
 function fixFoods(k, ref, skip) {
   const today = TODAY(), from = addDays(today, -60), mine = new Map();
-  const put = (name, g) => { if (!name || !(g > 0)) return; const key = lc(name).replace(/\s*\(.*?\)/g, "").trim(), v = microVal(name, k) * g / 100, o = mine.get(key); if (!o || v > o.v) mine.set(key, { name, v, g }); };
+  const put = (name, g) => { if (!name || !(g > 0)) return; const key = lc(name).replace(/\s*\(.*?\)/g, "").trim(), o = mine.get(key); if (o) o.gs.push(g); else mine.set(key, { name, gs: [g] }); };
   for (const [dk, d] of Object.entries(S.days)) { if (dk < from || dk > today) continue;
     for (const e of d.entries || []) { const dsh = dishOfEntry(e);
       const q = num(e.qty, 1);
       if (dsh?.ings?.length) { const sv = Math.max(1, num(dsh.serv, 1)); for (const it of dsh.ings) if (it.unit === "g") put(it.name, num(it.amount) * q / sv); }
       else put(e.name, (entryAmount(e)?.g0 || 0) * q); } }
-  const min = ref * .08, pick = [...mine.values()].filter(x => x.v >= min).sort((a, b) => b.v - a.v);
-  const seen = new Set(pick.map(x => lc(x.name).replace(/\s*\(.*?\)/g, "").trim()));
-  const app = baseFoods().filter(f => num(f.grams) > 0 && !NOT_MY_DIET.test(f.name)).map(f => ({ name: f.name, g: num(f.grams), v: microVal(f.name, k) * num(f.grams) / 100 }))
-    .filter(x => x.v >= min && !seen.has(lc(x.name).replace(/\s*\(.*?\)/g, "").trim())).sort((a, b) => b.v - a.v);
+  const min = ref * .08, keyOf = n => lc(n).replace(/\s*\(.*?\)/g, "").trim();
+  const app = baseFoods().filter(f => num(f.grams) > 0 && !NOT_MY_DIET.test(f.name)).map(f => ({ name: f.name, g: num(f.grams), v: microVal(f.name, k) * num(f.grams) / 100 }));
+  const seen = new Set(app.map(x => keyOf(x.name)));
+  const med = a => { const s = [...a].sort((x, y) => x - y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+  const pick = [...mine.entries()].filter(([key]) => !seen.has(key)).map(([, o]) => { const g = med(o.gs); return { name: o.name, g, v: microVal(o.name, k) * g / 100 }; });
   const out = [], w1 = new Set();
   // shown name: no "(…)" nor " · brand"
   // fruits and vegetables out of season come after every other food
   const mo = dateOf(today).getMonth() + 1, fv = n => SEASON.filter(x => lc(n).includes(lc(x.n).replace(/s$/, ""))), off = n => { const l = fv(n); return l.length > 0 && !l.some(x => x.m.includes(mo)); };
-  for (const x of [...pick, ...app].sort((a, b) => off(a.name) - off(b.name) || b.v - a.v)) { const n = x.name.replace(/\s*\(.*?\)/g, "").replace(/\s*·.*$/, "").trim(), w = famKey(n);
+  for (const x of [...pick, ...app].filter(x => x.v >= min).sort((a, b) => off(a.name) - off(b.name) || b.v - a.v)) { const n = x.name.replace(/\s*\(.*?\)/g, "").replace(/\s*·.*$/, "").trim(), w = famKey(n);
     if (!n || w1.has(w) || skip?.has(w)) continue; w1.add(w); out.push({ n: n[0].toLowerCase() + n.slice(1), raw: x.name, g: x.g }); if (out.length === 3) break; }
   return out;
 }
