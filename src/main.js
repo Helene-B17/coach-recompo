@@ -213,14 +213,14 @@ function targets(d) {
   const s = S.settings;
   const act = (d.acts || []).reduce((a, x) => a + (x.kcal || 0), 0);
   const base = r0(s.bmr * s.factor - s.deficit), sport = s.sportOn !== false;
-  // with the watch: how much more (or less) than a usual day you really burned; otherwise the activities noted
+  // with the watch: how much more than a usual day you really burned. A sync only adds: never less than the activities
+  // (the watch's workouts and walks included), and a calmer day than usual takes nothing away.
   const shift = sport ? watchShift(d) : null;
-  const kcal = base + (sport ? r0((shift ?? act) * s.actShare / 100) : 0);
+  const burn = shift == null ? act : Math.max(act, shift);
+  const kcal = base + (sport ? r0(burn * s.actShare / 100) : 0);
   const p = r0(s.protPerKg * s.weight);
   const mac = k => { const l = r0(k * s.fatPct / 100 / 9); return { l, g: Math.max(0, r0((k - p * 4 - l * 9) / 4)) }; };
   const { g, l } = mac(kcal), b = mac(base);
-  // "Brûlées": with the watch, what you burned above a usual day (never below 0); otherwise the activities noted
-  const burn = shift == null ? act : Math.max(0, shift);
   return { kcal, p, g, l, base, act, burn, sport, shift, bonus: { kcal: kcal - base, g: g - b.g, l: l - b.l } };
 }
 function defaultMeal() { const h = new Date().getHours(); return h < 10 ? "pdj" : h < 15 ? "dej" : h < 18 ? "gouter" : "diner"; }
@@ -516,8 +516,9 @@ const HELP = {
   meal: "Écris (ou dicte avec le micro du clavier) comme tu parlerais : « une grosse assiette de pâtes au pesto avec du parmesan et une pomme ». Tu peux aussi joindre une photo de l'assiette, prise sur le moment ou choisie dans ta galerie : Claude se sert des deux quand tu touches « Estimer ». Un plat cuisiné arrive avec ses ingrédients : touche-le pour en ajouter, changer une quantité ou en retirer, et coche « Enregistrer dans mes plats » pour le retrouver plus tard. Les aliments simples (une pomme, un yaourt) restent à part.",
   sess: "Touche une séance pour voir chaque exercice expliqué. ▶ démarre le minuteur : la consigne s'affiche pendant l'effort, le prochain exercice pendant la pause, et un bip marque chaque changement. <b>✓ Fait</b> note une séance faite sans minuteur, et ＋ la note une fois de plus si tu la refais : ses calories s'ajoutent à ta journée, et ses minutes de renfo comptent pour ta semaine (25 min dans la journée = un jour de renfo).",
   mweek: () => `${MWEEK_TXT ? MWEEK_TXT + "<br><br>" : ""}Chaque barre : tes minutes d'activité de la journée (marche, vélo, renfo, ménage…). La ligne pointillée marque ton objectif de ${S.settings.moveGoal || 30} min par jour ; une barre qui l'atteint passe en bleu foncé. En haut, le total de la semaine sur le repère de 150 min de l'OMS.`,
-  movetoday: () => `L'anneau : tes minutes d'activité aujourd'hui sur ton objectif de ${S.settings.moveGoal || 30} min. À côté : les calories dépensées, le nombre d'activités notées et tes minutes de renfo (${RENFO_MIN} min dans la journée = un jour de renfo)${watchOn() ? ", puis tes pas comptés par la montre" : ""}.${S.settings.sportOn !== false ? watchOn() ? " Avec la montre, ton objectif sur l'Assiette suit ta dépense de toute la journée (voir le ? de la montre)." : ` Une part de ces calories (${S.settings.actShare} %) s'ajoute à ton objectif sur l'Assiette.` : ""} Touche une activité pour la modifier ou la supprimer.`,
-  watch: () => watchOn() ? `Tes séances de la Pixel Watch arrivent toutes seules dans ta journée (⌚), avec les calories mesurées par la montre, et tes pas s'affichent à côté de l'anneau. Une marche que tu n'as pas lancée sur la montre est retrouvée dans tes pas : au moins 15 minutes à 80 pas par minute ou plus, hors séance. Elle arrive une fois terminée. La synchro se fait à l'ouverture de l'app. Google demande de te reconnecter au bout d'une heure : touche alors « Toucher pour synchroniser ».<br><br>${S.settings.sportOn !== false ? `Ton objectif sur l'Assiette suit ce que la montre a vraiment dépensé dans la journée, comparé à une journée habituelle (métabolisme × ${fr(S.settings.factor)}) ; ${S.settings.actShare} % de l'écart s'ajoute ou se retire. Pour les heures à venir, l'app compte une journée habituelle. Un jour sans montre (moins de 500 pas), le calcul habituel reprend.` : "L'option sport est décochée : ton objectif ne bouge pas avec la montre."}<br><br><b>＋ Enregistrer une activité</b> sert aux moments où tu ne portais pas la montre : elle s'ajoute à ce que la montre a compté. Si tu notes une activité que la montre a aussi mesurée, celle de la montre est gardée. Une séance supprimée ne revient pas. ⚙️ pour déconnecter.`
+  pinday: () => `Ce que tu changes ici (quantité, ingrédients) ne vaut que pour ce jour : ton repas épinglé reste le même et revient tel quel le lendemain. « Remplacer » le retire de ce jour et ouvre l'ajout pour mettre autre chose à la place.`,
+  movetoday: () => `L'anneau : tes minutes d'activité aujourd'hui sur ton objectif de ${S.settings.moveGoal || 30} min. À côté : les calories dépensées, le nombre d'activités notées et tes minutes de renfo (${RENFO_MIN} min dans la journée = un jour de renfo)${watchOn() ? ", puis tes pas comptés par la montre" : ""}.${S.settings.sportOn !== false ? watchOn() ? " Avec la montre, ses séances et ta dépense de la journée s'ajoutent à ton objectif sur l'Assiette, sans jamais le faire baisser (voir le ? de la montre)." : ` Une part de ces calories (${S.settings.actShare} %) s'ajoute à ton objectif sur l'Assiette.` : ""} Touche une activité pour la modifier ou la supprimer.`,
+  watch: () => watchOn() ? `Tes séances de la Pixel Watch arrivent toutes seules dans ta journée (⌚), avec les calories mesurées par la montre, et tes pas s'affichent à côté de l'anneau. Une marche que tu n'as pas lancée sur la montre est retrouvée dans tes pas : au moins 15 minutes à 80 pas par minute ou plus, hors séance. Elle arrive une fois terminée. La synchro se fait à l'ouverture de l'app. Google demande de te reconnecter au bout d'une heure : touche alors « Toucher pour synchroniser ».<br><br>${S.settings.sportOn !== false ? `Tes séances et marches de la montre s'ajoutent à ton objectif comme des activités notées (${S.settings.actShare} % de leurs calories). Si la montre mesure dans la journée plus qu'une journée habituelle (métabolisme × ${fr(S.settings.factor)}) et que c'est plus que tes activités, c'est ce surplus qui compte. Une journée plus calme que d'habitude ne retire rien : la synchro ne fait jamais baisser ton objectif.` : "L'option sport est décochée : ton objectif ne bouge pas avec la montre."}<br><br><b>＋ Enregistrer une activité</b> sert aux moments où tu ne portais pas la montre : elle s'ajoute à ce que la montre a compté. Si tu notes une activité que la montre a aussi mesurée, celle de la montre est gardée. Une séance supprimée ne revient pas. ⚙️ pour déconnecter.`
     : "Relie ta Pixel Watch : tes séances, tes pas et tes calories dépensées arrivent tout seuls dans l'app, et ton objectif suit ta vraie dépense. Il faut te connecter avec ton compte Google (celui de l'app Fitbit).",
   worn: "Coché : ta montre a mesuré cette activité avec le reste de ta journée, ses calories sont déjà comptées. L'activité compte dans tes minutes et ton renfo, mais ses calories ne s'ajoutent pas une deuxième fois.<br><br>Décoche si tu ne portais pas ta montre : ses calories s'ajoutent alors à celles de la montre.",
   watchk: "Les calories actives de la séance, mesurées par ta montre avec ton cœur. Tu peux corriger le chiffre.",
@@ -529,8 +530,8 @@ const HELP = {
   dishes: "Tes recettes : des assemblages d'aliments de base. Touche un plat pour le modifier, ou ＋ pour l'ajouter à un repas. Pour une variation, <b>Dupliquer</b> (en bas d'un plat) ou un appui long sur un plat de la liste, puis <b>Dupliquer</b>, en ouvre une copie à modifier, photo comprise. Le même appui long permet de <b>Supprimer</b> un plat ; les jours où tu l'as noté ne changent pas. Tes plats sont rangés par catégories : touche une tuile pour l'ouvrir. Un plat peut être dans plusieurs catégories : coche-les dans le plat, ou ＋ dans la catégorie. « Protéiné » se remplit seul avec les plats à 20 g de protéines ou plus par part. ⚙️ change le nom et l'emoji d'une catégorie, « Nouvelle catégorie » en crée une. Dans une catégorie, le tri ↕ range la liste. <b>Importer</b> ajoute une recette depuis un lien ou un fichier.",
   fvset: "Repère officiel français : au moins 5 portions de 80 à 100 g par jour. Les portions sont comptées toutes seules à partir de tes repas ; pour tes plats maison, elles viennent des ingrédients.",
   needs: () => { const s = S.settings, tg = targets(day());
-    return `Calories = métabolisme de base (${r0(s.bmr)} kcal${s.inbody?.bmr ? ", de ton bilan" : ", calculé avec ton sexe, ton âge, ta taille et ton poids"}) × ${fr(s.factor)} pour ton quotidien − ${r0(s.deficit)} kcal pour ton objectif = <b>${tg.base} kcal</b>${s.sportOn !== false ? tg.shift != null ? `, ${tg.shift >= 0 ? "plus" : "moins"} ${s.actShare} % de l'écart entre ta dépense mesurée par la montre et une journée habituelle (${tg.shift >= 0 ? "+" : "−"}${Math.abs(tg.shift)} kcal)` : `, plus ${s.actShare} % des calories de ton sport du jour` : ""}.<br><br>Protéines = ${fr(s.protPerKg)} g × ${fr(s.weight)} kg (ton dernier poids) = <b>${tg.p} g</b>. Lipides : ${s.fatPct} % des calories ; les glucides complètent. Protéines, lipides et sport se changent dans « Réglages fins ».`; },
-  sport: () => S.settings.sportOn !== false ? `Coché : ${watchOn() ? `ton objectif suit ta dépense mesurée par la montre, pas compris : ${S.settings.actShare} % de ce que tu dépenses en plus (ou en moins) qu'une journée habituelle s'ajoute (ou se retire). « En plus », sur l'Assiette, montre cette dépense en plus : une séance y compte moins que ses calories si le reste de ta journée a été plus calme que d'habitude` : `les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif`}, et les glucides et lipides permis bougent avec. Les protéines restent fixes.`
+    return `Calories = métabolisme de base (${r0(s.bmr)} kcal${s.inbody?.bmr ? ", de ton bilan" : ", calculé avec ton sexe, ton âge, ta taille et ton poids"}) × ${fr(s.factor)} pour ton quotidien − ${r0(s.deficit)} kcal pour ton objectif = <b>${tg.base} kcal</b>${s.sportOn !== false ? tg.shift != null ? `, plus ${s.actShare} % de tes calories en plus (${tg.burn} kcal) : tes activités, ou ce que la montre a mesuré au-dessus d'une journée habituelle si c'est plus` : `, plus ${s.actShare} % des calories de ton sport du jour` : ""}.<br><br>Protéines = ${fr(s.protPerKg)} g × ${fr(s.weight)} kg (ton dernier poids) = <b>${tg.p} g</b>. Lipides : ${s.fatPct} % des calories ; les glucides complètent. Protéines, lipides et sport se changent dans « Réglages fins ».`; },
+  sport: () => S.settings.sportOn !== false ? `Coché : ${watchOn() ? `${S.settings.actShare} % de tes calories en plus s'ajoutent à ton objectif. « En plus », sur l'Assiette : tes activités (séances et marches de la montre comprises), ou ce que la montre a mesuré au-dessus d'une journée habituelle si c'est plus. La synchro ne fait jamais baisser ton objectif` : `les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif`}, et les glucides et lipides permis bougent avec. Les protéines restent fixes.`
     : "Décoché : ton objectif reste le même que tu bouges ou non. Le sport creuse ton déficit au lieu de t'autoriser à manger plus.",
   key: "Sert à « Décrire » (repas, aliments, garde-manger), à la lecture d'étiquettes, aux recettes importées, aux astuces et aux idées de repas. Crée une clé sur openrouter.ai (menu Keys, après avoir ajouté quelques dollars de crédit) et colle-la ici. Elle commence par sk-or-. Elle reste sur ce téléphone et n'est jamais incluse dans les sauvegardes.",
   expall: () => { const c = backupCounts(); return `<p><b>Tout exporter</b> crée un fichier <b>coach-recompo-tout-…json</b> avec :</p>
@@ -834,7 +835,7 @@ function renderMealSheet() {
         <div class="ms-row" role="button" tabindex="0" data-act="ms-tap" data-id="${e.id}" aria-label="${esc(e.name)}${sel ? (on ? ", sélectionné" : "") : dsh ? " : voir les ingrédients" : " : changer la quantité"}">${sel ? `<span class="ms-ck" aria-hidden="true">${on ? SVG('<path d="m6 12.5 4 4 8-9"/>') : ""}</span>` : foodAva(dsh ? { dish: dsh } : kindOf(e, K))}
           <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}</b>${dsh && !sel ? `<span class="ms-sub"><button class="ms-qty num" data-act="ms-qty" data-id="${e.id}" aria-label="Changer la quantité : ${esc(dAmt)}">${esc(dAmt)}${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', "ico")}</button>${htags(e.name, { dish: dsh, k: e.qty / serv })}</span>` : `<span class="muted small num">${esc(dsh ? dAmt : amt)}${htags(e.name, dsh ? { dish: dsh, k: e.qty / serv } : { g: a ? a.g0 * e.qty : 0, mi: e.mi })}</span>`}</span></div>
         <div class="ms-ft" data-act="${sel || !dsh ? "ms-tap" : "ms-open"}" data-id="${e.id}"><b class="num ms-kc">${r0(e.kcal * e.qty)}<small>kcal</small></b>${macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty, true)}${dsh && !sel ? `<button class="ms-ingt" data-act="ms-open" data-id="${e.id}" aria-expanded="${MS.open === e.id}">${dsh.ings.length} ingrédients <span aria-hidden="true">${MS.open === e.id ? "▴" : "▾"}</span></button>` : ""}</div>
-        ${MS.open === e.id && !sel ? entryIngs(e) + `<div class="ms-delr"><button class="icobtn danger ms-del" data-act="ms-del" data-id="${e.id}" aria-label="Retirer ${esc(e.name)} du repas" title="Retirer du repas">${TRASH_SVG}</button></div>` : ""}
+        ${MS.open === e.id && !sel ? entryIngs(e) + `<div class="ms-delr">${isDef(e) ? `<span class="ms-repl"><button class="btn sm" data-act="ms-repl" data-id="${e.id}">⇄ Remplacer ce jour</button>${helpQ("pinday")}</span>` : ""}<button class="icobtn danger ms-del" data-act="ms-del" data-id="${e.id}" aria-label="Retirer ${esc(e.name)} du repas" title="Retirer du repas">${TRASH_SVG}</button></div>` : ""}
       </div>`; }).join("") : `<p class="muted small">Rien pour l'instant.</p>`}</div>
     ${sel ? (() => { const one = sel.size === 1 ? es.find(e => sel.has(e.id)) : null;
       return `<div class="msel"><div class="msel-h"><b class="num">${sel.size ? `${sel.size} sélectionné${sel.size > 1 ? "s" : ""}` : "Touche pour sélectionner"}</b><button class="linkbtn" data-act="ms-sel-off">Annuler</button></div>
@@ -3233,11 +3234,25 @@ function openAdd(target, keep) {
   let html = sheet(title, `<div id="foodList" class="est"></div>`,
     `<div class="amodes" role="group" aria-label="Façon d'ajouter">${ADD_MODES.filter(([k]) => k !== "photo" && (k !== "cats" || to === "meal" || to === "ing")).map(([k, l, d]) => `<button class="amode" data-act="add-mode" data-m="${k}" aria-pressed="${k === "search"}"><span class="amode-i">${SVG(d)}</span><span>${l}</span></button>`).join("")}</div>
      <label class="asearch">${SVG(MODE_SVG("search"))}<input type="search" id="foodSearch" placeholder="${to === "ing" ? "Ingrédient, marque…" : to === "pn" ? "Œufs, lentilles, cumin…" : "Aliment, plat, marque…"}" autocomplete="off" aria-label="Chercher"></label><div class="cats" id="foodCats"></div>`,
-    `<div class="adone"><span class="adone-n num" id="addN" aria-label="Ajoutés" ${n ? "" : "hidden"}>${n}</span><button class="btn primary adone-b" data-act="add-done">Terminé</button></div>`).replace('class="sheet has-f"', 'class="sheet has-f tall"');
+    `<div class="adone" id="addFoot"></div>`).replace('class="sheet has-f"', 'class="sheet has-f tall"');
   if (to === "ing") html = html.replace('data-act="close"', 'data-act="add-done"').replace('aria-label="Fermer">✕', 'aria-label="Retour au plat">' + BACK_SVG);
   openModal(html);
   const s = $("#foodSearch"); s.addEventListener("input", () => { addState.q = s.value; addState.sel = null; renderFoodList(); });
   renderFoodList();
+}
+// bottom of the add window: "Terminé" with the count, except while describing a meal: Estimer / Ajouter, or Annuler
+function renderAddFoot() {
+  const el = $("#addFoot"); if (!el) return;
+  const A = addState, n = A.n || 0, C = A.ai;
+  if (A.to === "meal" && (A.mode === "ai" || A.mode === "photo")) {
+    const has = C && (C.items?.length || C.dishes?.length);
+    const t = has ? [...C.items, ...C.dishes.map(d => per(ingTotal(d.ings), Math.max(1, num(d.serv, 1))))].reduce((a, x) => a + x.kcal, 0) : 0;
+    el.innerHTML = `<button class="btn ghost adone-x" data-act="add-ai-cancel">Annuler</button>`
+      + (has ? `<button class="btn primary adone-b" data-act="add-ai-add">Ajouter au ${esc(mealLabel(A.meal).toLowerCase())} · <span class="num">${r0(t)}</span> kcal</button>`
+        : `<button class="btn primary adone-b" data-act="add-ai-go" ${C?.busy ? "disabled" : ""}>${C?.busy ? `<span class="spin" aria-hidden="true"></span> Claude estime…` : "✨ Estimer"}</button>`);
+    return;
+  }
+  el.innerHTML = `<span class="adone-n num" id="addN" aria-label="Ajoutés" ${n ? "" : "hidden"}>${n}</span><button class="btn primary adone-b" data-act="add-done">Terminé</button>`;
 }
 function addDone() {
   if (addState.to === "ing") return DD ? ingAdded() : closeModal();
@@ -3373,6 +3388,7 @@ function renderFoodList() {
   $$("#modalRoot .amode").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.m === A.mode)));
   const cats = A.mode === "cats";
   $("#foodSearch").closest(".asearch").hidden = ai || cats; $("#foodCats").hidden = ai || cats;
+  renderAddFoot();
   if (ai) return renderAddAi();
   if (cats) return renderAddCats();
   const q = norm(A.q.trim()), K = kindMaps(), list = addList(q);
@@ -3447,20 +3463,18 @@ function renderAddAi() {
   }
   C.dishes ||= [];
   const dv = d => per(ingTotal(d.ings), Math.max(1, num(d.serv, 1)));
-  const t = [...C.items, ...C.dishes.map(dv)].reduce((a, x) => ({ k: a.k + x.kcal, p: a.p + x.p }), { k: 0, p: 0 });
   el.innerHTML = `<div class="aai">
     <textarea id="aiText" placeholder="Ex. une assiette de pâtes au pesto avec du parmesan, une pomme">${esc(C.text)}</textarea>
     ${aiPhotoInputs()}
     <div class="aai-r"><button class="btn${C.file ? " soft" : ""}" data-act="add-ai-phmenu" aria-expanded="${!!C.phMenu}">${SVG(MODE_SVG("photo"))} ${C.file ? "Photo ✓" : "Photo"}</button>${C.file ? `<button class="btn ghost sm" data-act="add-ai-nophoto" aria-label="Retirer la photo">✕</button>` : ""}
-      <button class="btn primary" data-act="add-ai-go" ${C.busy ? "disabled" : ""}>${C.busy ? `<span class="spin" aria-hidden="true"></span> Claude estime…` : "✨ Estimer"}</button>${helpQ("meal")}</div>
+      ${C.items.length || C.dishes.length ? `<button class="btn" data-act="add-ai-go" ${C.busy ? "disabled" : ""}>${C.busy ? `<span class="spin" aria-hidden="true"></span> Claude estime…` : "✨ Estimer à nouveau"}</button>` : ""}${helpQ("meal")}</div>
     ${aiPhotoMenu(C)}
     ${C.err ? `<p class="note">${esc(C.err)}</p>` : ""}
     ${C.items.length || C.dishes.length ? `<div class="est">${C.dishes.map((d, i) => { const v = dv(d); return `<div class="est-item est-dish"><button class="est-open" data-act="add-ai-dish" data-i="${i}" aria-label="Voir et modifier ${esc(d.name)}"><b>${esc(d.name)}</b><span class="muted small">${d.ings.length} ingrédient${d.ings.length > 1 ? "s" : ""}${d.save ? " · gardé dans mes plats" : ""} · <u>modifier</u></span></button><span class="num small">${r0(v.kcal)} kcal · <b style="color:var(--prot)">${fr(r1(v.p))} g P</b></span><button class="btn ghost sm" data-act="add-ai-ddel" data-i="${i}" aria-label="Retirer ${esc(d.name)}">✕</button></div>`; }).join("")}
       ${C.items.map((x, i) => `<div class="est-item"><span><b>${esc(x.name)}</b><br><span class="muted small">${esc(x.portion)}</span></span><span class="num small">${x.kcal} kcal · <b style="color:var(--prot)">${fr(x.p)} g P</b></span><button class="btn ghost sm" data-act="add-ai-del" data-i="${i}" aria-label="Retirer ${esc(x.name)}">✕</button></div>`).join("")}
-      ${C.comment ? `<p class="note">${esc(C.comment)}</p>` : ""}
-      <button class="btn primary big" data-act="add-ai-add">Ajouter au ${esc(mealLabel(A.meal).toLowerCase())} · ${r0(t.k)} kcal</button></div>` : ""}</div>`;
+      ${C.comment ? `<p class="note">${esc(C.comment)}</p>` : ""}</div>` : ""}</div>`;
   $("#aiText").oninput = e => { C.text = e.target.value; };
-  bindAiPhoto(C);
+  bindAiPhoto(C); renderAddFoot();
 }
 // one photo for "Décrire": taken now or picked from the gallery (same mini-menu as a dish's photo)
 const aiPhotoInputs = () => `<input type="file" id="aiPhoto" accept="image/*" hidden><input type="file" id="aiPhotoCam" accept="image/*" capture="environment" hidden>`;
@@ -3506,7 +3520,8 @@ function openAiDish(i) {
     claude: { meal: m, C, i, save: !!d.save, multi: C.dishes.length + C.items.length > 1 } };
   showDish();
 }
-function backToAi(meal, C) { openAdd(meal); addState.mode = "ai"; addState.ai = C; renderFoodList(); }
+function backToAi(meal, C) { openAdd(meal, true); addState.mode = "ai"; addState.ai = C; renderFoodList(); }
+function dishBackToAi() { const c = DD.claude; DD = null; try { localStorage.removeItem("dishDraft"); } catch { /* blocked */ } backToAi(c.meal, c.C); }
 function addAiDish(meal, d) {
   const serv = Math.max(1, num(d.serv, 1));
   const rec = dishRecord({ name: d.name, portion: d.portion || (serv === 1 ? "1 portion" : ""), serv, ings: d.ings, manual: {}, photo: d.photo, note: d.note, types: d.types, recipe: "", partG: d.partG });
@@ -3521,7 +3536,7 @@ function claudeDishOk() {
   Object.assign(d, { name: DD.name.trim(), ings: DD.ings, serv: DD.serv, photo: DD.photo, note: DD.note, portion: DD.portion, partG: DD.partG, types: DD.types, save: !!$("#ddKeep")?.checked });
   DD = null; try { localStorage.removeItem("dishDraft"); } catch { /* blocked */ }
   if (c.multi) return backToAi(c.meal, c.C);
-  addAiDish(c.meal, d); openAdd(c.meal); bumpAdd(); toast(d.name + (d.save ? " ajouté et gardé dans tes plats" : " ajouté"));
+  addAiDish(c.meal, d); addState.ai = null; toast(d.name + (d.save ? " ajouté et gardé dans tes plats" : " ajouté")); addDone();
 }
 // quantity step of the "add to a meal" sheet
 function pickState(f) {
@@ -3610,9 +3625,18 @@ function renderEntryEdit() {
   Q.render = renderEntryEdit;
   el.innerHTML = `<div class="iq">
     <span class="iq-h">${foodAva(dsh ? { dish: dsh } : k)}<span class="iq-t"><b class="iq-n">${esc(e.name)}${dsh ? PLAT_TAG : ""}</b><span class="muted small">${Q.x ? (Q.u.cnt ? `${r0(Q.per.kcal * Q.u.g)} kcal / ${esc(Q.u.n)}` : esc(e.portion)) : Q.dishServ > 1 ? `Recette en ${Q.dishServ} parts` : `${r0(Q.per.kcal * 100)} kcal / 100 ${Q.ml ? "ml" : "g"}`}</span></span>${foodStar(e.name)}</span>
+    ${isDef(e) ? `<div class="ee-pin"><span>📌 Ce jour seulement</span>${helpQ("pinday")}<button class="btn sm" data-act="ms-repl" data-id="${e.id}">⇄ Remplacer</button></div>` : ""}
     ${qtyHtml("ee", Q)}
     <div class="iq-foot"><button class="btn ghost danger" data-act="ee-del">${TRASH_SVG} Retirer</button><button class="btn primary big" data-act="ee-save">Enregistrer · <span class="num" id="eeK"></span> kcal</button></div></div>`;
   qtyWire("ee", () => { $("#eeK").textContent = r0(qVals(Q).kcal); });
+}
+// a pinned food swapped for something else on this day only: the pin stays and comes back the next day
+function replaceForDay(id) {
+  const dd = ensureDay(), i = dd.entries.findIndex(x => x.id === id), en = dd.entries[i]; if (!en) return;
+  const m = en.meal; dd.entries.splice(i, 1); dd.defDone = { ...(dd.defDone || {}), [m]: 1 }; MS.open = null; saveDay(); renderAll();
+  const key = S.date;
+  openMeal(m); openAdd(m);
+  toast(en.name + " retiré pour ce jour", ["Annuler", () => { const d2 = S.days[key]; if (!d2 || d2.entries.some(x => x.id === en.id)) return; d2.entries.splice(Math.min(i, d2.entries.length), 0, en); saveDay(); renderAll(); renderMealSheet(); }]);
 }
 function saveEntryEdit() {
   const d = ensureDay(), e = EE && d.entries.find(x => x.id === EE.id), m = EE?.meal; if (!e) return;
@@ -4325,8 +4349,8 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act, d = day();
   switch (a) {
-    case "overlay": if (e.target === b && !T) closeModal(); return;
-    case "close": return closeModal();
+    case "overlay": if (e.target === b && !T) { if (DD?.claude && $("#dishEd")) return dishBackToAi(); closeModal(); } return;
+    case "close": return DD?.claude && $("#dishEd") ? dishBackToAi() : closeModal();
     case "goto-profil": S.tab = "profil"; renderHeader(); return window.scrollTo(0, 0);
     case "prof-pick": return profPick(b.dataset.k, b.dataset.v);
     case "prof-save": return saveProf();
@@ -4421,7 +4445,8 @@ document.addEventListener("click", e => {
     case "add-ai-dish": return openAiDish(num(b.dataset.i));
     case "add-ai-ddel": addState.ai.dishes.splice(num(b.dataset.i), 1); return renderAddAi();
     case "dd-claude-ok": return claudeDishOk();
-    case "add-ai-add": { const A = addState.ai; const n = (A?.items.length || 0) + (A?.dishes?.length || 0); if (!n) return; (A.dishes || []).forEach(d => addAiDish(addState.meal, d)); A.items.forEach(x => addEntry(addState.meal, x)); bumpAdd(n); addState.ai = null; addState.mode = "search"; renderFoodList(); return toast("Ajouté au " + mealLabel(addState.meal).toLowerCase()); }
+    case "add-ai-add": { const A = addState.ai; const n = (A?.items.length || 0) + (A?.dishes?.length || 0); if (!n) return; (A.dishes || []).forEach(d => addAiDish(addState.meal, d)); A.items.forEach(x => addEntry(addState.meal, x)); addState.ai = null; toast("Ajouté au " + mealLabel(addState.meal).toLowerCase()); return addDone(); }
+    case "add-ai-cancel": addState.ai = null; return addDone();
     case "add-done": return addDone();
     case "add-back": return openAdd(b.dataset.meal, b.dataset.meal === addState.meal || b.dataset.meal === addState.to);
     case "qx-step": case "qx-set": case "qx-unit": case "qx-pack": case "qx-pack-ok": return qAct(a, b);
@@ -4504,6 +4529,7 @@ document.addEventListener("click", e => {
     case "ee-back": return openMeal(EE?.meal || "dej");
     case "ee-save": return saveEntryEdit();
     case "ms-del": { if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.classList.add("confirm"); b.innerHTML = TRASH_SVG + "<span>Retirer ?</span>"; return; } const dd = ensureDay(), en = dd.entries.find(x => x.id === b.dataset.id); if (!en) return; dd.entries = dd.entries.filter(x => x !== en); MS.open = null; saveDay(); renderMealSheet(); renderAll(); return toast(en.name + " retiré"); }
+    case "ms-repl": return replaceForDay(b.dataset.id);
     case "ee-del": { const m = EE?.meal, dd = ensureDay(), en = dd.entries.find(x => x.id === EE?.id); if (!en) return; dd.entries = dd.entries.filter(x => x !== en); saveDay(); openMeal(m); renderAll(); return toast(en.name + " retiré"); }
     case "help": return showHelp(b);
     case "season": closeHelp(); return seasonPick(b.dataset.n);

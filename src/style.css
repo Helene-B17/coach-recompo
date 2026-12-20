@@ -1014,6 +1014,7 @@ h2 > .ico, .rem-h > .ico { color: var(--accent); margin-right: 7px }
 .adone-n { flex: 0 0 auto; width: 48px; height: 48px; border-radius: 99px; display: grid; place-items: center; font-weight: 800; font-size: 1.1rem; border: 2px solid var(--accent); color: var(--accent) }
 .adone-n.bump { animation: abump .35s ease }
 @keyframes abump { 50% { transform: scale(1.25); background: var(--accent-soft) } }
+.adone-x { flex: 0 0 auto; min-height: 50px; border-radius: 99px; padding-inline: 18px }
 .adone-b { flex: 1 1 auto; min-height: 50px; border-radius: 99px; font-size: 1.05rem }
 body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 .amodes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px }
@@ -1387,7 +1388,10 @@ a.linkbtn { text-decoration: none }
 .icobtn.sm .ico { width: 16px; height: 16px }
 .icobtn.danger { color: var(--danger) }
 .icobtn.confirm { width: auto; display: inline-flex; gap: 6px; padding: 0 14px; background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 700; font-size: .88rem }
-.ms-delr { display: flex; justify-content: flex-end; padding: 2px 10px 10px }
+.ms-delr { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 2px 10px 10px }
+.ms-repl { display: flex; align-items: center; gap: 6px; margin-right: auto }
+.ee-pin { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; font-size: .9rem; color: var(--muted) }
+.ee-pin .btn { margin-left: auto }
 .ms-delr .ms-del { margin: 0 }
 .icobtn.back-l .ico.back { width: 20px; height: 20px }
 
