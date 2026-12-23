@@ -547,20 +547,20 @@ function macFill(v, target, color, canOver = true) {
 }
 let sumBonus = false, sumBonusT = 0;
 function renderSum() {
-  const d = day(), t = totals(d), tg = targets(d);
+  const d = day(), t = totals(d), tg = targets(d), wa = watchKcal(d);
   const C = 2 * Math.PI * 62, left = tg.kcal - r0(t.kcal);
   const bk = tg.sport && tg.bonus.kcal > 0 ? tg.bonus.kcal : 0, sb = sumBonus && bk > 0, tap = bk ? ` data-act="sum-bonus" tabindex="0"` : "";
   const col = (k, v, target, color, bon = 0, canOver = true) => `<div class="yzm"${tap}><span class="yzm-l">${k}</span><div class="bar mini${bon > 0 ? " bon" : ""}">${bon > 0 ? `<s style="width:${bon / target * 100}%"></s>` : ""}${macFill(v, target, color, canOver)}</div>${sb && bon > 0 ? `<span class="num yzm-v yzm-b">+${bon} g sport</span>` : `<span class="num yzm-v">${r0(v)} / ${target} g</span>`}</div>`;
   $("#sum").innerHTML = `
     <div class="yz">
-      <div class="yz-side"><b class="num">${r0(t.kcal)}</b><span>Mangé</span></div>
+      <div class="yz-side"><b class="num">${r0(t.kcal)}</b><span>Mangé</span>${wa ? `<span class="yz-tot num">${r0(wa.total)} dépensées</span>` : ""}</div>
       <div class="ring" role="img" aria-label="${r0(t.kcal)} kcal mangées sur ${tg.kcal}"${tap}>
         <svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="62" fill="none" stroke="var(--sunk)" stroke-width="11"/>
         ${bk ? `<circle cx="75" cy="75" r="62" fill="none" stroke="var(--move)" stroke-opacity=".35" stroke-width="11" stroke-dasharray="${C * bk / tg.kcal} ${C}" transform="rotate(${-90 + 360 * (1 - bk / tg.kcal)} 75 75)"/>` : ""}
         ${kcalArcs(75, 62, 11, tg.kcal ? t.kcal / tg.kcal : 0)}</svg>
         ${sb ? `<div class="c"><span class="big num" style="color:var(--move)">+${bk}</span><span class="muted small">kcal grâce<br>au sport</span></div>` : `<div class="c"><span class="big num">${Math.abs(left)}</span><span class="muted small">${left >= 0 ? "restantes" : "en trop"}</span></div>`}
       </div>
-      <div class="yz-side"><b class="num">${tg.burn}</b><span>${tg.shift != null ? "En plus" : "Brûlées"}</span>${!tg.sport && tg.burn ? `<span class="yz-off">non comptée</span>` : ""}</div>
+      <div class="yz-side"><b class="num">${tg.sport ? (bk ? "+" + bk : 0) : tg.burn}</b><span>${tg.sport ? `Bonus sport${helpQ("bonus")}` : "Brûlées"}</span>${!tg.sport && tg.burn ? `<span class="yz-off">non comptée</span>` : ""}</div>
     </div>
     <div class="yz-macros">
       ${col("Protéines", t.p, tg.p, "var(--prot)", 0, false)}
@@ -620,7 +620,12 @@ const HELP = {
   fvset: "Repère officiel français : au moins 5 portions de 80 à 100 g par jour. Les portions sont comptées toutes seules à partir de tes repas ; pour tes plats maison, elles viennent des ingrédients.",
   needs: () => { const s = S.settings, tg = targets(day());
     return `Calories = métabolisme de base (${r0(s.bmr)} kcal${s.inbody?.bmr ? ", de ton bilan" : ", calculé avec ton sexe, ton âge, ta taille et ton poids"}) × ${fr(s.factor)} pour ton quotidien − ${r0(s.deficit)} kcal pour ton objectif = <b>${tg.base} kcal</b>${s.sportOn !== false ? tg.shift != null ? `, plus ${s.actShare} % de tes calories en plus (${tg.burn} kcal) : tes activités, ou ce que la montre a mesuré au-dessus d'une journée habituelle si c'est plus` : `, plus ${s.actShare} % des calories de ton sport du jour` : ""}.<br><br>Protéines = ${fr(s.protPerKg)} g × ${fr(s.weight)} kg (ton dernier poids) = <b>${tg.p} g</b>. Lipides : ${s.fatPct} % des calories ; les glucides complètent. Protéines, lipides et sport se changent dans « Réglages fins ».`; },
-  sport: () => S.settings.sportOn !== false ? `Coché : ${watchOn() ? `${S.settings.actShare} % de tes calories en plus s'ajoutent à ton objectif. « En plus », sur l'Assiette : tes activités (séances et marches de la montre comprises), ou ce que la montre a mesuré au-dessus d'une journée habituelle si c'est plus. La synchro ne fait jamais baisser ton objectif` : `les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif`}, et les glucides et lipides permis bougent avec. Les protéines restent fixes.`
+  bonus: () => { const d = day(), s = S.settings, tg = targets(d), wa = watchKcal(d), us = r0(s.bmr * s.factor), sh = tg.shift ?? 0, live = d.date === TODAY();
+    const why = tg.shift == null ? `les calories de tes activités du jour`
+      : sh > tg.act ? `ce que tu dépenses de plus qu'une journée habituelle, d'après la montre (${us + sh} kcal ${live ? "prévues d'ici minuit" : "sur la journée"} − ${us} kcal)`
+      : `les calories de tes activités du jour (la montre ne mesure pas plus que ça au-dessus d'une journée habituelle)`;
+    return `Ce que tu peux manger en plus grâce à ton sport. C'est déjà compté dans l'anneau : ${tg.base} + ${tg.bonus.kcal} = <b>${tg.kcal} kcal</b> d'objectif.${tg.burn ? `<br><br>Le calcul : ${s.actShare} % de <b>${tg.burn} kcal</b>, ${why}.` : ""}${wa ? `<br><br>En gris, sous « Mangé » : tout ce que tu as dépensé ${live ? "de minuit à la dernière synchro" : "ce jour-là"}, repos compris (${wa.total} kcal).` : ""}`; },
+  sport: () => S.settings.sportOn !== false ? `Coché : ${watchOn() ? `${S.settings.actShare} % de tes calories en plus s'ajoutent à ton objectif : c'est le « Bonus sport » de l'Assiette. Les calories en plus : tes activités (séances et marches de la montre comprises), ou ce que la montre a mesuré au-dessus d'une journée habituelle si c'est plus. La synchro ne fait jamais baisser ton objectif` : `les calories dépensées en activité (${S.settings.actShare} % d'entre elles) s'ajoutent à ton objectif`}, et les glucides et lipides permis bougent avec. Les protéines restent fixes.`
     : "Décoché : ton objectif reste le même que tu bouges ou non. Le sport creuse ton déficit au lieu de t'autoriser à manger plus.",
   key: "Sert à « Décrire » (repas, aliments, garde-manger), à la lecture d'étiquettes, aux recettes importées, aux astuces et aux idées de repas. Crée une clé sur openrouter.ai (menu Keys, après avoir ajouté quelques dollars de crédit) et colle-la ici. Elle commence par sk-or-. Elle reste sur ce téléphone et n'est jamais incluse dans les sauvegardes.",
   expall: () => { const c = backupCounts(); return `<p><b>Tout exporter</b> crée un fichier <b>coach-recompo-tout-…json</b> avec :</p>
