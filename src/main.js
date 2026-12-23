@@ -787,6 +787,33 @@ document.addEventListener("change", e => { if (e.target.id === "idN") ideaFill()
   if (e.target.checked) { const ch = IMP.data.changes, c = ch[num(k)]; if (c?.i >= 0) ch.forEach((x, j) => { if (j !== num(k) && x.i === c.i) IMP.sel.delete(j); }); IMP.sel.add(num(k)); } else IMP.sel.delete(num(k));
   renderMealSheet(); } });
 
+/* ---------- long press ----------
+   What opens lands under the finger that is still down: until it lifts, nothing there can be touched
+   (html.pressing), or Android selects its text and shows its tooltip. The click that ends the press is dropped. */
+let PRESSED = false;
+const lpEnd = () => { document.documentElement.classList.remove("pressing"); if (PRESSED) setTimeout(() => { PRESSED = false; }, 60); };
+["pointerup", "pointercancel", "touchend", "touchcancel"].forEach(t => addEventListener(t, lpEnd, true));
+addEventListener("pointerdown", e => {
+  PRESSED = false; lpEnd();
+  // no tooltip under a finger: a button already has its label
+  if (e.pointerType === "touch") for (let n = e.target.closest?.("button, .lpr, .lpr *"); n; n = n.parentElement?.closest("button, .lpr, .lpr *")) n.removeAttribute("title");
+}, true);
+addEventListener("click", e => { if (PRESSED) { PRESSED = false; e.preventDefault(); e.stopPropagation(); } }, true);
+addEventListener("contextmenu", e => { if (PRESSED) e.preventDefault(); }, true);
+function longPress(sel, fn, skipBtns) {
+  $$(sel).forEach(r => {
+    let t = 0;
+    const stop = () => clearTimeout(t);
+    r.classList.add("lpr");
+    r.onpointerdown = e => {
+      stop(); if (skipBtns && e.target.closest("button")) return;
+      t = setTimeout(() => { PRESSED = true; document.documentElement.classList.add("pressing"); getSelection()?.removeAllRanges(); navigator.vibrate?.(25); fn(r); }, 450);
+    };
+    r.onpointerup = r.onpointerleave = r.onpointercancel = stop;
+    r.oncontextmenu = ev => ev.preventDefault();
+  });
+}
+
 /* ---------- render: meals (compact rows; tap a row for details) ---------- */
 const MEAL_ICON = { pdj: "☕", dej: "🥗", gouter: "🍎", diner: "🍲" };
 const MEAL_SHARE = { pdj: 0.25, dej: 0.35, gouter: 0.10, diner: 0.30 };
@@ -816,13 +843,7 @@ function renderMeals() {
     </div>`;
   }).join("");
   // long press on a meal: a small menu, Copier / Coller (not on its + and other buttons)
-  $$("#meals .mrow2").forEach(r => {
-    let t = 0;
-    const stop = () => clearTimeout(t);
-    r.onpointerdown = e => { stop(); if (e.target.closest("button")) return; t = setTimeout(() => { DLP = true; setTimeout(() => { DLP = false; }, 700); navigator.vibrate?.(25); openMealMenu(r.dataset.meal); }, 500); };
-    r.onpointerup = r.onpointerleave = r.onpointercancel = stop;
-    r.oncontextmenu = ev => ev.preventDefault();
-  });
+  longPress("#meals .mrow2", r => openMealMenu(r.dataset.meal), true);
 }
 /* ---------- copy a whole meal and paste it in another one (it adds, never replaces) ---------- */
 let CLIP = null; // { meal, k (its day), es (copies of its entries) }
@@ -896,7 +917,7 @@ function openMeal(m) {
   openMealId = m;
   renderMealSheet();
 }
-const MS = { open: null, ing: null, sel: null, lp: false, ingDel: null, ilp: false };
+const MS = { open: null, ing: null, sel: null, ingDel: null };
 const macPie = (p, g, l) => { const v = [[p * 4, "--prot"], [g * 4, "--carb"], [l * 9, "--fat"]], tot = v.reduce((a, x) => a + x[0], 0); if (!tot) return "";
   const C = 2 * Math.PI * 8; let off = 0;
   return `<svg class="ms-pie" viewBox="0 0 22 22" aria-hidden="true">${v.map(([k, c]) => { const len = k / tot * C, o = off; off += len; return len ? `<circle cx="11" cy="11" r="8" fill="none" stroke="var(${c})" stroke-width="5" stroke-dasharray="${len} ${C}" stroke-dashoffset="${-o}" transform="rotate(-90 11 11)"/>` : ""; }).join("")}</svg>`; };
@@ -975,22 +996,10 @@ function renderMealSheet() {
     </div>` : ""}`;
   if (sh) sh.style.minHeight = sel ? Math.max(h0, parseFloat(sh.style.minHeight) || 0) + "px" : "";
   // long press on a row starts the selection
-  $$("#mealSheet .ms-row").forEach(r => {
-    let t = 0;
-    const stop = () => clearTimeout(t);
-    r.onpointerdown = () => { stop(); t = setTimeout(() => { MS.lp = true; MS.sel = MS.sel || new Set(); MS.sel.add(r.dataset.id); navigator.vibrate?.(25); renderMealSheet(); }, 450); };
-    r.onpointerup = r.onpointerleave = r.onpointercancel = stop;
-    r.oncontextmenu = ev => ev.preventDefault();
-  });
+  longPress("#mealSheet .ms-row", r => { MS.sel = MS.sel || new Set(); MS.sel.add(r.dataset.id); renderMealSheet(); });
   $$("#mealSheet .ms-ing-q input").forEach(inp => { inp.onchange = () => entryIngSet(inp.dataset.k, inp.value); });
   // long press on an ingredient of a dish: a trash to take it out of this meal only (the recipe stays as it is)
-  $$("#mealSheet .ms-ing").forEach(r => {
-    let t = 0;
-    const stop = () => clearTimeout(t);
-    r.onpointerdown = () => { stop(); t = setTimeout(() => { MS.ilp = true; MS.ingDel = r.dataset.k; navigator.vibrate?.(25); renderMealSheet(); }, 450); };
-    r.onpointerup = r.onpointerleave = r.onpointercancel = stop;
-    r.oncontextmenu = ev => ev.preventDefault();
-  });
+  longPress("#mealSheet .ms-ing", r => { MS.ingDel = r.dataset.k; renderMealSheet(); });
 }
 // an ingredient of a dish entry, scaled to what was eaten ("entryId:index")
 function ingAt(key) {
@@ -2558,15 +2567,8 @@ function renderDishes() {
     </div>`).join("")
     : `<p class="muted small">${q ? "Aucun plat ne correspond." : DS.cat === "prot" ? `Aucun plat à ${PROT_MIN} g de protéines ou plus par part.` : "Aucun plat dans cette catégorie."}</p>`);
   // long press on a dish: a small menu, Dupliquer / Supprimer (not on its ⭐ and ＋ buttons)
-  $$("#dishList .dish-row").forEach(r => {
-    let t = 0;
-    const stop = () => clearTimeout(t);
-    r.onpointerdown = e => { stop(); if (e.target.closest("button")) return; t = setTimeout(() => { DLP = true; setTimeout(() => { DLP = false; }, 700); navigator.vibrate?.(25); openDishMenu(r.dataset.id); }, 500); };
-    r.onpointerup = r.onpointerleave = r.onpointercancel = stop;
-    r.oncontextmenu = ev => ev.preventDefault();
-  });
+  longPress("#dishList .dish-row", r => openDishMenu(r.dataset.id), true);
 }
-let DLP = false; // a long press just opened the menu: the click that ends it must not open the dish
 function openDishMenu(id) {
   const f = S.foods[id]; if (!f) return;
   openModal(sheet(f.name, `<div class="dmenu">
@@ -4656,7 +4658,7 @@ document.addEventListener("click", e => {
       IDX.form = false; IDX.msg = "Idée ajoutée : elle sera proposée quand elle colle à ce qu'il te manque."; save(); return renderIdeas();
     }
     case "copy-y": { const y = S.days[addDays(S.date, -1)]; y.entries.filter(x => x.meal === b.dataset.meal).forEach(x => { addEntry(x.meal, { ...x, grams: x.g0 || 0 }, x.qty); if (x.unitSet) { const en = ensureDay().entries.at(-1); en.unitSet = true; en.ml = !!x.ml; } }); saveDay(); return toast("Repas d'hier recopié"); }
-    case "open-meal": if (DLP) { DLP = false; return; } return openMeal(b.dataset.meal);
+    case "open-meal": return openMeal(b.dataset.meal);
     case "meal-copy": return copyMeal(b.dataset.meal);
     case "meal-paste": return pasteMeal(b.dataset.meal);
     case "imp-meal": return improveCurrentMeal();
@@ -4691,11 +4693,10 @@ document.addEventListener("click", e => {
     }
     case "rec-site-del": S.settings.recSites = (S.settings.recSites || []).filter((_, i) => i !== num(b.dataset.i)); save(); return renderRecipes();
     case "ms-open": MS.open = MS.open === b.dataset.id ? null : b.dataset.id; MS.ing = MS.ingDel = null; return renderMealSheet();
-    case "ms-ing": if (MS.ilp) { MS.ilp = false; return; } MS.ingDel = null; MS.ing = MS.ing === b.dataset.k ? null : b.dataset.k; return renderMealSheet();
+    case "ms-ing": MS.ingDel = null; MS.ing = MS.ing === b.dataset.k ? null : b.dataset.k; return renderMealSheet();
     case "ms-ing-del": return entryIngDel(b.dataset.k);
     case "ms-ing-q": { const inp = b.parentNode.querySelector("input"), q = ingEatQ(ingAt(b.dataset.k)); return entryIngSet(b.dataset.k, Math.max(0, num(inp.value) + num(b.dataset.d) * q.step)); }
     case "ms-tap": {
-      if (MS.lp) { MS.lp = false; return; }
       if (MS.sel) { const id = b.dataset.id; MS.sel.has(id) ? MS.sel.delete(id) : MS.sel.add(id); if (!MS.sel.size) MS.sel = null; return renderMealSheet(); }
       const en = day().entries.find(x => x.id === b.dataset.id);
       if (en && dishOfEntry(en)) { MS.open = MS.open === en.id ? null : en.id; MS.ing = null; return renderMealSheet(); }
@@ -4782,7 +4783,7 @@ document.addEventListener("click", e => {
     case "pause": if (T) { if (T.paused) { T.end = Date.now() + T.paused; T.paused = 0; } else T.paused = Math.max(1, T.end - Date.now()); tick(); } return;
     case "skip": if (T) { T.end = Date.now(); T.paused = 0; tick(); } return;
     case "save-sess": { const s = SESSIONS.find(x => x.id === b.dataset.id); closeModal(); return doneSess(s); }
-    case "edit-dish": if (DLP) { DLP = false; return; } return openDish(b.dataset.id);
+    case "edit-dish": return openDish(b.dataset.id);
     case "dish-dup": return dupDish(b.dataset.id);
     case "dish-share": return shareDish();
     case "dd-to-base": {
