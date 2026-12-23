@@ -209,12 +209,14 @@ th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color:
 
 /* ---- Assiette, Yazio-style ---- */
 .yz { display: grid; grid-template-columns: minmax(0, 1fr) 150px minmax(0, 1fr); align-items: center; gap: 8px; justify-items: center }
-.yz-side { display: grid; justify-items: center; gap: 2px }
-.yz-side b { font-family: var(--display); font-size: 1.35rem; font-weight: 800 }
+.yz-side { display: grid; justify-items: center; gap: 0 }
+.yz-side b { font-family: var(--display); font-size: 1.35rem; font-weight: 800; line-height: 1.1 }
 .yz-side span { font-size: .8rem; color: var(--muted); font-weight: 600 }
-.yz-side span { text-align: center }
-.yz-side .yz-tot { font-size: .75rem; line-height: 1.25; margin-top: 4px }
-.yz-side .help-q { margin: 3px 4px 0; vertical-align: 0 }
+.yz-side span { text-align: center; line-height: 1.2 }
+.yz-side .yz-tot { font-size: 1rem; color: var(--muted); margin-top: 10px }
+.yz-side .yz-totl { font-size: .75rem }
+#sum { position: relative }
+#sum > .help-q { position: absolute; top: 12px; right: 12px; margin: 0; z-index: 1 }
 .yz .ring .c { gap: 2px }
 .yz-macros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding-top: 4px }
 .yzm { display: grid; gap: 6px; justify-items: center; text-align: center; min-width: 0 }

@@ -551,16 +551,16 @@ function renderSum() {
   const C = 2 * Math.PI * 62, left = tg.kcal - r0(t.kcal);
   const bk = tg.sport && tg.bonus.kcal > 0 ? tg.bonus.kcal : 0, sb = sumBonus && bk > 0, tap = bk ? ` data-act="sum-bonus" tabindex="0"` : "";
   const col = (k, v, target, color, bon = 0, canOver = true) => `<div class="yzm"${tap}><span class="yzm-l">${k}</span><div class="bar mini${bon > 0 ? " bon" : ""}">${bon > 0 ? `<s style="width:${bon / target * 100}%"></s>` : ""}${macFill(v, target, color, canOver)}</div>${sb && bon > 0 ? `<span class="num yzm-v yzm-b">+${bon} g sport</span>` : `<span class="num yzm-v">${r0(v)} / ${target} g</span>`}</div>`;
-  $("#sum").innerHTML = `
+  $("#sum").innerHTML = `${tg.sport ? helpQ("bonus") : ""}
     <div class="yz">
-      <div class="yz-side"><b class="num">${r0(t.kcal)}</b><span>Mangé</span>${wa ? `<span class="yz-tot num">${r0(wa.total)} dépensées</span>` : ""}</div>
+      <div class="yz-side"><b class="num">${r0(t.kcal)}</b><span>Mangé</span>${wa ? `<b class="num yz-tot">${r0(wa.total)}</b><span class="yz-totl">dépensées</span>` : ""}</div>
       <div class="ring" role="img" aria-label="${r0(t.kcal)} kcal mangées sur ${tg.kcal}"${tap}>
         <svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="62" fill="none" stroke="var(--sunk)" stroke-width="11"/>
         ${bk ? `<circle cx="75" cy="75" r="62" fill="none" stroke="var(--move)" stroke-opacity=".35" stroke-width="11" stroke-dasharray="${C * bk / tg.kcal} ${C}" transform="rotate(${-90 + 360 * (1 - bk / tg.kcal)} 75 75)"/>` : ""}
         ${kcalArcs(75, 62, 11, tg.kcal ? t.kcal / tg.kcal : 0)}</svg>
         ${sb ? `<div class="c"><span class="big num" style="color:var(--move)">+${bk}</span><span class="muted small">kcal grâce<br>au sport</span></div>` : `<div class="c"><span class="big num">${Math.abs(left)}</span><span class="muted small">${left >= 0 ? "restantes" : "en trop"}</span></div>`}
       </div>
-      <div class="yz-side"><b class="num">${tg.sport ? (bk ? "+" + bk : 0) : tg.burn}</b><span>${tg.sport ? `Bonus sport${helpQ("bonus")}` : "Brûlées"}</span>${!tg.sport && tg.burn ? `<span class="yz-off">non comptée</span>` : ""}</div>
+      <div class="yz-side"><b class="num">${tg.sport ? (bk ? "+" + bk : 0) : tg.burn}</b><span>${tg.sport ? "Bonus sport" : "Brûlées"}</span>${!tg.sport && tg.burn ? `<span class="yz-off">non comptée</span>` : ""}</div>
     </div>
     <div class="yz-macros">
       ${col("Protéines", t.p, tg.p, "var(--prot)", 0, false)}
