@@ -687,6 +687,17 @@ select.unit { width: auto; max-width: 118px; padding: 6px 4px; font-size: .8rem;
 .wc-d b { font-family: var(--display); font-size: 1.5rem }
 .wc-d b.good { color: var(--ok) }
 .wc-d b.bad { color: var(--warn) }
+.wc-tours { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+.wc-tours > div { display: grid; align-content: start; gap: 1px }
+.wc-tours b { font-family: var(--display); font-size: 1.25rem; line-height: 1.2 }
+.wc-tours b small { font-size: .8rem; font-weight: 500 }
+.wc-tours .good { color: var(--ok); font-weight: 600 }
+.wc-tours .bad { color: var(--warn); font-weight: 600 }
+.wt-l { display: flex; align-items: center; gap: 6px; font-size: .85rem }
+.wt-l i { width: 10px; height: 10px; border-radius: 50%; flex: none }
+.meas-s { display: grid; gap: 18px }
+.meas-s section { display: grid; gap: 10px }
+.meas-s .form-grid.tri { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 .chart.wc svg { width: 100%; min-width: 0; height: auto }
 .mtable td, .mtable th { white-space: nowrap; padding-inline: 5px }
 .mtable th span { text-transform: none; letter-spacing: 0; font-weight: 400 }
@@ -1098,7 +1109,7 @@ body:has(.sheet-f) .toast { bottom: calc(86px + env(safe-area-inset-bottom)) }
 
 /* ===== meal detail: compact rows, tap to edit, hold to select ===== */
 .ms-e2 { border-top: 1px solid var(--line) }
-.ms-e2, .ms-ing, .dish-row { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
+.ms-e2, .ms-ing, .dish-row, .mrow2 { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
 .ms-row { display: grid; grid-template-columns: 42px 1fr auto; gap: 12px; align-items: center; width: 100%; padding: 12px 4px; border: 0; background: none; text-align: left; color: inherit; border-radius: 12px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
 .ms-row:active { background: var(--sunk) }
 .ms-e2.is-dish .ms-row { padding-left: 10px }
@@ -1399,6 +1410,8 @@ a.linkbtn { text-decoration: none }
 .mv-stats { grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 8px; align-items: baseline }
 .mv-stats div { display: contents }
 .mv-stats b { min-width: 0; justify-self: end; text-align: right }
+.mv-stats small { display: block; font-size: .78rem }
+.w-err { color: var(--danger, #b3261e) }
 
 /* categories of dishes: big tiles with an emoji */
 .ctiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 10px 0 4px }
@@ -1604,6 +1617,9 @@ button.vit-r[aria-expanded="true"] .vit-n b { color: var(--accent) }
 /* long-press menu of a dish */
 .dmenu { display: grid; gap: 10px }
 .dmenu .btn { display: flex; align-items: center; justify-content: center; gap: 8px }
+.dmenu .dm-2 { justify-content: flex-start; gap: 14px; text-align: left; padding-top: 12px; padding-bottom: 12px }
+.dmenu .dm-2 span { display: grid; gap: 2px }
+.dmenu .dm-2 small { font-weight: 500; color: var(--muted) }
 
 /* the tick takes exactly the room of the food icon: entering the selection moves nothing */
 .ms-row .ms-ck { margin-top: 8px; margin-bottom: 6px }

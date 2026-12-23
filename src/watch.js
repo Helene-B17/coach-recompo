@@ -1,7 +1,8 @@
-// Pixel Watch (Google Health API), read only, straight from the browser.
+// Pixel Watch (Google Health API), straight from the browser: activity is read, meals are sent only if asked for.
 // Google sign-in gives a token valid 1 hour; a new one needs a tap (the browser only opens Google's window after a tap).
 const CLIENT_ID = "317685269562-jlcov7ksg5dd033hs45032r13nkutque.apps.googleusercontent.com";
 const SCOPE = "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly";
+const SEND = "https://www.googleapis.com/auth/googlehealth.nutrition.writeonly"; // asked only when meals are sent
 const API = "https://health.googleapis.com/v4/users/me";
 const TK = "nabooru-watch-token"; // kept apart from the app data: never in backups
 
@@ -9,6 +10,7 @@ let tok = null;
 try { tok = JSON.parse(localStorage.getItem(TK) || "null"); } catch { tok = null; }
 const keep = t => { tok = t; try { t ? localStorage.setItem(TK, JSON.stringify(t)) : localStorage.removeItem(TK); } catch { /* storage full */ } };
 export const hasToken = () => !!tok && tok.exp > Date.now() + 60e3;
+export const canSend = () => hasToken() && (tok.s || "").split(" ").includes(SEND);
 export const forget = () => keep(null);
 
 let gisP = null, client = null, pending = null;
@@ -26,14 +28,15 @@ export function loadGis() {
 export const gisReady = () => !!window.google?.accounts?.oauth2;
 
 // must be called right inside a tap (no await before it), or the browser blocks Google's window
-export function connect(again) {
+// send = also ask for the right to write meals
+export function connect(again, send) {
   if (!gisReady()) return Promise.reject(new Error("notready"));
   client ||= google.accounts.oauth2.initTokenClient({
     client_id: CLIENT_ID, scope: SCOPE,
-    callback: r => { const p = pending; pending = null; if (!p) return; if (r.error || !r.access_token) return p.rej(new Error(r.error || "refused")); keep({ t: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 }); p.res(); },
+    callback: r => { const p = pending; pending = null; if (!p) return; if (r.error || !r.access_token) return p.rej(new Error(r.error || "refused")); keep({ t: r.access_token, s: r.scope || "", exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 }); p.res(); },
     error_callback: e => { const p = pending; pending = null; p?.rej(new Error(e?.type || "closed")); },
   });
-  return new Promise((res, rej) => { pending = { res, rej }; client.requestAccessToken({ prompt: again ? "" : "consent" }); });
+  return new Promise((res, rej) => { pending = { res, rej }; client.requestAccessToken({ prompt: again ? "" : "consent", scope: send ? SCOPE + " " + SEND : SCOPE }); });
 }
 export function revoke() { const t = tok?.t; forget(); try { if (t && gisReady()) google.accounts.oauth2.revoke(t, () => {}); } catch { /* already gone */ } }
 
@@ -42,7 +45,7 @@ async function call(path, body) {
   const r = await fetch(API + path, { method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + tok.t, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
   if (r.status === 401) { forget(); throw Object.assign(new Error("expired"), { code: "expired" }); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j?.error?.message || "HTTP " + r.status), { code: /NOT_LINKED/.test(JSON.stringify(j)) ? "notlinked" : "http" });
+  if (!r.ok) throw Object.assign(new Error(j?.error?.message || "HTTP " + r.status), { code: /NOT_LINKED/.test(JSON.stringify(j)) ? "notlinked" : "http", status: r.status });
   return j;
 }
 
@@ -68,12 +71,34 @@ export async function exercises(fromKey, toKey) {
   }
   return out;
 }
-// total calories (rest included) and steps between two moments
+// total calories (rest included), active calories (null when not given) and steps between two moments
 export async function dayTotals(from, to) {
   const body = { range: { startTime: new Date(from).toISOString(), endTime: new Date(to).toISOString() }, windowSize: Math.max(60, Math.floor((to - from) / 1000)) + "s" };
   const sum = (j, f) => (j.rollupDataPoints || []).reduce((a, p) => a + (Number(f(p)) || 0), 0);
-  const [c, s] = await Promise.all([call("/dataTypes/total-calories/dataPoints:rollUp", body), call("/dataTypes/steps/dataPoints:rollUp", body)]);
-  return { kcal: Math.round(sum(c, p => p.totalCalories?.kcalSum)), steps: Math.round(sum(s, p => p.steps?.countSum)) };
+  const [c, s, a] = await Promise.all([call("/dataTypes/total-calories/dataPoints:rollUp", body), call("/dataTypes/steps/dataPoints:rollUp", body),
+    call("/dataTypes/active-energy-burned/dataPoints:rollUp", body).catch(e => { if (e.code === "expired") throw e; return null; })]);
+  return { act: a?.rollupDataPoints?.length ? Math.round(sum(a, p => p.activeEnergyBurned?.kcalSum)) : null, kcal: Math.round(sum(c, p => p.totalCalories?.kcalSum)), steps: Math.round(sum(s, p => p.steps?.countSum)) };
+}
+// one food eaten -> its name at Google, needed to delete it later. x = { name, meal, at (ms), kcal, p, g, l }
+export async function sendMeal(x) {
+  const off = -new Date(x.at).getTimezoneOffset() * 60 + "s", gr = v => ({ grams: Math.round(v * 10) / 10 });
+  const j = await call("/dataTypes/nutrition-log/dataPoints", { nutritionLog: {
+    interval: { startTime: new Date(x.at).toISOString(), endTime: new Date(x.at + 60e3).toISOString(), startUtcOffset: off, endUtcOffset: off },
+    foodDisplayName: x.name, mealType: x.meal, energy: { kcal: Math.round(x.kcal) }, totalCarbohydrate: gr(x.g), totalFat: gr(x.l),
+    nutrients: [{ nutrient: "PROTEIN", quantity: gr(x.p) }] } });
+  if (j.error) throw Object.assign(new Error(j.error.message || "refused"), { code: "http" });
+  return j.response?.name || j.response?.dataPointName || "";
+}
+export async function deleteMeals(names) {
+  if (!names.length) return;
+  const del = names => call("/dataTypes/nutrition-log/dataPoints:batchDelete", { names });
+  let j;
+  try { j = await del(names); } catch (e) { // one of them already deleted in Google Health: the others one by one
+    if (e.status !== 404) throw e;
+    if (names.length > 1) for (const n of names) await deleteMeals([n]);
+    return;
+  }
+  if (j.error) throw Object.assign(new Error(j.error.message || "refused"), { code: "http" });
 }
 // steps by 5-minute windows between two moments: [{ t (window start, ms), n }], windows with no data left out
 export async function stepWindows(from, to) {

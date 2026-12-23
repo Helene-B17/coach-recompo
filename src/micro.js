@@ -25,7 +25,7 @@ const R = (rx, ...v) => [rx, Object.fromEntries(K.map((k, i) => [k, v[i] || 0]))
 
 const REF = [
   // composite dishes first: their names often contain an ingredient ("dal … au lait de coco")
-  R(/pizza/, 1.5, 200, .5, .2, 25, 1.5, .1, 2.5, 1.4),
+  R(/(?<!pate a )pizza/, 1.5, 200, .5, .2, 25, 1.5, .1, 2.5, 1.4),
   R(/quiche|tarte salee/, 1, 120, .5, .5, 15, 1, .1, 1, 1),
   R(/lasagne/, 1, 100, .4, .2, 20, 1.5, .1, 1.5, .8),
   R(/croque|sandwich|burger|panini/, 1.3, 150, .5, .2, 25, 1.3, .1, 2.5, 1.4),
@@ -209,7 +209,7 @@ const REF = [
 const K2 = ["vc", "b9", "iode", "k", "poly"];
 const X = (rx, ...v) => [rx, Object.fromEntries(K2.map((k, i) => [k, v[i] || 0]))];
 const REF2 = [
-  X(/pizza/, 3, 25, 10, 200, 20), X(/quiche|tarte salee/, 1, 20, 15, 150, 5), X(/lasagne/, 3, 15, 8, 200, 10),
+  X(/(?<!pate a )pizza/, 3, 25, 10, 200, 20), X(/quiche|tarte salee/, 1, 20, 15, 150, 5), X(/lasagne/, 3, 15, 8, 200, 10),
   X(/croque|sandwich|burger|panini/, 1, 30, 8, 180, 10), X(/\b(dahl|dal)\b|curry de lentilles/, 2, 60, 2, 300, 50),
   X(/pate a tartiner|nutella/, 0, 10, 5, 400, 150), X(/pate (brisee|feuilletee|sablee|a pizza)/, 0, 10, 2, 100, 5),
   X(/choucroute|kimchi|lacto.?ferment|legumes? ferment|pickles? ferment/, 15, 25, 2, 170, 20), X(/\bmiso\b/, 0, 20, 5, 200, 60),

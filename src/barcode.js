@@ -42,7 +42,7 @@ function cachePut(ean, v) {
 }
 
 import { microOff } from "./micro.js";
-const FIELDS = "product_name,product_name_fr,generic_name_fr,brands,nutriments,serving_quantity,serving_size,quantity,product_quantity,product_quantity_unit";
+const FIELDS = "product_name,product_name_fr,generic_name_fr,brands,nutriments,serving_quantity,serving_size,quantity,product_quantity,product_quantity_unit,categories_tags";
 // Open Food Facts sometimes leaves a request hanging for 10 s or more. "Hedged" requests: if the first
 // server is silent after a moment, ask a second address of the same database too; the first answer wins.
 const HOSTS = ["https://world.openfoodfacts.org", "https://fr.openfoodfacts.org", "https://world.openfoodfacts.org"];
@@ -72,8 +72,9 @@ function fetchProduct(ean) {
 export async function lookupBarcode(code) {
   const clean = String(code).replace(/\D/g, "");
   if (clean.length < 8) return null;
-  const hit = cacheGet(clean); if (hit) return asSprout(hit);
-  const p = await fetchProduct(clean);
+  const hit = cacheGet(clean); if (hit?.fv != null) return asSprout(hit);
+  // kept before the fruit and vegetable share was read: asked again, the old copy only serves offline
+  let p; try { p = await fetchProduct(clean); } catch (e) { if (hit) return asSprout(hit); throw e; }
   if (!p) return null;
   const r = parseProduct(clean, p);
   cachePut(clean, r);
@@ -84,6 +85,26 @@ export async function lookupBarcode(code) {
 export const SPROUTS = { test: n => /germ['’]?\s?line|germ(e|é|ée)s?(?![a-z])|graines? (à|a) germer|alfalfa|luzerne|pousses? de (radis|brocoli|poireau|moutarde|tournesol|alfalfa|luzerne|fenugrec|lentilles?|pois)/i.test(n) && !/flocon|farine|poudre|huile|pain|germes? de bl[eé]|soja|mungo/i.test(n) };
 // bean sprouts (soja, mungo) are eaten by the 100 g like any vegetable: 100 g = 1 portion, not the 20 g handful rule
 export const BEAN_SPROUTS = /(pousses?|germes?) de (soja|haricots? mungo)|soja germ|mungo germ/i;
+
+// Fruit & vegetable portions per 100 g (or 100 ml), from the share printed on the label or estimated from the ingredients.
+// Same rules as the base foods: potatoes, corn, pulses, nuts and olives don't count, nor do jams, sweets, oils and condiments.
+const FV_NO = new Set(["potatoes", "potato-preparations", "mashed-potatoes", "gnocchi", "fries", "frozen-fries", "chips-and-fries", "crisps", "salty-snacks", "corn", "sweet-corn", "canned-sweet-corn", "pulses", "legume-seeds", "pulse-seeds", "lentils", "chickpeas", "hummus", "soybeans", "soy-products", "tofu", "meat-alternatives", "milk-substitutes", "plant-based-milk-alternatives", "nuts", "nuts-and-their-products", "chestnuts", "coconuts", "coconut-milks", "olives", "table-olives", "olive-tree-products", "vegetable-fats", "vegetable-oils", "fats", "ketchup", "mustards", "mayonnaises", "vinegars", "jams", "fruit-jams", "marmalades", "sweet-spreads", "sweet-snacks", "confectioneries", "chocolates", "ice-creams-and-sorbets", "breakfast-cereals", "syrups", "alcoholic-beverages", "dried-products-to-be-rehydrated", "dehydrated-soups", "culinary-plants", "spices", "aromatic-herbs"]);
+const FV_YES = ["vegetables", "canned-vegetables", "frozen-vegetables", "fresh-vegetables", "fruits", "fresh-fruits", "frozen-fruits", "compotes", "dried-fruits"];
+// vegetables cooked in a sauce (à la provençale, ratatouille, à la crème…): half a 380 g tin = 1 portion, not nearly 2
+const COOKED_VEG = /^(ratatouille|prepared-(?!salad|meat|fish|seafood|meal|potato|pulse|lentil|legume|bean).*)$/;
+export function fvOf(n, tags, prepared) {
+  const c = new Set((tags || []).map(t => String(t).replace(/^en:/, "")));
+  if (prepared || [...c].some(t => FV_NO.has(t))) return { fv: 0 };
+  const read = ["fruits-vegetables-legumes_100g", "fruits-vegetables-nuts_100g", "fruits-vegetables-legumes-estimate-from-ingredients_100g", "fruits-vegetables-nuts-estimate-from-ingredients_100g"].map(k => n[k]).find(v => v != null && v !== "");
+  const pct = read != null ? Math.min(100, num(read)) : FV_YES.some(t => c.has(t)) ? 90 : c.has("fruit-juices") ? 100 : 0;
+  if (pct < 15) return { fv: 0 };
+  const drink = c.has("beverages") && !c.has("soups");
+  if (drink) return pct >= 50 ? { fv: pct / 100 / 1.5, juice: true } : { fv: 0 }; // a 150 ml glass = 1 portion
+  const cooked = !c.has("soups") && !c.has("grated-carrots") && [...c].some(t => COOKED_VEG.test(t));
+  return { fv: pct / 100 * (c.has("dried-fruits") ? 3.3 : cooked ? 0.5 : 1.1) };
+}
+// every product kept on the phone, for the past entries
+export function cachedProducts() { try { return Object.values(JSON.parse(localStorage.getItem(CACHE_KEY) || "{}")); } catch { return []; } }
 
 const asSprout = r => r && !r.sprout && SPROUTS.test(r.name || "") ? { ...r, portion: 20, sq: 0, serving: { n: "poignée", g: 20 }, prepared: false, liquid: false, sprout: true } : r;
 
@@ -122,6 +143,7 @@ export function parseProduct(clean, p) {
     pack: pack > 0 && pack <= 10000 ? Math.round(pack) : 0,
     liquid: /^(l|cl|ml)$/i.test(p.product_quantity_unit || "") || /\d\s*(l|cl|ml)\b/i.test(p.quantity || ""),
     source: "off",
+    ...fvOf(n, p.categories_tags, !!prep),
     ...(microOff(n) ? { mi: microOff(n) } : {}),
   }; }
 }
