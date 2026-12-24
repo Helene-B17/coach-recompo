@@ -1507,6 +1507,7 @@ a.linkbtn { text-decoration: none }
 .pf-ibh { display: inline-flex; align-items: center; gap: 6px }
 .wc-more { justify-self: start }
 .wc-hist { margin-top: 0 }
+#weightCard > * { min-width: 0 } /* a wide history table scrolls in itself, it never widens the page */
 .pf-body { display: grid; gap: 16px; padding-top: 4px }
 .pf-body > .form-grid, .pf-fine .form-grid { margin: 0 }
 .pf-grp { display: grid; gap: 8px }

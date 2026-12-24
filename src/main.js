@@ -687,7 +687,7 @@ const HELP = {
   ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Quand ton petit-déj, ton déjeuner et ton dîner sont notés, seuls de petits compléments (laitage, graines, whey neutre ou protéine de pois glissée dans une soupe, une compote, un lait…) sont proposés, pas un repas de plus ; ils s'ajoutent au repas du moment (le dîner le soir). Elles changent chaque jour, et 🔄 en propose d'autres.<br><br><b>✨ Idées de Claude</b> : Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (« Tout réafficher » les fait revenir). <b>＋ Mon idée</b> crée les tiennes.`,
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>. Un jour se coche dès que tu cumules <b>25 minutes de renfo</b> : mini-séances « renfo » (bouton <b>✓ Fait</b> ou minuteur), renforcement, pilates, cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). Les mini-séances du jour s'additionnent ; un chiffre sous le jour montre où tu en es. La marche et le vélo comptent dans tes minutes mais pas ici.`,
   ghsend: `Chaque aliment noté part vers Google Health à la synchro de la montre, rangé dans son repas, avec ses calories, protéines, glucides et lipides. L'envoi commence au jour où tu l'actives. Si tu modifies ou supprimes un aliment, il est corrigé à la synchro suivante. La première fois, Google demande l'autorisation d'écrire tes repas. Décocher arrête l'envoi : ce qui est déjà parti reste dans Google Health.`,
-  ghbody: `À chaque synchro, Nabooru reprend le <b>poids</b> et la <b>masse grasse</b> que ta balance eufy a transmis à Google Health, sur les 7 derniers jours. Une valeur notée à la main n'est jamais remplacée. Plusieurs pesées dans la journée : la première compte. Google Health ne transmet pas le muscle : il se note dans « Autres mesures ».<br><br><b>Une pesée manque ?</b> « Dernière pesée reçue » montre où en est Google Health. Si elle est visible dans eufy mais pas ici, c'est qu'elle n'est pas encore arrivée chez Google : ouvre l'app eufy, vérifie que son lien avec Google Health (ou Santé Connect) est actif, puis synchronise à nouveau.`,
+  ghbody: `À chaque synchro, Nabooru reprend le <b>poids</b> et la <b>masse grasse</b> que ta balance eufy a transmis à Google Health, sur les 7 derniers jours. Une valeur notée à la main n'est jamais remplacée. Plusieurs pesées dans la journée : la première compte. Google Health ne transmet pas le muscle : note-le une fois dans « Autres mesures » (<b>Muscle eufy</b>), Nabooru le calcule ensuite à chaque pesée.<br><br><b>Une pesée manque ?</b> « Dernière pesée reçue » montre où en est Google Health. Si elle est visible dans eufy mais pas ici, c'est qu'elle n'est pas encore arrivée chez Google : ouvre l'app eufy, vérifie que son lien avec Google Health (ou Santé Connect) est actif, puis synchronise à nouveau.`,
   micro: `<p><b>Période</b> : toujours les <b>7 derniers jours terminés</b> (hier et les 6 jours d'avant), quelle que soit la semaine affichée. Moyenne par jour noté : un jour sans rien de noté ne baisse pas la moyenne.</p>
     <p><b>Aujourd'hui</b> : ce que tu as déjà mangé s'ajoute en <b>partie plus claire</b> au bout de la barre (« 38 → 45 % »), sans faire baisser les autres. Les aliments notés aujourd'hui ne sont plus proposés dans « À ajouter ».</p>
     <p>Le pourcentage compare à l'apport recommandé par l'ANSES pour une femme adulte : fer 11 mg, calcium 950 mg, magnésium 300 mg, zinc 9,3 mg, vitamine B12 4 µg, vitamine D 15 µg, oméga-3 2,5 g, fibres 30 g, vitamine C 110 mg, folates 330 µg, iode 150 µg, potassium 3 500 mg. Le sel est un maximum (6 g).</p>
@@ -700,7 +700,8 @@ const HELP = {
     <p><b>Petites icônes</b> à côté des aliments : 🫒 riche en polyphénols, 🌱 graines germées, 🫙 fermenté. Un plat les prend de ses ingrédients.</p>
     <p>Les valeurs viennent d'une table de référence (proche de la table Ciqual) reconnue par le nom de l'aliment, ou d'Open Food Facts pour un produit scanné. Les aliments non reconnus ne comptent pas : la dernière ligne dit quelle part de ce que tu as mangé est calculée. Touche un nutriment pour voir tes 15 principales sources. La vitamine D vient surtout du soleil : un chiffre bas en hiver est courant, parles-en à ton médecin.</p>`,  hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, activité, fruits et légumes) sur les jours terminés ; aujourd'hui n'ajoute que les objectifs déjà atteints, jamais de pénalité. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail. La comparaison avec la période d'avant porte sur le même nombre de jours terminés. Les jours à venir que tu as déjà remplis s'affichent en clair ; « Prévu » donne le score si tu suis ce que tu as prévu.",
   lbprof: "Les profils enregistrés dans ta balance, avec leur année de naissance. « Nabooru » est celui que Nabooru utilise pour tes pesées (nom NAB). « sur 8 » : le nombre de profils que la balance accepte au maximum.<br><br>✕ supprime un profil de la balance, avec les pesées qu'elle gardait pour lui. Tes mesures dans Nabooru ne changent pas. Si tu supprimes celui de Nabooru, il est recréé à la prochaine pesée.",
-  meas: "Ton poids se note en un geste sur la ligne ⚖️. <b>Balance eufy</b> : si ta montre est reliée, la synchro ⌚ reprend tout seul le poids et la masse grasse transmis à Google Health, pour les jours où tu n'as rien noté. <b>Bouton Bluetooth</b> (Chrome sur Android) : pèse-toi avec ta balance Runtastic Libra. Tapote la balance pour l'allumer, touche le bouton et choisis-la vite dans la liste (elle s'éteint au bout de quelques secondes), puis monte dessus pieds nus. Si ça coupe : ferme l'appli Runtastic Libra et openScale (elles peuvent prendre la balance avant Nabooru), puis touche Réessayer : poids, gras, eau, muscle (%) et os sont notés tout seuls pour aujourd'hui. La première fois, Nabooru crée son profil « NAB » dans la balance avec ton sexe, ton âge et ta taille. <b>＋ Autres mesures</b> : masse grasse, muscle, et mensurations (tours de poitrine, de taille et de hanches), à noter toutes les 4 à 6 semaines (balance impédancemètre, mètre ruban bien à plat, sans serrer : poitrine au plus fort, taille au plus fin, hanches au plus large) ; choisir une date déjà mesurée permet de la corriger. Les boutons sous la ligne (Poids, Tours, Gras, Muscle…) changent la courbe : ils apparaissent dès qu'une mesure existe. <b>Tours</b> montre tes mensurations ensemble : chaque courbe part de 0 à sa première mesure et indique les cm pris ou perdus depuis. « Muscle » vient de ton bilan InBody (kg), « Muscle % » de la balance. <b>Historique</b> liste toutes tes mesures (★ = ton bilan de départ).",
+  mue: `<b>Muscle eufy</b> : recopie la « Masse musculaire » en kg affichée par l'app eufy (pas la « masse musculaire squelettique », ni le %), pour un jour où ton poids et ta masse grasse sont notés. Nabooru en déduit le poids de tes os (poids − gras − muscle), puis calcule ton muscle pour toutes tes autres pesées. Dans l'historique, <b>≈</b> signale une valeur calculée : elle peut différer un peu de celle d'eufy. Si l'écart grandit, note à nouveau ton muscle : le calcul se recale à partir de ce jour.<br><br><b>Muscle MMS</b> : la masse musculaire squelettique de ton bilan InBody. Elle ne compte que les muscles qui font bouger le corps, elle est donc bien plus basse : les deux ne se comparent pas.`,
+  meas: "Ton poids se note en un geste sur la ligne ⚖️. <b>Balance eufy</b> : si ta montre est reliée, la synchro ⌚ reprend tout seul le poids et la masse grasse transmis à Google Health, pour les jours où tu n'as rien noté. <b>Bouton Bluetooth</b> (Chrome sur Android) : pèse-toi avec ta balance Runtastic Libra. Tapote la balance pour l'allumer, touche le bouton et choisis-la vite dans la liste (elle s'éteint au bout de quelques secondes), puis monte dessus pieds nus. Si ça coupe : ferme l'appli Runtastic Libra et openScale (elles peuvent prendre la balance avant Nabooru), puis touche Réessayer : poids, gras, eau, muscle (%) et os sont notés tout seuls pour aujourd'hui. La première fois, Nabooru crée son profil « NAB » dans la balance avec ton sexe, ton âge et ta taille. <b>＋ Autres mesures</b> : masse grasse, muscle, et mensurations (tours de poitrine, de taille et de hanches), à noter toutes les 4 à 6 semaines (balance impédancemètre, mètre ruban bien à plat, sans serrer : poitrine au plus fort, taille au plus fin, hanches au plus large) ; choisir une date déjà mesurée permet de la corriger. Les boutons sous la ligne (Poids, Tours, Gras, Muscle…) changent la courbe : ils apparaissent dès qu'une mesure existe. <b>Tours</b> montre tes mensurations ensemble : chaque courbe part de 0 à sa première mesure et indique les cm pris ou perdus depuis. « Muscle eufy » est calculé à partir de ton poids et de ton gras (note-le une fois dans Autres mesures), « Muscle MMS » vient de ton bilan InBody (kg), « Muscle % » de la balance Libra. <b>Historique</b> liste toutes tes mesures (★ = ton bilan de départ).",
   prof: "<b>Moi</b> : sexe, âge, taille. <b>Bilan de départ</b> : ton bilan InBody, ton point de départ. <b>Objectifs</b> : ce que tu vises et ton activité au quotidien ; tes besoins se recalculent dès que tu changes un choix. Ton poids se note dans « Mon évolution » : il sert aussi au calcul.",
   inbody: "Recopie ton dernier bilan InBody. Le poids et le métabolisme de base servent à calculer tes besoins.",
   imprec: `<p>1. Sur ton ordinateur, télécharge le <b>modèle</b> et donne-le à Claude (claude.ai) avec des liens de recettes : « ajoute ces recettes à ce fichier en suivant la consigne ».</p>
@@ -1994,10 +1995,10 @@ function openHistDay(k) {
 
 // Body measures over time: inBody reference + "Suivi des mesures".
 const WC = { k: "poids" };
-const WK = { poids: ["Poids", "kg", "var(--accent)"], poitrine: ["Poitrine", "cm", "var(--fat)"], taille: ["Taille", "cm", "var(--carb)"], hanches: ["Hanches", "cm", "var(--accent)"], tgc: ["Gras", "%", "var(--fat)"], mms: ["Muscle", "kg", "var(--prot)"],
+const WK = { poids: ["Poids", "kg", "var(--accent)"], poitrine: ["Poitrine", "cm", "var(--fat)"], taille: ["Taille", "cm", "var(--carb)"], hanches: ["Hanches", "cm", "var(--accent)"], tgc: ["Gras", "%", "var(--fat)"], mue: ["Muscle eufy", "kg", "var(--prot)"], mms: ["Muscle MMS", "kg", "var(--prot)"],
   mus: ["Muscle %", "%", "var(--prot)"], hyd: ["Eau", "%", "var(--move)"], os: ["Os", "kg", "var(--muted)"] };
 const TOURS = ["poitrine", "taille", "hanches"]; // shown together, on one chip « Tours »
-const WK_UP = ["mms", "mus", "hyd", "os"]; // going up is the goal for these (down for weight, fat, waist)
+const WK_UP = ["mue", "mms", "mus", "hyd", "os"]; // going up is the goal for these (down for weight, fat, waist)
 // one measure per date: a new value fills in that date without erasing the others
 function addMeasure(date, vals) {
   const id = "m" + date.replace(/-/g, ""), cur = S.measures[id] || { date };
@@ -2007,10 +2008,21 @@ function addMeasure(date, vals) {
   const latest = Object.values(S.measures).filter(m => m.poids).sort((a, b) => b.date.localeCompare(a.date))[0];
   if (latest?.poids) S.settings.weight = latest.poids;
 }
+// eufy's muscle (kg) isn't sent to Google Health: it is weight − fat − bones. A day where it was noted by hand gives the bones, the other days follow.
+// eufyBones: that part in kg, 0 when a value is missing or the muscle can't be eufy's « masse musculaire » (skeletal muscle, a %, a typo).
+const eufyBones = m => { const lean = num(m.poids) * (1 - num(m.tgc) / 100), b = lean - num(m.mue); return num(m.poids) > 0 && num(m.tgc) > 0 && num(m.mue) > 0 && b > 0 && b < lean * 0.12 ? b : 0; };
+// fills in mue (mueC: true = computed) from the last noted day before each date, or the first one after it
+function withMuscle(list) {
+  const refs = list.filter(m => !m.ref && eufyBones(m)); if (!refs.length) return list;
+  return list.map(m => {
+    if (m.ref || num(m.mue) > 0 || !(num(m.poids) > 0 && num(m.tgc) > 0)) return m;
+    return { ...m, mue: r1(num(m.poids) * (1 - num(m.tgc) / 100) - eufyBones(refs.filter(r => r.date <= m.date).at(-1) || refs[0])), mueC: true };
+  });
+}
 function measureSeries() {
   const ib = S.settings.inbody;
-  return [...(ib && ib.date ? [{ id: "ib", date: ib.date, poids: ib.poids, tgc: ib.tgc, mms: ib.mms, taille: ib.taille, ref: true }] : []), ...Object.entries(S.measures).map(([id, m]) => ({ id, ...m }))]
-    .filter(m => m.date).sort((a, b) => a.date.localeCompare(b.date));
+  return withMuscle([...(ib && ib.date ? [{ id: "ib", date: ib.date, poids: ib.poids, tgc: ib.tgc, mms: ib.mms, taille: ib.taille, ref: true }] : []), ...Object.entries(S.measures).map(([id, m]) => ({ id, ...m }))]
+    .filter(m => m.date).sort((a, b) => a.date.localeCompare(b.date)));
 }
 function lineChart(pts, unit, color) {
   const W = 360, H = 190, L = 36, R = 10, T = 24, B = 24, iw = W - L - R, ih = H - T - B;
@@ -2029,7 +2041,14 @@ function lineChart(pts, unit, color) {
     s += `<circle cx="${x(p.date)}" cy="${y(p.v)}" r="${last ? 5.5 : 4}" fill="${last ? color : "var(--surface)"}" stroke="${color}" stroke-width="2.5"/>`;
     if (last || i === 0) s += `<text x="${x(p.date)}" y="${y(p.v) - 11}" text-anchor="${pts.length === 1 ? "middle" : last ? "end" : "start"}" font-size="13" font-weight="700" fill="var(--ink)">${fr(p.v)} ${unit}</text>`;
   });
-  const labs = pts.length <= 6 ? pts : [pts[0], pts[Math.floor(pts.length / 2)], pts.at(-1)];
+  // first and last dates always, the ones between only where they have room (a label is about 40 wide)
+  let end = L + 40;
+  const labs = (pts.length <= 6 ? pts : [pts[0], pts[Math.floor(pts.length / 2)], pts.at(-1)]).filter((p, i, a) => {
+    if (i === 0 || i === a.length - 1) return true;
+    const c = x(p.date), ok = c - 20 > end + 6 && c + 20 < W - R - 46;
+    if (ok) end = c + 20;
+    return ok;
+  });
   labs.forEach((p, i) => { s += `<text x="${x(p.date)}" y="${H - 6}" text-anchor="${pts.length === 1 ? "middle" : p === pts[0] ? "start" : p === pts.at(-1) ? "end" : "middle"}" font-size="11" fill="var(--muted)">${fmtD(p.date)}</text>`; });
   return s + "</svg>";
 }
@@ -2087,15 +2106,15 @@ function renderWeightCard() {
 `
     : all.length ? `<p class="muted small">Pas encore de ${lab.toLowerCase()} noté.</p>` : ""}
     ${ms.length ? `<details class="bd-more wc-hist" data-fold="mhist" ${FOLD.mhist ? "open" : ""}><summary>Historique (${ms.length})</summary>
-      <div class="tablewrap"><table class="mtable"><thead><tr><th>Date</th>${has.map(k => `<th>${WK[k][0].replace(" %", "")}<br><span>${WK[k][1]}</span></th>`).join("")}<th></th></tr></thead><tbody>${ms.map(m => `<tr><td class="num">${esc(dateOf(m.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" }))}</td>${has.map(k => `<td class="num">${mv(m[k])}</td>`).join("")}<td>${m.ref ? `<span class="mref" title="Bilan de départ">★</span>` : `<button class="btn ghost sm" data-act="del-measure" data-id="${esc(m.id)}" aria-label="Supprimer la mesure du ${esc(fmtDate(m.date))}">✕</button>`}</td></tr>`).join("")}</tbody></table></div></details>` : ""}`;
+      <div class="tablewrap"><table class="mtable"><thead><tr><th>Date</th>${has.map(k => { const [n, sub] = WK[k][0].replace(" %", "").split(" "); return `<th>${n}<br><span>${sub ? sub + " · " : ""}${WK[k][1]}</span></th>`; }).join("")}<th></th></tr></thead><tbody>${ms.map(m => `<tr><td class="num">${esc(dateOf(m.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" }))}</td>${has.map(k => `<td class="num">${k === "mue" && m.mueC ? "≈ " : ""}${mv(m[k])}</td>`).join("")}<td>${m.ref ? `<span class="mref" title="Bilan de départ">★</span>` : `<button class="btn ghost sm" data-act="del-measure" data-id="${esc(m.id)}" aria-label="Supprimer la mesure du ${esc(fmtDate(m.date))}">✕</button>`}</td></tr>`).join("")}</tbody></table></div></details>` : ""}`;
 }
 // fat, muscle and body measurements: noted now and then, in a sheet (the weight has its own line on the card)
-const MEAS_F = [["tgc", "Masse grasse (%)", 0.1], ["mms", "Muscle MMS (kg)", 0.1], ["poitrine", "Tour de poitrine (cm)", 0.5], ["taille", "Tour de taille (cm)", 0.5], ["hanches", "Tour de hanches (cm)", 0.5]];
+const MEAS_F = [["tgc", "Masse grasse (%)", 0.1], ["mue", "Muscle eufy (kg)", 0.1], ["mms", "Muscle MMS (kg)", 0.1], ["poitrine", "Tour de poitrine (cm)", 0.5], ["taille", "Tour de taille (cm)", 0.5], ["hanches", "Tour de hanches (cm)", 0.5]];
 function openMeas() {
   const k = TODAY(), fld = tr => MEAS_F.filter(([f]) => TOURS.includes(f) === tr).map(([f, l, st]) => `<div class="field"><label for="m_${f}">${tr ? WK[f][0] : l}</label><input type="number" id="m_${f}" step="${st}" min="0" inputmode="decimal"></div>`).join("");
   openModal(sheet("Autres mesures", `<div class="meas-s">
       <div class="field"><label for="mDate">Date</label><input type="date" id="mDate" value="${k}" max="${k}"></div>
-      <section><h3>Composition</h3><div class="form-grid">${fld(false)}</div></section>
+      <section><h3>Composition${helpQ("mue")}</h3><div class="form-grid">${fld(false)}</div></section>
       <section><h3>Mensurations <span class="muted small">en cm</span></h3><div class="form-grid tri">${fld(true)}</div></section>
     </div>`, "", `<button class="btn primary wide" data-act="meas-save">Enregistrer</button>`));
   // a date already measured shows its values, to correct them
@@ -2105,10 +2124,13 @@ function openMeas() {
 function saveMeas() {
   const date = $("#mDate").value || TODAY(), vals = Object.fromEntries(MEAS_F.map(([f]) => [f, num($("#m_" + f).value)]));
   if (!Object.values(vals).some(v => v > 0)) { toast("Note au moins une mesure"); return $("#m_tgc").focus(); }
+  const cur = S.measures["m" + date.replace(/-/g, "")] || {}, day = { ...cur, ...(vals.tgc > 0 ? { tgc: vals.tgc } : {}), mue: vals.mue };
+  const muNew = vals.mue > 0 && vals.mue !== num(cur.mue), full = num(day.poids) > 0 && num(day.tgc) > 0;
+  if (muNew && full && !eufyBones(day)) { toast("Muscle à vérifier : prends « Masse musculaire » en kg dans eufy"); return $("#m_mue").focus(); }
   addMeasure(date, vals);
-  // the curve shows what was just noted
-  const f = MEAS_F.map(([f]) => f).filter(f => vals[f] > 0); WC.k = f.every(x => TOURS.includes(x)) ? "tours" : f.includes(WC.k) || (WC.k === "tours" && f.some(x => TOURS.includes(x))) ? WC.k : f.find(x => !TOURS.includes(x));
-  save(); closeModal(); renderAll(); toast("Mesures notées");
+  // the curve shows what was just noted (a day being corrected comes with its other values already filled in)
+  const noted = MEAS_F.map(([f]) => f).filter(f => vals[f] > 0), chg = noted.filter(f => vals[f] !== num(cur[f])), f = chg.length ? chg : noted; WC.k = f.every(x => TOURS.includes(x)) ? "tours" : f.includes(WC.k) || (WC.k === "tours" && f.some(x => TOURS.includes(x))) ? WC.k : f.find(x => !TOURS.includes(x));
+  save(); closeModal(); renderAll(); toast(!muNew ? "Mesures notées" : full ? "Muscle noté · calculé pour tes autres pesées" : `Muscle noté. Pour le calculer ensuite, il manque ${num(day.poids) > 0 ? "la masse grasse" : num(day.tgc) > 0 ? "le poids" : "le poids et la masse grasse"} de ce jour`);
 }
 
 /* ---------- Bluetooth scale (Runtastic Libra): today's weight and body composition, saved at once ---------- */
