@@ -3,6 +3,7 @@
 const CLIENT_ID = "317685269562-jlcov7ksg5dd033hs45032r13nkutque.apps.googleusercontent.com";
 const SCOPE = "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly";
 const SEND = "https://www.googleapis.com/auth/googlehealth.nutrition.writeonly"; // asked only when meals are sent
+const BODY = "https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly"; // weight and fat from the scale
 const API = "https://health.googleapis.com/v4/users/me";
 const TK = "nabooru-watch-token"; // kept apart from the app data: never in backups
 
@@ -11,6 +12,7 @@ try { tok = JSON.parse(localStorage.getItem(TK) || "null"); } catch { tok = null
 const keep = t => { tok = t; try { t ? localStorage.setItem(TK, JSON.stringify(t)) : localStorage.removeItem(TK); } catch { /* storage full */ } };
 export const hasToken = () => !!tok && tok.exp > Date.now() + 60e3;
 export const canSend = () => hasToken() && (tok.s || "").split(" ").includes(SEND);
+export const canWeigh = () => hasToken() && (tok.s || "").split(" ").includes(BODY);
 export const forget = () => keep(null);
 
 let gisP = null, client = null, pending = null;
@@ -28,15 +30,15 @@ export function loadGis() {
 export const gisReady = () => !!window.google?.accounts?.oauth2;
 
 // must be called right inside a tap (no await before it), or the browser blocks Google's window
-// send = also ask for the right to write meals
-export function connect(again, send) {
+// send = also ask for the right to write meals, body = to read the scale's weight
+export function connect(again, send, body) {
   if (!gisReady()) return Promise.reject(new Error("notready"));
   client ||= google.accounts.oauth2.initTokenClient({
     client_id: CLIENT_ID, scope: SCOPE,
     callback: r => { const p = pending; pending = null; if (!p) return; if (r.error || !r.access_token) return p.rej(new Error(r.error || "refused")); keep({ t: r.access_token, s: r.scope || "", exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 }); p.res(); },
     error_callback: e => { const p = pending; pending = null; p?.rej(new Error(e?.type || "closed")); },
   });
-  return new Promise((res, rej) => { pending = { res, rej }; client.requestAccessToken({ prompt: again ? "" : "consent", scope: send ? SCOPE + " " + SEND : SCOPE }); });
+  return new Promise((res, rej) => { pending = { res, rej }; client.requestAccessToken({ prompt: again ? "" : "consent", scope: [SCOPE, send && SEND, body && BODY].filter(Boolean).join(" ") }); });
 }
 export function revoke() { const t = tok?.t; forget(); try { if (t && gisReady()) google.accounts.oauth2.revoke(t, () => {}); } catch { /* already gone */ } }
 
@@ -70,6 +72,26 @@ export async function exercises(fromKey, toKey) {
     page = j.nextPageToken; if (!page) break;
   }
   return out;
+}
+// weigh-ins between two local days, end day excluded: the first of each day -> [{ day, kg, fat }] (kg or fat undefined when not given)
+export async function weighIns(fromKey, toKey) {
+  const days = {}, pad = n => String(n).padStart(2, "0");
+  const read = async (type, field, key, val) => {
+    const f = `${field}.sample_time.civil_time >= "${fromKey}T00:00:00" AND ${field}.sample_time.civil_time < "${toKey}T00:00:00"`;
+    let page = "";
+    for (let i = 0; i < 10; i++) {
+      const j = await call(`/dataTypes/${type}/dataPoints?filter=` + encodeURIComponent(f) + (page ? "&pageToken=" + encodeURIComponent(page) : ""));
+      for (const p of j.dataPoints || []) {
+        const v = val(p), t = Date.parse(v?.at?.physicalTime); if (!t || !(v.n > 0)) continue;
+        const loc = new Date(t + (parseFloat(v.at.utcOffset) || 0) * 1000), day = `${loc.getUTCFullYear()}-${pad(loc.getUTCMonth() + 1)}-${pad(loc.getUTCDate())}`;
+        const d = days[day] ||= {}; if (!d[key] || t < d[key].t) d[key] = { t, n: v.n };
+      }
+      page = j.nextPageToken; if (!page) break;
+    }
+  };
+  await read("weight", "weight", "kg", p => p.weight && { at: p.weight.sampleTime, n: Number(p.weight.weightGrams) / 1000 });
+  await read("body-fat", "body_fat", "fat", p => p.bodyFat && { at: p.bodyFat.sampleTime, n: Number(p.bodyFat.percentage) });
+  return Object.entries(days).map(([day, d]) => ({ day, kg: d.kg?.n, fat: d.fat?.n })).sort((a, b) => a.day.localeCompare(b.day));
 }
 // total calories (rest included), active calories (null when not given) and steps between two moments
 export async function dayTotals(from, to) {

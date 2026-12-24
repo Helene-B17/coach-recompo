@@ -24,7 +24,8 @@ const aiMessage = async e => { try { return (await AI()).aiMessage(e); } catch (
 import { canScanLive, startScanner, lookupBarcode, searchProducts, cachedProducts, SPROUTS, BEAN_SPROUTS } from "./barcode.js";
 import { libraSupported, weighLibra, openLibra, LIBRA_STEPS, NAB } from "./libra.js";
 import { MICRO, microRef, microVal, plantsOf, isFermented } from "./micro.js";
-import { hasToken, canSend, sendMeal, deleteMeals, loadGis, gisReady, connect as watchConnect, revoke as watchRevoke, exercises as watchExercises, dayTotals as watchTotals, stepWindows as watchSteps } from "./watch.js";
+import { SOURCES } from "./sources.js";
+import { hasToken, canSend, canWeigh, weighIns, sendMeal, deleteMeals, loadGis, gisReady, connect as watchConnect, revoke as watchRevoke, exercises as watchExercises, dayTotals as watchTotals, stepWindows as watchSteps } from "./watch.js";
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -440,7 +441,36 @@ function ghToggle(box) {
   const on = () => { w.send = TODAY(); save(); openWatch(); watchSync(false).then(() => { if ($("#wSend")) openWatch(); }); };
   if (canSend()) return on();
   if (!gisReady()) { box.checked = false; loadGis().catch(() => {}); return toast("Encore une seconde, puis touche à nouveau"); }
-  watchConnect(true, true).then(() => { if (canSend()) return on(); box.checked = false; toast("Google n'a pas donné l'autorisation d'écrire les repas"); })
+  watchConnect(true, true, bodyOn()).then(() => { if (canSend()) return on(); box.checked = false; toast("Google n'a pas donné l'autorisation d'écrire les repas"); })
+    .catch(() => { box.checked = false; toast("Autorisation Google annulée"); });
+}
+// the scale's weigh-ins (eufy → Google Health): they fill the last 7 days, never over a value noted by hand.
+// m.gh = what came from there ({ poids, tgc }): a value that differs from it was noted by hand. settings.watch.body = false: not wanted.
+const bodyOn = () => S.settings.watch?.body !== false;
+async function bodySync() { // the message to show, "" when nothing new
+  const w = S.settings.watch, today = TODAY(), got = [];
+  const list = await weighIns(addDays(today, -6), addDays(today, 1));
+  for (const x of list) {
+    if ((w.bodyGone || []).includes(x.day)) continue;
+    const id = "m" + x.day.replace(/-/g, ""), m = S.measures[id] || {}, vals = {};
+    for (const [k, v] of [["poids", x.kg], ["tgc", x.fat]]) if (v > 0 && (!m[k] || m[k] === m.gh?.[k]) && m[k] !== r1(v)) vals[k] = r1(v);
+    if (!Object.keys(vals).length) continue;
+    addMeasure(x.day, vals); S.measures[id].gh = { ...m.gh, ...vals }; got.push(vals);
+  }
+  const last = list.filter(x => x.kg > 0).at(-1); if (last) w.bodyLast = last.day;
+  if (!got.length) return "";
+  fillSettings();
+  const kgs = got.filter(v => v.poids);
+  return kgs.length > 1 ? `⚖️ ${kgs.length} pesées reprises de ta balance` : kgs.length ? `⚖️ ${fr(kgs[0].poids)} kg repris de ta balance` : "⚖️ Masse grasse reprise de ta balance";
+}
+// the switch: the right to read the weight is asked in Google's window (only opens from a tap)
+function bodyToggle(box) {
+  const w = S.settings.watch;
+  if (!box.checked) { w.body = false; save(); return; }
+  const on = () => { delete w.body; save(); watchSync(false).then(() => { if ($("#wBody")) openWatch(); }); };
+  if (canWeigh()) return on();
+  if (!gisReady()) { box.checked = false; loadGis().catch(() => {}); return toast("Encore une seconde, puis touche à nouveau"); }
+  watchConnect(true, !!w.send, true).then(() => { if (canWeigh()) return on(); box.checked = false; toast("Google n'a pas donné l'autorisation de lire ton poids"); })
     .catch(() => { box.checked = false; toast("Autorisation Google annulée"); });
 }
 async function watchSync(silent) {
@@ -458,9 +488,11 @@ async function watchSync(silent) {
       if (t.kcal || t.steps || S.days[k]) ensureDay(k).watch = { kcal: t.kcal, act: t.act, steps: t.steps, to: en };
       if (t.steps >= 1500) try { for (const x of stepWalks(k, await watchSteps(st, en), en)) { const m = watchAddWorkout(x); if (m) msgs.push(m); } } catch (e) { if (e.code === "expired") throw e; /* no 5-minute steps: workouts only */ }
     }
+    let noBody = false;
+    if (bodyOn() && canWeigh()) try { const m = await bodySync(); if (m) msgs.unshift(m); } catch (e) { if (e.code === "expired") throw e; noBody = true; /* the rest of the sync stays good */ }
     w.last = today; w.stepsV = 1; w.at = now; save(); renderAll();
     const sent = await ghSend(); renderMove();
-    if (msgs.length) toast(msgs[0]); else if (!silent) toast(sent === false ? "Montre synchronisée ⌚, mais repas non envoyés" : "Montre synchronisée ⌚");
+    if (msgs.length) toast(msgs[0]); else if (!silent) toast(noBody ? "Montre synchronisée ⌚, mais poids non repris" : sent === false ? "Montre synchronisée ⌚, mais repas non envoyés" : "Montre synchronisée ⌚");
     return msgs.length;
   } catch (e) {
     WS.err = e.code === "notlinked" ? "Relie ton compte dans l'app Fitbit, puis réessaie." : e.code === "expired" ? "" : "Synchro impossible pour l'instant.";
@@ -469,12 +501,13 @@ async function watchSync(silent) {
 }
 // a tap on ⌚: sign in again if needed (Google's window only opens from a tap), then sync
 function watchTap(first) {
-  const send = !first && !!S.settings.watch?.send;
-  if (hasToken() && !first && (!send || canSend())) return watchSync(false);
+  const send = !first && !!S.settings.watch?.send, body = first || bodyOn();
+  if (hasToken() && !first && (!send || canSend()) && (!body || canWeigh())) return watchSync(false);
   if (!gisReady()) { loadGis().catch(() => {}); return toast("Encore une seconde, puis touche à nouveau"); }
-  watchConnect(!first, send).then(() => {
+  watchConnect(!first, send, body).then(() => {
     if (send && !canSend()) ghErr = "Google n'a pas donné l'autorisation d'écrire les repas.";
     if (first) { S.settings.watch = { on: true, since: TODAY() }; save(); }
+    if (body && !canWeigh()) { S.settings.watch.body = false; save(); } // refused: not asked again at each sync, the switch in « Ma montre » does it
     watchSync(first).then(n => first && !n && toast("Montre connectée ⌚"));
   }).catch(e => { if (!/closed|popup_closed/.test(e.message)) toast("Connexion à Google annulée"); });
 }
@@ -483,9 +516,12 @@ function openWatch() {
   const w = S.settings.watch || {};
   openModal(sheet("Ma montre", `<p>⌚ Pixel Watch reliée depuis le ${esc(fmtDate(w.since))}.${w.at ? ` Dernière synchro : ${new Date(w.at).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" })}.` : ""}</p>
     <div class="row pf-sport"><label class="switch"><input type="checkbox" id="wSend" ${w.send ? "checked" : ""}><span>Envoyer mes repas à Google Health</span></label>${helpQ("ghsend")}</div>
+    <div class="row pf-sport"><label class="switch"><input type="checkbox" id="wBody" ${bodyOn() ? "checked" : ""}><span>Reprendre le poids de ma balance</span></label>${helpQ("ghbody")}</div>
+    ${bodyOn() && w.bodyLast ? `<p class="small muted">Dernière pesée reçue : ${esc(fmtDate(w.bodyLast))}</p>` : ""}
     ${w.send && (ghErr || w.sentAt) ? `<p class="small ${ghErr ? "w-err" : "muted"}">${ghErr ? esc(ghErr) : `Repas envoyés ${new Date(w.sentAt).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" })}`}</p>` : ""}
     <div class="actions"><button class="btn primary" data-act="watch-sync">Synchroniser</button><button class="btn ghost danger" data-act="watch-off">Déconnecter</button></div>`));
   $("#wSend").onchange = e => ghToggle(e.target);
+  $("#wBody").onchange = e => bodyToggle(e.target);
 }
 // how many kcal this day differs from your usual day (métabolisme × facteur), from the watch; null = not usable
 const W_WAKE = [7, 23]; // daily-life part of the usual day is spread over these hours, the night is at rest
@@ -651,6 +687,7 @@ const HELP = {
   ideas: `Des idées choisies selon les protéines qu'il te manque et les calories qu'il te reste, pour le repas choisi. Quand ton petit-déj, ton déjeuner et ton dîner sont notés, seuls de petits compléments (laitage, graines, whey neutre ou protéine de pois glissée dans une soupe, une compote, un lait…) sont proposés, pas un repas de plus ; ils s'ajoutent au repas du moment (le dîner le soir). Elles changent chaque jour, et 🔄 en propose d'autres.<br><br><b>✨ Idées de Claude</b> : Claude regarde ce qu'il te reste à manger aujourd'hui (calories et protéines) et propose 3 idées adaptées à tes goûts et à tes plats.<br><br>Toucher une idée l'ajoute à ce repas. <b>✕</b> la retire pour de bon (« Tout réafficher » les fait revenir). <b>＋ Mon idée</b> crée les tiennes.`,
   renfo: `Pour gagner du muscle, il faut <b>3 jours de renforcement par semaine</b>. Un jour se coche dès que tu cumules <b>25 minutes de renfo</b> : mini-séances « renfo » (bouton <b>✓ Fait</b> ou minuteur), renforcement, pilates, cours renfo de l'Aquatonic (AquaWork, AquaDynamic, AquaTonus, AquaPilates, BodyPump…). Les mini-séances du jour s'additionnent ; un chiffre sous le jour montre où tu en es. La marche et le vélo comptent dans tes minutes mais pas ici.`,
   ghsend: `Chaque aliment noté part vers Google Health à la synchro de la montre, rangé dans son repas, avec ses calories, protéines, glucides et lipides. L'envoi commence au jour où tu l'actives. Si tu modifies ou supprimes un aliment, il est corrigé à la synchro suivante. La première fois, Google demande l'autorisation d'écrire tes repas. Décocher arrête l'envoi : ce qui est déjà parti reste dans Google Health.`,
+  ghbody: `À chaque synchro, Nabooru reprend le <b>poids</b> et la <b>masse grasse</b> que ta balance eufy a transmis à Google Health, sur les 7 derniers jours. Une valeur notée à la main n'est jamais remplacée. Plusieurs pesées dans la journée : la première compte. Google Health ne transmet pas le muscle : il se note dans « Autres mesures ».<br><br><b>Une pesée manque ?</b> « Dernière pesée reçue » montre où en est Google Health. Si elle est visible dans eufy mais pas ici, c'est qu'elle n'est pas encore arrivée chez Google : ouvre l'app eufy, vérifie que son lien avec Google Health (ou Santé Connect) est actif, puis synchronise à nouveau.`,
   micro: `<p><b>Période</b> : toujours les <b>7 derniers jours terminés</b> (hier et les 6 jours d'avant), quelle que soit la semaine affichée. Moyenne par jour noté : un jour sans rien de noté ne baisse pas la moyenne.</p>
     <p><b>Aujourd'hui</b> : ce que tu as déjà mangé s'ajoute en <b>partie plus claire</b> au bout de la barre (« 38 → 45 % »), sans faire baisser les autres. Les aliments notés aujourd'hui ne sont plus proposés dans « À ajouter ».</p>
     <p>Le pourcentage compare à l'apport recommandé par l'ANSES pour une femme adulte : fer 11 mg, calcium 950 mg, magnésium 300 mg, zinc 9,3 mg, vitamine B12 4 µg, vitamine D 15 µg, oméga-3 2,5 g, fibres 30 g, vitamine C 110 mg, folates 330 µg, iode 150 µg, potassium 3 500 mg. Le sel est un maximum (6 g).</p>
@@ -658,11 +695,12 @@ const HELP = {
     <p><b>Diversité végétale</b> : le nombre de plantes différentes sur les 7 jours (légumes, fruits, céréales, légumineuses, noix, graines, huile d'olive, cacao, café, thé…), chaque plante une seule fois. Herbes et épices comptent ¼. Viser 30 par semaine nourrit un microbiote plus varié. Touche la ligne pour voir la liste.</p>
     <p><b>Aliments fermentés</b> : les jours avec au moins un aliment fermenté encore vivant (yaourt, kéfir, skyr, fromage blanc, légumes lacto-fermentés, choucroute crue, kimchi, miso, kombucha). L'idéal : un peu chaque jour.</p>
     <p><b>À ajouter</b> : en haut, des aliments pour remonter les nutriments sous 70 % : les bonnes sources pour une portion normale (des aliments simples, pas des recettes), sans ceux qui n'en apportent qu'en grande quantité. À richesse proche, ceux que tu manges déjà passent devant. Chaque aliment liste les manques qu'il aide à combler, ceux qui en comblent le plus en premier. Touche pour voir le détail du nutriment.</p>
-    <p><b>Pour en avoir plus</b> : quand tu touches un nutriment (sauf le sel), des aliments pour en manger davantage, même s'il est déjà bien rempli. Ceux notés aujourd'hui ne sont pas proposés.</p>
+    <p><b>Pour en avoir plus</b> : quand tu touches un nutriment (sauf le sel), les aliments qui en contiennent le plus, du plus au moins concentré (pour 100 g, tel qu'on le mange). En dessous, ce qu'apporte une portion courante : « 30 g = 55 % du jour ». Une épice peut être en tête et apporter peu, un plat de lentilles l'inverse. Végétarien, plus thon, truite et maquereau. Valeurs moyennes (USDA, Phenol-Explorer) : elles varient selon le produit, surtout l'iode.</p>
+    <p><b>À ne pas dépasser</b> : 1 à 2 noix du Brésil par jour (très riches en sélénium). Les algues peuvent apporter beaucoup trop d'iode : petites quantités, pas tous les jours, et avis médical en cas de problème de thyroïde ou de grossesse. Évite le kombu, le plus chargé.</p>
     <p><b>Petites icônes</b> à côté des aliments : 🫒 riche en polyphénols, 🌱 graines germées, 🫙 fermenté. Un plat les prend de ses ingrédients.</p>
     <p>Les valeurs viennent d'une table de référence (proche de la table Ciqual) reconnue par le nom de l'aliment, ou d'Open Food Facts pour un produit scanné. Les aliments non reconnus ne comptent pas : la dernière ligne dit quelle part de ce que tu as mangé est calculée. Touche un nutriment pour voir tes 15 principales sources. La vitamine D vient surtout du soleil : un chiffre bas en hiver est courant, parles-en à ton médecin.</p>`,  hist: "Le score de la période = objectifs atteints (calories, protéines à 80 %, activité, fruits et légumes) sur les jours terminés ; aujourd'hui n'ajoute que les objectifs déjà atteints, jamais de pénalité. Chaque jour a trois anneaux : calories (extérieur), protéines, mouvement (intérieur). Un anneau plein = objectif atteint ; la partie orange = calories au-dessus de l'objectif. Touche un jour pour voir le détail. La comparaison avec la période d'avant porte sur le même nombre de jours terminés. Les jours à venir que tu as déjà remplis s'affichent en clair ; « Prévu » donne le score si tu suis ce que tu as prévu.",
   lbprof: "Les profils enregistrés dans ta balance, avec leur année de naissance. « Nabooru » est celui que Nabooru utilise pour tes pesées (nom NAB). « sur 8 » : le nombre de profils que la balance accepte au maximum.<br><br>✕ supprime un profil de la balance, avec les pesées qu'elle gardait pour lui. Tes mesures dans Nabooru ne changent pas. Si tu supprimes celui de Nabooru, il est recréé à la prochaine pesée.",
-  meas: "Ton poids se note en un geste sur la ligne ⚖️. <b>Bouton Bluetooth</b> (Chrome sur Android) : pèse-toi avec ta balance Runtastic Libra. Tapote la balance pour l'allumer, touche le bouton et choisis-la vite dans la liste (elle s'éteint au bout de quelques secondes), puis monte dessus pieds nus. Si ça coupe : ferme l'appli Runtastic Libra et openScale (elles peuvent prendre la balance avant Nabooru), puis touche Réessayer : poids, gras, eau, muscle (%) et os sont notés tout seuls pour aujourd'hui. La première fois, Nabooru crée son profil « NAB » dans la balance avec ton sexe, ton âge et ta taille. <b>＋ Autres mesures</b> : masse grasse, muscle, et mensurations (tours de poitrine, de taille et de hanches), à noter toutes les 4 à 6 semaines (balance impédancemètre, mètre ruban bien à plat, sans serrer : poitrine au plus fort, taille au plus fin, hanches au plus large) ; choisir une date déjà mesurée permet de la corriger. Les boutons sous la ligne (Poids, Tours, Gras, Muscle…) changent la courbe : ils apparaissent dès qu'une mesure existe. <b>Tours</b> montre tes mensurations ensemble : chaque courbe part de 0 à sa première mesure et indique les cm pris ou perdus depuis. « Muscle » vient de ton bilan InBody (kg), « Muscle % » de la balance. <b>Historique</b> liste toutes tes mesures (★ = ton bilan de départ).",
+  meas: "Ton poids se note en un geste sur la ligne ⚖️. <b>Balance eufy</b> : si ta montre est reliée, la synchro ⌚ reprend tout seul le poids et la masse grasse transmis à Google Health, pour les jours où tu n'as rien noté. <b>Bouton Bluetooth</b> (Chrome sur Android) : pèse-toi avec ta balance Runtastic Libra. Tapote la balance pour l'allumer, touche le bouton et choisis-la vite dans la liste (elle s'éteint au bout de quelques secondes), puis monte dessus pieds nus. Si ça coupe : ferme l'appli Runtastic Libra et openScale (elles peuvent prendre la balance avant Nabooru), puis touche Réessayer : poids, gras, eau, muscle (%) et os sont notés tout seuls pour aujourd'hui. La première fois, Nabooru crée son profil « NAB » dans la balance avec ton sexe, ton âge et ta taille. <b>＋ Autres mesures</b> : masse grasse, muscle, et mensurations (tours de poitrine, de taille et de hanches), à noter toutes les 4 à 6 semaines (balance impédancemètre, mètre ruban bien à plat, sans serrer : poitrine au plus fort, taille au plus fin, hanches au plus large) ; choisir une date déjà mesurée permet de la corriger. Les boutons sous la ligne (Poids, Tours, Gras, Muscle…) changent la courbe : ils apparaissent dès qu'une mesure existe. <b>Tours</b> montre tes mensurations ensemble : chaque courbe part de 0 à sa première mesure et indique les cm pris ou perdus depuis. « Muscle » vient de ton bilan InBody (kg), « Muscle % » de la balance. <b>Historique</b> liste toutes tes mesures (★ = ton bilan de départ).",
   prof: "<b>Moi</b> : sexe, âge, taille. <b>Bilan de départ</b> : ton bilan InBody, ton point de départ. <b>Objectifs</b> : ce que tu vises et ton activité au quotidien ; tes besoins se recalculent dès que tu changes un choix. Ton poids se note dans « Mon évolution » : il sert aussi au calcul.",
   inbody: "Recopie ton dernier bilan InBody. Le poids et le métabolisme de base servent à calculer tes besoins.",
   imprec: `<p>1. Sur ton ordinateur, télécharge le <b>modèle</b> et donne-le à Claude (claude.ai) avec des liens de recettes : « ajoute ces recettes à ce fichier en suivant la consigne ».</p>
@@ -1630,7 +1668,7 @@ function divFoods(newPlant, lows, today) {
     if (!n || w1.has(w)) continue; w1.add(w); out.push({ n: n[0].toLowerCase() + n.slice(1), raw: f.name, g: num(f.grams) }); if (out.length === 3) break; }
   return out;
 }
-const VIT = { k: null, last: null, all: false };
+const VIT = { k: null, last: null, all: false, more: false };
 // always the 7 finished days before today, whatever period the history shows
 const DIV_GOAL = 30;
 // shown order: by family, the same every week
@@ -1670,16 +1708,16 @@ function renderMicro() {
   for (const t of [...tips.values()].sort((a, b) => b.ks.length - a.ks.length)) { if (tipList.length >= 4) break; if (!tipList.includes(t)) tipList.push(t); }
   const short = l => l.replace(/^Vitamine /, "vit. ").replace(/^[A-ZÉ]/, c => c.toLowerCase());
   const lowOf = k => lows.find(r => r.k === k);
-  // a touched nutrient always gets foods, even above 70 % (not salt: no "more" for a max)
-  const fixOf = k => { const f = lowOf(k)?.fix; if (f) return f; const mi = MICRO.find(x => x[0] === k);
-    const out = k === "div" ? divFoods(newPlant, lows, today) : mi && mi[5] !== "max" ? fixFoods(k, mi[3], tdFams) : [];
-    return out.length ? out : null; };
-  const fixLine = k => { const f = fixOf(k); return f ? `<p class="vit-fix">💡 <b>Pour en avoir plus</b> : ${f.map(x => esc(x.n)).join(", ")}</p>` : ""; };
+  // plant diversity: a few new plants for the week
+  const divLine = () => { const f = lowOf("div")?.fix || divFoods(newPlant, lows, today); return f.length ? `<p class="vit-fix">💡 <b>Pour en avoir plus</b> : ${f.map(x => esc(x.n)).join(", ")}</p>` : ""; };
+  // a touched nutrient (not salt, a max) lists its best foods, most concentrated first, with what a usual portion brings
+  const srcList = (k, u) => { const all = SOURCES[k]; if (!all) return ""; const top = VIT.more ? all : all.slice(0, 10), ref = refOf(k);
+    return `<div class="vit-fix"><p class="vit-fix-h">💡 <b>Pour en avoir plus</b></p><ol class="vit-top">${top.map(x => `<li><span>${esc(x.n)}</span><b class="num">${fmt(x.v, u)}<small> / 100 ${x.u}</small></b><span class="vit-por num">${fr(x.q)} ${x.u} = ${Math.round(x.v * x.q / ref)} % du jour</span></li>`).join("")}</ol>${all.length > top.length ? `<div class="vit-more"><button data-act="vit-more">Voir plus (${all.length - top.length})</button></div>` : ""}</div>`; };
   const detail = k => {
-    if (k === "div") return (mt.plants.length ? `<p class="vit-pl">${mt.plants.map(([n, q]) => `<span class="vit-chip${q < 1 ? " q" : ""}">${esc(n)}</span>`).join("")}</p>` : `<p class="muted small">Aucune plante reconnue</p>`) + fixLine(k);
+    if (k === "div") return (mt.plants.length ? `<p class="vit-pl">${mt.plants.map(([n, q]) => `<span class="vit-chip${q < 1 ? " q" : ""}">${esc(n)}</span>`).join("")}</p>` : `<p class="muted small">Aucune plante reconnue</p>`) + divLine();
     if (k === "ferm") return `<ol class="vit-src">${m.ferm.length ? m.ferm.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${t.days} jour${t.days > 1 ? "s" : ""}</span></div></li>`).join("") : `<li class="muted small">Aucun aliment fermenté noté</li>`}</ol>`;
     const u = MICRO.find(x => x[0] === k)[2], all = mt.top(k), top = VIT.all ? all : all.slice(0, 15);
-    return `<ol class="vit-src">${top.length ? top.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${fmt(t.v, u)}/j · ${Math.round(t.pct * 100)} %</span></div></li>`).join("") : `<li class="muted small">Aucune source reconnue</li>`}${all.length > top.length ? `<li class="vit-more"><button data-act="vit-all">Voir les ${all.length - top.length} autres</button></li>` : ""}</ol>` + fixLine(k);
+    return `<ol class="vit-src">${top.length ? top.map(t => `<li><div class="vit-sl"><span>${esc(t.name)}</span><span class="muted small num">${fmt(t.v, u)}/j · ${Math.round(t.pct * 100)} %</span></div></li>`).join("") : `<li class="muted small">Aucune source reconnue</li>`}${all.length > top.length ? `<li class="vit-more"><button data-act="vit-all">Voir les ${all.length - top.length} autres</button></li>` : ""}</ol>` + srcList(k, u);
   };
   el.hidden = false;
   el.innerHTML = `<div class="card-h vit-h"><button class="vit-tg" data-act="vit-tg" aria-expanded="${open}"><h2>Vitamines et minéraux</h2><span class="muted small num">${nOk}/${rows.length}</span><span class="vit-car" aria-hidden="true">${open ? "▴" : "▾"}</span></button>${helpQ("micro")}</div>
@@ -4768,9 +4806,10 @@ document.addEventListener("click", e => {
     case "hist-next": return shiftPeriod(1);
     case "hist-day": resetZoom(); return openHistDay(b.dataset.k);
     case "vit-tg": S.settings.vitOpen = !S.settings.vitOpen; save(); return renderMicro();
-    case "vit-src": VIT.k = VIT.k === b.dataset.k ? null : b.dataset.k; VIT.all = false; return renderMicro();
+    case "vit-src": VIT.k = VIT.k === b.dataset.k ? null : b.dataset.k; VIT.all = VIT.more = false; return renderMicro();
+    case "vit-more": VIT.more = true; return renderMicro();
     case "vit-all": VIT.all = true; return renderMicro();
-    case "vit-go": VIT.k = b.dataset.k; renderMicro(); $(`#histMicro .vit-r[data-k="${b.dataset.k}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); return;
+    case "vit-go": VIT.k = b.dataset.k; VIT.all = VIT.more = false; renderMicro(); $(`#histMicro .vit-r[data-k="${b.dataset.k}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); return;
     case "hist-open": S.date = b.dataset.k; S.tab = "jour"; closeModal(); renderAll(); return window.scrollTo(0, 0);
     case "del-act": { const dd = ensureDay(); dd.acts = dd.acts.filter(x => x.id !== b.dataset.id); saveDay(); return renderAll(); }
     case "sess-fav": { const id = b.dataset.id, cur = sessFavs(); S.settings.sessFav = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]; save(); renderMove();
@@ -4889,7 +4928,11 @@ document.addEventListener("click", e => {
     case "toast-act": { const f = toastFn; toastFn = null; toastNext = ""; $("#toastRoot").innerHTML = ""; clearTimeout(toastT); return f?.(); }
     case "q-weigh": { const v = num($("#qW").value); if (!(v >= 20 && v <= 300)) { toast("Indique ton poids en kg."); return $("#qW").focus(); }
       addMeasure(TODAY(), { poids: v }); WC.k = "poids"; save(); fillSettings(); renderAll(); return toast(`${fr(v)} kg noté`); }
-    case "del-measure": delete S.measures[b.dataset.id]; save(); return renderAll();
+    case "del-measure": { const m = S.measures[b.dataset.id], w = S.settings.watch;
+      if (m?.gh && w) w.bodyGone = [...new Set([...(w.bodyGone || []), m.date])].slice(-20); // the next sync must not bring it back
+      delete S.measures[b.dataset.id];
+      const latest = measureSeries().filter(x => num(x.poids) > 0).at(-1); if (latest) S.settings.weight = num(latest.poids);
+      save(); fillSettings(); return renderAll(); }
     case "ib-edit": editingInbody = true; return renderProf();
     case "ib-cancel": editingInbody = false; return renderProf();
     case "ib-save": {
