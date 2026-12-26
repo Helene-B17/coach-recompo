@@ -1634,6 +1634,8 @@ button.vit-r[aria-expanded="true"] .vit-n b { color: var(--accent) }
 .dmenu .dm-2 { justify-content: flex-start; gap: 14px; text-align: left; padding-top: 12px; padding-bottom: 12px }
 .dmenu .dm-2 span { display: grid; gap: 2px }
 .dmenu .dm-2 small { font-weight: 500; color: var(--muted) }
+.dmenu .dm-row { display: flex; align-items: center; gap: 4px }
+.dmenu .dm-row .btn { flex: 1 1 auto }
 
 /* the tick takes exactly the room of the food icon: entering the selection moves nothing */
 .ms-row .ms-ck { margin-top: 8px; margin-bottom: 6px }

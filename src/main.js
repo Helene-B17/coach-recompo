@@ -315,14 +315,14 @@ const DRINKY = /(soupe|velout|potage|bouillon|gaspacho|moulin[eé] de|jus |^jus|
 const isMl = (name, ml, unitSet) => unitSet ? !!ml : !!ml || DRINKY.test(String(name || ""));
 function entryAmount(e) {
   if (e.g0 > 0) return { g0: e.g0, ml: isMl(e.name, e.ml, e.unitSet) };
-  const m = String(e.portion || "").replace(",", ".").match(/(\d+(?:\.\d+)?)\s*(g|ml|cl|l)\b/i);
+  const m = String(e.portion || "").replace(",", ".").match(/(\d+(?:\.\d+)?)\s*(g|ml|cl|l)(?![a-zà-ÿœ])/i);
   if (!m) return null;
   const u = m[2].toLowerCase(), g0 = num(m[1]) * (u === "cl" ? 10 : u === "l" ? 1000 : 1);
   return g0 > 0 ? { g0, ml: e.unitSet ? !!e.ml : u !== "g" || DRINKY.test(String(e.name || "")) } : null;
 }
 const FRACS = [[0.25, "¼"], [1 / 3, "⅓"], [0.5, "½"], [2 / 3, "⅔"], [0.75, "¾"], [1, "tout"]];
 function addEntry(meal, f, qty = 1) {
-  const gr = num(f.grams), ml = !!f.ml || /\d\s*(ml|cl|l)\b/i.test(f.portion || "");
+  const gr = num(f.grams), ml = !!f.ml || /\d\s*(ml|cl|l)(?![a-zà-ÿœ])/i.test(f.portion || "");
   ensureDay().entries.push({ id: uid(), meal, name: String(f.name).slice(0, 120), portion: String(f.portion || "").slice(0, 120), qty, kcal: r0(f.kcal), p: r1(f.p), g: r1(f.g), l: r1(f.l), fv: r1(f.fv || 0),
     ...(gr > 0 ? { g0: gr, ml } : {}), ...(num(f.pack) > 0 ? { pack: r0(f.pack) } : {}), ...(f.mi ? { mi: f.mi } : {}) });
   pnNoteUse(f);
@@ -673,6 +673,9 @@ const HELP = {
     <p>La <b>clé Claude n'est jamais incluse</b>. C'est le fichier à garder pour changer de téléphone.</p>`; },
   expdish: () => { const c = backupCounts(); return `<p><b>Exporter mes plats</b> crée un fichier <b>coach-recompo-plats-…json</b> avec seulement tes ${c.dishes} plats (ingrédients, parts, types, photos, liens, astuces) et les aliments de base que tu as ajoutés ou modifiés (ils servent d'ingrédients).</p>
     <p>Ni historique, ni profil, ni bilans. Pratique pour partager tes recettes ou les copier sur un autre téléphone sans écraser ses données.</p>`; },
+  mealshare: `<p><b>Partager</b> envoie ton repas en texte (aliments, quantités, calories et protéines), lisible partout, puis un lien « Ouvrir dans Nabooru ».</p>
+    <p>La personne qui ouvre ce lien sur son téléphone a le repas prêt à coller : un appui long sur un de ses repas, puis <b>Coller</b>.</p>
+    <p>Si le message dépasse 2 000 caractères (la limite de Discord), le lien ne garde pas les ingrédients des plats, ou il est retiré. Le texte reste complet.</p>`,
   dishshare: `<p><b>Partager</b> envoie la recette en texte (ingrédients, quantités, calories par part, lien de la recette d'origine), lisible partout, puis un lien « Ouvrir dans Nabooru ».</p>
     <p>La personne qui ouvre ce lien sur son téléphone voit le plat dans Nabooru, peut le vérifier puis l'enregistrer dans ses plats.</p>
     <p>Pour une très longue recette, le lien Nabooru est retiré : Discord refuse les messages de plus de 2 000 caractères. Le texte suffit alors pour la refaire.</p>
@@ -890,15 +893,18 @@ function renderMeals() {
   longPress("#meals .mrow2", r => openMealMenu(r.dataset.meal), true);
 }
 /* ---------- copy a whole meal and paste it in another one (it adds, never replaces) ---------- */
-let CLIP = null; // { meal, k (its day), es (copies of its entries) }
+let CLIP = null; // { meal, k (its day, null when received by a link), es (copies of its entries) }
+const SHARE_ICO = '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>';
 const clipInfo = es => `${es.length} aliment${es.length > 1 ? "s" : ""} · ${nf(es.reduce((a, e) => a + e.kcal * e.qty, 0))} kcal`;
 function openMealMenu(m) {
   const es = day().entries.filter(e => e.meal === m);
-  if (!es.length && !CLIP) return toast("Rien à copier dans ce repas");
+  if (!es.length && !CLIP) return toast("Ce repas est vide : rien à copier ni à partager");
+  $("#toastRoot").innerHTML = ""; // "Déjeuner reçu…" would hide the Coller button
   const btn = (act, ico, label, sub) => `<button class="btn big dm-2" data-act="${act}" data-meal="${m}">${SVG(ico)}<span>${label}<small class="num">${esc(sub)}</small></span></button>`;
   openModal(sheet(mealLabel(m), `<div class="dmenu">
     ${es.length ? btn("meal-copy", '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>', "Copier", clipInfo(es)) : ""}
-    ${CLIP ? btn("meal-paste", '<rect x="5" y="5" width="14" height="16" rx="2.5"/><path d="M9 5V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1M12 10v6M9 13h6"/>', "Coller", `${mealLabel(CLIP.meal)}${CLIP.k === S.date ? "" : ` (${dayName(CLIP.k).toLowerCase()})`} · ${clipInfo(CLIP.es)}`) : ""}</div>`));
+    ${es.length ? `<div class="dm-row">${btn("meal-share", SHARE_ICO, "Partager", "Texte et lien Nabooru")}${helpQ("mealshare")}</div>` : ""}
+    ${CLIP ? btn("meal-paste", '<rect x="5" y="5" width="14" height="16" rx="2.5"/><path d="M9 5V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1M12 10v6M9 13h6"/>', "Coller", `${mealLabel(CLIP.meal)}${CLIP.k === S.date ? "" : ` (${CLIP.k ? dayName(CLIP.k).toLowerCase() : "reçu"})`} · ${clipInfo(CLIP.es)}`) : ""}</div>`));
 }
 function copyMeal(m) {
   CLIP = { meal: m, k: S.date, es: clone(day().entries.filter(e => e.meal === m)) };
@@ -1001,8 +1007,15 @@ const fmtSize = (v, ml) => v >= 1000 ? fr(r1(v / 1000)) + (ml ? " L" : " kg") : 
 function rememberUnit(name, ml) {
   const bf = baseFoods(true).find(x => x.name.toLowerCase() === String(name).toLowerCase()); if (!bf) return;
   const cur = S.base[bf.id] || {};
-  S.base[bf.id] = { ...cur, ml, unitSet: true, ...(cur.portion || bf.custom ? { portion: String(cur.portion || bf.portion).replace(ml ? /(\d)\s*g\b/ : /(\d)\s*ml\b/, ml ? "$1 ml" : "$1 g") } : {}) };
+  S.base[bf.id] = { ...cur, ml, unitSet: true, ...(cur.portion || bf.custom ? { portion: String(cur.portion || bf.portion).replace(ml ? /(\d)\s*g(?![a-zà-ÿœ])/ : /(\d)\s*ml\b/, ml ? "$1 ml" : "$1 g") } : {}) };
   save();
+}
+// what was eaten of an entry: "2 parts · 480 g" for a dish, "120 g" or "1 pot" for a food
+function entryAmt(e) {
+  const a = entryAmount(e), dsh = dishOfEntry(e);
+  if (!dsh) return a ? fmtSize(a.g0 * e.qty, a.ml) : xTxt(e.qty, e);
+  const serv = Math.max(1, num(dsh.serv, 1)), g = a?.g0 || dishPartWeight({ name: e.name })?.g0;
+  return `${e.qty === 1 && serv > 1 ? `1 part (1/${serv})` : `${fr(r1(e.qty))} part${e.qty > 1 ? "s" : ""}`}${g ? " · " + fmtSize(g * e.qty, a?.ml) : ""}`;
 }
 // rows: icon, name, amount, kcal. Tap = change the amount; hold (or "Sélectionner") = pick several, e.g. to make a dish of them
 function renderMealSheet() {
@@ -1018,12 +1031,10 @@ function renderMealSheet() {
       ${mac("Protéines", sub.p, "var(--prot)")}${mac("Glucides", sub.g, "var(--carb)")}${mac("Lipides", sub.l, "var(--fat)")}</div>
     ${macroStack(sub.p, sub.g, sub.l)}
     <div class="ms-list">${es.length ? es.map(e => {
-      const a = entryAmount(e), dsh = dishOfEntry(e), on = !!sel?.has(e.id);
-      const amt = a ? fmtSize(a.g0 * e.qty, a.ml) : xTxt(e.qty, e), serv = dsh ? Math.max(1, num(dsh.serv, 1)) : 1;
-      const dAmt = dsh ? `${e.qty === 1 && serv > 1 ? `1 part (1/${serv})` : `${fr(r1(e.qty))} part${e.qty > 1 ? "s" : ""}`}${(g => g ? " · " + fmtSize(g * e.qty, a?.ml) : "")(a?.g0 || dishPartWeight({ name: e.name })?.g0)}` : "";
+      const a = entryAmount(e), dsh = dishOfEntry(e), on = !!sel?.has(e.id), amt = entryAmt(e), serv = dsh ? Math.max(1, num(dsh.serv, 1)) : 1;
       return `<div class="ms-e2${dsh ? " is-dish" : ""}${on ? " sel" : ""}">
         <div class="ms-row" role="button" tabindex="0" data-act="ms-tap" data-id="${e.id}" aria-label="${esc(e.name)}${sel ? (on ? ", sélectionné" : "") : dsh ? " : voir les ingrédients" : " : changer la quantité"}">${sel ? `<span class="ms-ck" aria-hidden="true">${on ? SVG('<path d="m6 12.5 4 4 8-9"/>') : ""}</span>` : foodAva(dsh ? { dish: dsh } : kindOf(e, K))}
-          <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}</b>${dsh && !sel ? `<span class="ms-sub"><button class="ms-qty num" data-act="ms-qty" data-id="${e.id}" aria-label="Changer la quantité : ${esc(dAmt)}">${esc(dAmt)}${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', "ico")}</button>${htags(e.name, { dish: dsh, k: e.qty / serv })}</span>` : `<span class="muted small num">${esc(dsh ? dAmt : amt)}${htags(e.name, dsh ? { dish: dsh, k: e.qty / serv } : { g: a ? a.g0 * e.qty : 0, mi: e.mi })}</span>`}</span></div>
+          <span class="ms-t"><b>${isDef(e) ? `<span title="Noté chaque jour">📌</span> ` : ""}${esc(e.name)}</b>${dsh && !sel ? `<span class="ms-sub"><button class="ms-qty num" data-act="ms-qty" data-id="${e.id}" aria-label="Changer la quantité : ${esc(amt)}">${esc(amt)}${SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', "ico")}</button>${htags(e.name, { dish: dsh, k: e.qty / serv })}</span>` : `<span class="muted small num">${esc(amt)}${htags(e.name, dsh ? { dish: dsh, k: e.qty / serv } : { g: a ? a.g0 * e.qty : 0, mi: e.mi })}</span>`}</span></div>
         <div class="ms-ft" data-act="${sel || !dsh ? "ms-tap" : "ms-open"}" data-id="${e.id}"><b class="num ms-kc">${r0(e.kcal * e.qty)}<small>kcal</small></b>${macLine(e.p * e.qty, e.g * e.qty, e.l * e.qty, true)}${dsh && !sel ? `<button class="ms-ingt" data-act="ms-open" data-id="${e.id}" aria-expanded="${MS.open === e.id}">${dsh.ings.length} ingrédients <span aria-hidden="true">${MS.open === e.id ? "▴" : "▾"}</span></button>` : ""}</div>
         ${MS.open === e.id && !sel ? entryIngs(e) + `<div class="ms-delr">${isDef(e) ? `<span class="ms-repl"><button class="btn sm" data-act="ms-repl" data-id="${e.id}">⇄ Remplacer ce jour</button>${helpQ("pinday")}</span>` : ""}<button class="icobtn danger ms-del" data-act="ms-del" data-id="${e.id}" aria-label="Retirer ${esc(e.name)} du repas" title="Retirer du repas">${TRASH_SVG}</button></div>` : ""}
       </div>`; }).join("") : `<p class="muted small">Rien pour l'instant.</p>`}</div>
@@ -2806,11 +2817,13 @@ const pipeBytes = async (bytes, stream) => new Uint8Array(await new Response(new
 const sig = x => typeof x === "number" ? +x.toPrecision(5) : x;
 async function dishLink(src) {
   const r = dishRecord(src);
-  const o = { n: r.name, po: r.portion, s: r.serv, t: r.types, no: r.note, u: r.url, ti: r.tips, ph: /^https:/.test(r.photo || "") ? r.photo : undefined,
-    i: r.ings.map(({ src: _s, ...it }) => ({ ...it, amount: sig(it.amount), dens: sig(it.dens), b: Object.fromEntries(Object.entries(it.b).map(([k, v]) => [k, sig(v)])) })) };
+  return packLink("plat", { n: r.name, po: r.portion, s: r.serv, t: r.types, no: r.note, u: r.url, ti: r.tips, ph: /^https:/.test(r.photo || "") ? r.photo : undefined, i: packIngs(r.ings) });
+}
+const packIngs = ings => ings.map(({ src: _s, ...it }) => ({ ...it, amount: sig(it.amount), dens: sig(it.dens), b: Object.fromEntries(Object.entries(it.b).map(([k, v]) => [k, sig(v)])) }));
+async function packLink(kind, o) {
   const raw = new TextEncoder().encode(JSON.stringify(o));
   const code = typeof CompressionStream === "function" ? "z" + b64u(await pipeBytes(raw, new CompressionStream("deflate-raw"))) : "j" + b64u(raw);
-  return `${location.origin}${location.pathname}#plat=${code}`;
+  return `${location.origin}${location.pathname}#${kind}=${code}`;
 }
 // the dish as plain text (readable anywhere), the Nabooru link at the end only when the message stays under
 // Discord's 2,000 characters (a longer message is refused there)
@@ -2825,20 +2838,53 @@ async function shareDish() {
   if (navigator.share) return navigator.share({ title: name, text: msg }).catch(() => {});
   try { await navigator.clipboard.writeText(msg); toast(msg === text ? "Recette copiée (sans le lien Nabooru, trop long)" : "Recette copiée"); } catch { toast("Impossible de copier la recette."); }
 }
-async function sharedDish() {
-  const m = location.hash.match(/^#plat=([jz])([A-Za-z0-9_-]+)$/); if (!m) return;
+/* ---------- a whole meal shared the same way: …/#repas=<compressed JSON>. Opened in Nabooru, it is ready to paste. ---------- */
+async function shareMeal(m) {
+  const es = day().entries.filter(e => e.meal === m); if (!es.length) return closeModal();
+  const sub = mealSub(day(), m), label = mealLabel(m);
+  const text = [`${MEAL_ICON[m]} ${label}`, `${nf(sub.k)} kcal · ${fr(sub.p)} g de protéines`, "", ...es.map(e => `• ${e.name} (${entryAmt(e)})`)].join("\n");
+  const pack = withIngs => packLink("repas", { m, e: es.map(e => { const f = withIngs && dishOfEntry(e); return {
+    n: e.name, po: e.portion, q: sig(num(e.qty, 1)), v: ["kcal", "p", "g", "l", "fv"].map(k => sig(num(e[k]))), g0: e.g0 ? sig(e.g0) : undefined, ml: e.ml ? 1 : undefined, us: e.unitSet ? 1 : undefined, pk: e.pack, mi: e.mi,
+    ...(f ? { s: f.serv || 1, i: packIngs(f.ings) } : {}) }; }) });
+  // too long for one message: the link first loses the ingredients of the dishes (their values stay), then goes away
+  let msg = text;
+  for (const full of [true, false]) { const x = `${text}\n\nOuvrir dans Nabooru : ${await pack(full)}`; if (x.length <= SHARE_MAX) { msg = x; break; } }
+  if (navigator.share) { await navigator.share({ title: label, text: msg }).catch(() => {}); return closeModal(); }
+  closeModal();
+  try { await navigator.clipboard.writeText(msg); toast(msg === text ? "Repas copié en texte (sans le lien Nabooru, trop long)" : "Repas copié en texte"); } catch { toast("Impossible de copier le repas."); }
+}
+async function sharedMeal() {
+  const o = await openLink("repas"); if (o === undefined) return;
+  const m = MEALS.some(([k]) => k === o?.m) ? o.m : "dej";
+  const es = (Array.isArray(o?.e) ? o.e : []).filter(e => e && typeof e.n === "string" && e.n.trim() && Array.isArray(e.v)).slice(0, 60).map(e => {
+    const [kcal, p, g, l, fv] = [0, 1, 2, 3, 4].map(i => lnkNum(e.v[i])), ings = lnkIngs(e.i);
+    const mi = e.mi && typeof e.mi === "object" ? Object.fromEntries(Object.entries(e.mi).filter(([, v]) => typeof v === "number" && isFinite(v)).slice(0, 60)) : null;
+    return { name: lnkStr(e.n, 120), portion: lnkStr(e.po, 120), qty: lnkNum(e.q) || 1, kcal, p, g, l, fv, ...(lnkNum(e.g0) ? { g0: lnkNum(e.g0), ml: !!e.ml } : {}), ...(e.us ? { ml: !!e.ml, unitSet: true } : {}),
+      ...(lnkNum(e.pk) ? { pack: lnkNum(e.pk) } : {}), ...(mi && Object.keys(mi).length ? { mi } : {}), ...(ings.length ? { dish: { ings, serv: Math.max(1, Math.round(lnkNum(e.s))) } } : {}) };
+  });
+  if (!es.length) return toast("Ce lien de repas est abîmé ou incomplet.");
+  CLIP = { meal: m, k: null, es };
+  closeModal(); S.tab = "jour"; renderAll();
+  toast(`${mealLabel(m)} reçu. Appui long sur un repas pour coller.`, null, 6000);
+}
+// what a Nabooru link holds: undefined when the page wasn't opened by one, null when it is damaged
+async function openLink(kind) {
+  const m = location.hash.match(new RegExp(`^#${kind}=([jz])([A-Za-z0-9_-]+)$`)); if (!m) return undefined;
   history.replaceState(null, "", location.pathname + location.search);
-  let o;
   try {
     let bytes = unb64u(m[2]);
     if (m[1] === "z") bytes = await pipeBytes(bytes, new DecompressionStream("deflate-raw"));
-    o = JSON.parse(new TextDecoder().decode(bytes));
-  } catch { return toast("Ce lien de plat est abîmé ou incomplet."); }
-  const n = x => Math.max(0, Number(x) || 0), str = (x, k) => typeof x === "string" ? x.slice(0, k) : "";
-  const ings = (Array.isArray(o?.i) ? o.i : []).filter(it => it && it.name && it.b && typeof it.b === "object").slice(0, 80).map(it => ({
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch { return null; }
+}
+const lnkNum = x => { const v = Number(x); return isFinite(v) && v > 0 ? v : 0; }, lnkStr = (x, k) => typeof x === "string" ? x.slice(0, k) : "";
+const lnkIngs = list => { const n = lnkNum, str = lnkStr; return (Array.isArray(list) ? list : []).filter(it => it && it.name && it.b && typeof it.b === "object").slice(0, 80).map(it => ({
     name: str(it.name, 80), unit: it.unit === "x" ? "x" : "g", amount: n(it.amount), ...(it.portion ? { portion: str(it.portion, 80) } : {}),
     ...(Array.isArray(it.units) ? { units: it.units.filter(u => u && typeof u === "object").slice(0, 10) } : {}), ...(it.u && typeof it.u === "object" ? { u: it.u } : {}),
-    ...(it.ml ? { ml: true, dens: n(it.dens) || 1 } : {}), b: { kcal: n(it.b.kcal), p: n(it.b.p), g: n(it.b.g), l: n(it.b.l), fv: n(it.b.fv) } }));
+    ...(it.ml ? { ml: true, dens: n(it.dens) || 1 } : {}), b: { kcal: n(it.b.kcal), p: n(it.b.p), g: n(it.b.g), l: n(it.b.l), fv: n(it.b.fv) } })); };
+async function sharedDish() {
+  const o = await openLink("plat"); if (o === undefined) return;
+  const n = lnkNum, str = lnkStr, ings = lnkIngs(o?.i);
   if (!o?.n || !ings.length) return toast("Ce lien de plat est abîmé ou incomplet.");
   S.tab = "plats"; BS.view = "mine"; renderAll();
   const name = str(o.n, 120), twin = dishByName(name);
@@ -3269,13 +3315,13 @@ window.addEventListener("popstate", () => closeModal(true)); // Android back but
 let toastT;
 let toastFn = null, toastNext = "";
 // act = [label, fn]: a button in the toast (e.g. Annuler), kept on screen a bit longer
-function toast(msg, act) {
+function toast(msg, act, ms) {
   const r = $("#toastRoot"); toastFn = act ? act[1] : null;
   r.innerHTML = `<div class="toast${act ? " has-act" : ""}" role="status">${esc(msg)}${act ? `<button class="toast-act" data-act="toast-act">${esc(act[0])}</button>` : ""}</div>`;
   clearTimeout(toastT); toastT = setTimeout(() => {
     r.innerHTML = ""; toastFn = null;
     if (toastNext) { const m = toastNext; toastNext = ""; confetti(); toast(m); }
-  }, act ? 6000 : 2400);
+  }, ms || (act ? 6000 : 2400));
 }
 const sheet = (title, body, extraHead = "", foot = "") => `<div class="sheet${foot ? " has-f" : ""}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sheet-h"><div class="x"><h2>${esc(title)}</h2><button class="close" data-act="close" aria-label="Fermer">✕</button></div>${extraHead}</div><div class="sheet-b">${body}</div>${foot ? `<div class="sheet-f">${foot}</div>` : ""}</div>`;
 
@@ -3787,7 +3833,7 @@ function claudeDishOk() {
 function pickState(f) {
   const bf = baseFoods(true).find(x => x.name.toLowerCase() === String(f.name).toLowerCase());
   const unitSet = f.unitSet || bf?.unitSet, mlSet = f.unitSet ? f.ml : bf?.unitSet ? bf.ml : f.ml;
-  const a = num(f.grams) > 0 ? { g0: num(f.grams), ml: unitSet ? !!mlSet : !!f.ml || /\d\s*(ml|cl|l)\b/i.test(f.portion || "") || LIQUID.test(f.name) || DRINKY.test(f.name) } : (dpw => dpw?.set ? dpw : entryAmount({ portion: f.portion, name: f.name, ml: mlSet, unitSet }) || dpw)(dishPartWeight(f));
+  const a = num(f.grams) > 0 ? { g0: num(f.grams), ml: unitSet ? !!mlSet : !!f.ml || /\d\s*(ml|cl|l)(?![a-zà-ÿœ])/i.test(f.portion || "") || LIQUID.test(f.name) || DRINKY.test(f.name) } : (dpw => dpw?.set ? dpw : entryAmount({ portion: f.portion, name: f.name, ml: mlSet, unitSet }) || dpw)(dishPartWeight(f));
   const lq = num(f.lastQ, 1) || 1;
   // counted by the piece ("2 fruits"): adding starts from one piece unless it was taken otherwise last time; editing keeps what was eaten
   if (!a) { const u = xUnit(f); return { f, x: true, amt: u.cnt && !f.edit && lq === 1 ? u.g : lq, u, units: [], per: { kcal: f.kcal, p: f.p, g: f.g, l: f.l, fv: f.fv || 0 } }; }
@@ -3889,7 +3935,7 @@ function saveEntryEdit() {
   if (!(qty > 0)) { d.entries = d.entries.filter(x => x !== e); toast(e.name + " retiré"); }
   else {
     e.qty = qty;
-    if (!Q.x) { e.g0 = Q.g0; if (Q.unitSet) { e.ml = Q.ml; e.unitSet = true; e.portion = String(e.portion).replace(e.ml ? /(\d)\s*g\b/ : /(\d)\s*ml\b/, e.ml ? "$1 ml" : "$1 g"); rememberUnit(e.name, e.ml); } else e.ml = Q.ml; }
+    if (!Q.x) { e.g0 = Q.g0; if (Q.unitSet) { e.ml = Q.ml; e.unitSet = true; e.portion = String(e.portion).replace(e.ml ? /(\d)\s*g(?![a-zà-ÿœ])/ : /(\d)\s*ml\b/, e.ml ? "$1 ml" : "$1 g"); rememberUnit(e.name, e.ml); } else e.ml = Q.ml; }
     if (Q.pack) { e.pack = Q.pack; if (Q.packNew) { const bf = baseFoods(true).find(x => lc(x.name) === lc(e.name)); if (bf) S.base[bf.id] = { ...(S.base[bf.id] || {}), pack: Q.pack }; } }
   }
   saveDay(); openMeal(m); renderAll();
@@ -3934,7 +3980,7 @@ function unitsOf(f) {
 function ingFromFood(f) {
   const src = f.id && !String(f.id).startsWith("mes:") ? { src: f.id } : {};
   if (f.per100) return { name: f.name, unit: "g", amount: num(f.grams, 100), ...src, units: f.units || [], b: { kcal: f.per100.kcal / 100, p: f.per100.p / 100, g: f.per100.g / 100, l: f.per100.l / 100, fv: num(f.fv) / num(f.grams, 100) } };
-  if (f.grams > 0) { const k = 1 / f.grams, liq = LIQUID.test(f.name) || /\d\s*(ml|cl|l)\b/.test(f.portion || ""), units = unitsOf(f), pu = parseUnit(f.portion);
+  if (f.grams > 0) { const k = 1 / f.grams, liq = LIQUID.test(f.name) || /\d\s*(ml|cl|l)(?![a-zà-ÿœ])/.test(f.portion || ""), units = unitsOf(f), pu = parseUnit(f.portion);
     return { name: f.name, unit: "g", amount: f.grams, ...src, units, ...(liq ? { ml: true, dens: density(f.name) } : pu ? { u: pu } : {}), b: { kcal: f.kcal * k, p: f.p * k, g: f.g * k, l: f.l * k, fv: (f.fv || 0) * k } }; }
   return { name: f.name, unit: "x", amount: 1, portion: f.portion || "1 portion", b: { kcal: f.kcal, p: f.p, g: f.g, l: f.l, fv: f.fv || 0 } };
 }
@@ -4048,7 +4094,7 @@ function renderDishEd() {
     ${!isProduct && (hasIngs || legacy) ? `<div class="boost">${DD.imp ? dishImpHtml() : `<div class="boost-h"><span class="boost-i">💪</span><span><b>Booster les protéines</b><br><span class="muted small">Claude garde ta recette et propose 1 à 3 astuces discrètes (graines, skyr, pain complet…).</span></span></div>
       <button class="btn boost-b" data-act="dd-imp">Voir les astuces de Claude</button>`}</div>` : ""}
     ${DD.url ? `<a class="dd-src" href="${esc(DD.url)}" target="_blank" rel="noopener">🔗 <span>Recette d'origine<span class="muted small">${esc(hostOf(DD.url))}</span></span><span aria-hidden="true">↗</span></a>` : ""}
-    ${DD.id ? `<div class="dd-links"><button class="linkbtn" data-act="dish-dup" data-id="${esc(DD.id)}">${SVG('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>')} Dupliquer</button>${hasIngs ? `<span class="dd-share"><button class="linkbtn" data-act="dish-share">${SVG('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>')} Partager</button>${helpQ("dishshare")}</span>` : ""}<button class="linkbtn danger" data-act="dish-del" data-id="${esc(DD.id)}">${TRASH_SVG} Supprimer</button></div>` : ""}
+    ${DD.id ? `<div class="dd-links"><button class="linkbtn" data-act="dish-dup" data-id="${esc(DD.id)}">${SVG('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>')} Dupliquer</button>${hasIngs ? `<span class="dd-share"><button class="linkbtn" data-act="dish-share">${SVG(SHARE_ICO)} Partager</button>${helpQ("dishshare")}</span>` : ""}<button class="linkbtn danger" data-act="dish-del" data-id="${esc(DD.id)}">${TRASH_SVG} Supprimer</button></div>` : ""}
     ${DD.claude ? `<div class="dfoot dfoot-c"><label class="dd-keep"><input type="checkbox" id="ddKeep" ${DD.claude.save ? "checked" : ""}> Enregistrer dans mes plats</label><button class="btn primary" id="ddCOk" data-act="dd-claude-ok">${DD.claude.multi ? "OK" : `Ajouter au ${esc(mealLabel(DD.claude.meal).toLowerCase())} · ${r0(dishVals().kcal)} kcal`}</button></div>`
       : `<div class="dfoot"><button class="btn primary" data-act="dd-save">Enregistrer</button></div>`}`;
   $("#dName").oninput = e => { DD.name = e.target.value; };
@@ -4537,7 +4583,7 @@ function dishesToMd() {
     const rows = f.ings.map(it => {
       if (it.unit !== "g") {
         // counted by the portion: find its weight in the label ("1 tranche (28 g)", "bol 250 ml"), else write the portion as a 100 g unit
-        const m = String(it.portion || "").match(/\(\s*(\d+(?:[.,]\d+)?)\s*(g|ml)\s*\)|(\d+(?:[.,]\d+)?)\s*(g|ml)\b/i);
+        const m = String(it.portion || "").match(/\(\s*(\d+(?:[.,]\d+)?)\s*(g|ml)\s*\)|(\d+(?:[.,]\d+)?)\s*(g|ml)(?![a-zà-ÿœ])/i);
         const pg = m ? num((m[1] || m[3]).replace(",", ".")) : 0, isMl = m && /ml/i.test(m[2] || m[4]), k = pg > 0 ? 100 / pg : 1;
         const q = pg > 0 ? `${n1(it.amount * pg)} ${isMl ? "ml" : "g"}` : `${n1(it.amount)} portion (${n1(it.amount * 100)} g)`;
         return `| ${cell(it.name)} | ${q} | ${Math.round(it.b.kcal * k)} | ${n1(it.b.p * k)} | ${n1(it.b.g * k)} | ${n1(it.b.l * k)} | ${n1((it.b.fv || 0) * k)} |`;
@@ -4725,6 +4771,7 @@ document.addEventListener("click", e => {
     case "copy-y": { const y = S.days[addDays(S.date, -1)]; y.entries.filter(x => x.meal === b.dataset.meal).forEach(x => { addEntry(x.meal, { ...x, grams: x.g0 || 0 }, x.qty); if (x.unitSet) { const en = ensureDay().entries.at(-1); en.unitSet = true; en.ml = !!x.ml; } }); saveDay(); return toast("Repas d'hier recopié"); }
     case "open-meal": return openMeal(b.dataset.meal);
     case "meal-copy": return copyMeal(b.dataset.meal);
+    case "meal-share": return shareMeal(b.dataset.meal);
     case "meal-paste": return pasteMeal(b.dataset.meal);
     case "imp-meal": return improveCurrentMeal();
     case "imp-close": IMP = {}; return renderMealSheet();
@@ -4854,7 +4901,7 @@ document.addEventListener("click", e => {
     case "dish-share": return shareDish();
     case "dd-to-base": {
       const f = S.foods[DD.id]; if (!f) return;
-      const nid = "b" + uid(), gr = num(f.grams) || num((String(f.portion).match(/(\d+(?:[.,]\d+)?)\s*g\b/) || [])[1]?.replace(",", ".")) || 0;
+      const nid = "b" + uid(), gr = num(f.grams) || num((String(f.portion).match(/(\d+(?:[.,]\d+)?)\s*g(?![a-zà-ÿœ])/) || [])[1]?.replace(",", ".")) || 0;
       S.base[nid] = productToBase(f, gr); delete S.foods[DD.id]; DD = null; save(); renderAll();
       BS.view = "base"; renderBase(); openBase(nid); return toast("Déplacé dans les aliments de base : choisis sa catégorie");
     }
@@ -5054,8 +5101,8 @@ const celeOn = setTimeout(() => { S.celeQuiet = false; }, 3000);
 Promise.race([loadPhotos(), new Promise(r => setTimeout(r, 3000))]).then(() => { if (!S.loadFailed) { migrateNuts(); migrateSprouts(); migrateSeeds(); } renderAll(); celebrate(); clearTimeout(celeOn); S.celeQuiet = false; if (!S.loadFailed) { save(); migrateOffFv(); } });
 sharedRecipe();
 restoreDishDraft();
-sharedDish();
-window.addEventListener("hashchange", sharedDish);
+sharedDish(); sharedMeal();
+window.addEventListener("hashchange", () => { sharedDish(); sharedMeal(); });
 // the watch syncs on its own when the app opens or comes back (if the Google sign-in is still valid)
 if (watchOn()) setTimeout(() => watchSync(true), 1500);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && watchOn() && Date.now() - (S.settings.watch.at || 0) > 5 * 60e3) watchSync(true); });

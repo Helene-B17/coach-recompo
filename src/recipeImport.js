@@ -29,7 +29,7 @@ export function parseQty(s) {
     }
     return { amount: total, ml };
   }
-  const m = t.match(/^(\d+(?:\.\d+)?)\s*(kg|g|ml|cl|l)\b/);
+  const m = t.match(/^(\d+(?:\.\d+)?)\s*(kg|g|ml|cl|l)(?![a-zà-ÿœ])/);
   if (m) return { amount: parseFloat(m[1]) * unitMul[m[2]], ml: /ml|cl|^l$/.test(m[2]) };
   return null;
 }
